@@ -9,7 +9,7 @@ __all__ = ["OpenAIClassifier"]
 
 
 class _OpenAIConfig(Config, vendor="openai"):
-    sdk: ClassVar[str] = "OpenAIClassifier"
+    adapter: ClassVar[str] = "_borrowed_openai.OpenAIClassifier"
     model: str | None = "gpt-6-luna"
 
 

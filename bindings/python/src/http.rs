@@ -144,21 +144,28 @@ impl PythonHttpProvider {
     /// package built, in order: an awaitable of the result as JSON, and of
     /// how long each request the provider measured took, in milliseconds.
     /// Every outcome of the post is a result.
+    #[pyo3(signature=(body, headers, asks=None))]
     fn post<'py>(
         &self,
         py: Python<'py>,
         body: String,
         headers: Vec<(String, String)>,
+        asks: Option<Bound<'_, crate::tokens::PythonTokenAsks>>,
     ) -> PyResult<Bound<'py, PyAny>> {
         let label = self.label.clone();
         guarded(py, &label, || {
             fork::ensure_unforked()?;
             let provider = Arc::clone(self.held()?);
+            let asks = asks.map(|asks| asks.get().held()).transpose()?;
             runtime::call(py, &label, async move {
                 let measures = Arc::new(MockTelemetryProvider::default());
                 let given: Arc<dyn TelemetryProvider> =
                     Arc::<MockTelemetryProvider>::clone(&measures);
-                let result = with_telemetry(given, provider.dyn_post(&body, &headers)).await;
+                let result = with_telemetry(
+                    given,
+                    crate::tokens::asking(asks, provider.dyn_post(&body, &headers)),
+                )
+                .await;
                 let send_ms = measures
                     .metrics()
                     .into_iter()

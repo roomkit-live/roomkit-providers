@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from importlib import import_module
 from pathlib import Path
 from typing import Any, ClassVar, Self
 
-import roomkit.classifiers as classifiers
 from pydantic import BaseModel, SecretStr
 from roomkit.classifiers import (
     Answers,
@@ -64,10 +64,12 @@ class _Bridge:
         _process.enter()
         if client is not None:
             # An explicitly supplied Python SDK client stays in its host event loop.
-            adapter = getattr(self._config, "sdk", None)
+            adapter = getattr(self._config, "adapter", None)
             if adapter is None:
                 raise TypeError("this classifier manages its own client")
-            self._borrowed = getattr(classifiers, adapter)(
+            module, _, name = adapter.rpartition(".")
+            constructor = getattr(import_module(f".{module}", __package__), name)
+            self._borrowed = constructor(
                 client=client, model=config.model_dump().get("model"), timeout=timeout
             )
             return

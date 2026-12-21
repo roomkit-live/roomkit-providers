@@ -42,7 +42,14 @@ impl HttpVendor for WebhookHttp {
     fn built(
         config: HttpProviderConfig,
         resolve: Option<Resolve<'_>>,
+        transport: bool,
     ) -> Result<Self::Provider, ProviderError> {
+        if transport {
+            return Self::Provider::with_transport(
+                config,
+                std::sync::Arc::new(crate::transport::PythonTransport),
+            );
+        }
         match resolve {
             Some(resolve) => {
                 Self::Provider::with_shape_resolved_by(config, RoomKitEnvelope, resolve)

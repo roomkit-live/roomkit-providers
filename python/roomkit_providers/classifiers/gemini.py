@@ -9,7 +9,7 @@ __all__ = ["GeminiClassifier"]
 
 
 class _GeminiConfig(Config, vendor="gemini"):
-    sdk: ClassVar[str] = "GeminiClassifier"
+    adapter: ClassVar[str] = "_borrowed_gemini.GeminiClassifier"
     model: str | None = "gemini-decision-2"
 
 

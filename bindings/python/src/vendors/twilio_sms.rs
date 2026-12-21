@@ -35,8 +35,15 @@ impl SmsVendor for TwilioSms {
         config
     }
 
-    fn built(config: TwilioConfig, _options: &Options) -> Result<Self::Provider, ProviderError> {
-        Self::Provider::new(config)
+    fn built(config: TwilioConfig, options: &Options) -> Result<Self::Provider, ProviderError> {
+        let sms = Self::Provider::new(config)?;
+        Ok(
+            if options.get("whatsapp").and_then(serde_json::Value::as_bool) == Some(true) {
+                sms.with_whatsapp_addresses()
+            } else {
+                sms
+            },
+        )
     }
 
     fn replaying(

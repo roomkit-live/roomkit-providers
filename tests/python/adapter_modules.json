@@ -1,0 +1,6 @@
+[
+  "classifiers/_borrowed_gemini.py",
+  "classifiers/_borrowed_openai.py",
+  "classifiers/_borrowed_typesafe.py",
+  "whatsapp/twilio.py"
+]

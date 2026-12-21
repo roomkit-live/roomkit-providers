@@ -16,16 +16,19 @@ use roomkit::{
 use roomkit_providers_client::harness::fake::{Body, Fake, Reply, Seen};
 use serde_json::{Value, json};
 
-use crate::{TwilioConfig, TwilioSms};
+use crate::{TwilioConfig, TwilioSms, TwilioWhatsApp};
 
 /// What a room's message "Hello" to +15145559999 does once the endpoint
 /// answers `reply`: the requests the fake saw, and the measures the kit's
 /// telemetry read, each `(name, unit, provider)`.
 async fn delivered(reply: Reply) -> (Vec<Seen>, Vec<(String, String, Value)>) {
+    routed(reply, false).await
+}
+
+async fn routed(reply: Reply, whatsapp: bool) -> (Vec<Seen>, Vec<(String, String, Value)>) {
     let fake = Fake::serving(vec![reply]).await;
     let mut config = TwilioConfig::new("AC1", "placeholder-not-a-key", "+15145551234");
     config.api_base_url = format!("http://{}", fake.address);
-    let provider = TwilioSms::new(config).unwrap();
     let telemetry = Arc::new(MockTelemetryProvider::default());
     let kit = RoomKit::new(RoomKitOptions {
         telemetry: Some(Arc::clone(&telemetry).into()),
@@ -36,12 +39,22 @@ async fn delivered(reply: Reply) -> (Vec<Seen>, Vec<(String, String, Value)>) {
     let options = RecordingTransportOptions::default();
     let transport = RecordingTransport::new(ws.clone(), ChannelType::WEBSOCKET, options);
     kit.register_channel(transport).unwrap();
-    let channel = SmsChannelOptions {
-        provider: Some(TransportProvider::sms(provider)),
-        ..SmsChannelOptions::default()
+    let channel = if whatsapp {
+        let provider = TwilioWhatsApp::new(config).unwrap();
+        let options = roomkit::WhatsappChannelOptions {
+            provider: Some(TransportProvider::whatsapp(provider)),
+            ..roomkit::WhatsappChannelOptions::default()
+        };
+        roomkit::whatsapp_channel(sms.clone(), options)
+    } else {
+        let provider = TwilioSms::new(config).unwrap();
+        let options = SmsChannelOptions {
+            provider: Some(TransportProvider::sms(provider)),
+            ..SmsChannelOptions::default()
+        };
+        sms_channel(sms.clone(), options)
     };
-    kit.register_channel(sms_channel(sms.clone(), channel))
-        .unwrap();
+    kit.register_channel(channel).unwrap();
     let room = RoomId::new("room-1").unwrap();
     let create = CreateRoomOptions {
         room_id: Some(room.clone()),
@@ -139,4 +152,16 @@ async fn only_an_answer_of_success_read_as_json_is_measured() {
     assert_eq!(unread, Vec::new());
     let (_, lost) = delivered(Reply::Refused).await;
     assert_eq!(lost, core_alone);
+}
+
+#[tokio::test]
+async fn whatsapp_addresses_both_parties_on_the_messages_api() {
+    let created = r#"{"sid": "SM0001", "status": "queued"}"#;
+    let (seen, _) = routed(answer(201, "application/json", created), true).await;
+    assert_eq!(seen.len(), 1);
+    let form: std::collections::HashMap<_, _> =
+        url::form_urlencoded::parse(&seen[0].body).collect();
+    assert_eq!(form["From"], "whatsapp:+15145551234");
+    assert_eq!(form["To"], "whatsapp:+15145559999");
+    assert_eq!(form["Body"], "Hello");
 }

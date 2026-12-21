@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.5.0
+python -m pip install roomkit-providers==0.6.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -221,6 +221,10 @@ to Rust. It edits and deletes a message it sent by the id Telegram gave it
 channel on it declares edits and deletes. In Rust, `TelegramBot` is the
 core's `TelegramProvider`, the provider of its `telegram_channel`.
 
+For WhatsApp through Twilio, use `TwilioWhatsApp` and
+`parse_twilio_whatsapp_webhook` from `roomkit_providers.whatsapp.twilio`
+in Python or the Twilio crate in Rust. Reuse the SMS `TwilioConfig`.
+
 The generic HTTP webhook provider is in Rust and in Python: `WebhookHTTP`
 and `HTTPProviderConfig` from `roomkit_providers.http.webhook`, in place of
 RoomKit's `WebhookHTTPProvider`, beside `parse_http_webhook`. It takes
@@ -228,7 +232,8 @@ RoomKit's own configuration as well, is the provider of RoomKit's
 `HTTPChannel`, and a subclass shapes what it sends by overriding
 `build_payload` and `build_headers`, as it does RoomKit's. In Rust,
 `WebhookHttp` is the core's `HttpProvider`, the provider of its
-`http_channel`.
+`http_channel`. Use `transport=` in Python or `with_transport` in Rust to
+supply an application-controlled HTTP transport.
 
 The Discord bot provider and its gateway are in Rust and in Python:
 `DiscordBot`, `DiscordGateway` and `DiscordConfig` from
@@ -400,7 +405,7 @@ export CLASSIFIER_BASE_URL=http://127.0.0.1:8000
 In Python, use RoomKit's own questions and answers. The native providers
 require no vendor SDK. Supply the API key explicitly for Gemini and OpenAI.
 Passing a Python SDK client explicitly with `client=`
-uses RoomKit's corresponding adapter and leaves the client open.
+uses the adapter in this package and leaves the client open.
 
 ```python
 import os
@@ -519,7 +524,11 @@ check basic behavior. Use representative conversations to assess accuracy.
 | `crates/roomkit-providers-sendgrid` | The SendGrid email provider (`SendGrid`): a room's message sent through the v3 Mail Send API, its configuration (`SendGridConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-elasticemail` | The Elastic Email provider (`ElasticEmail`): a room's message sent as the form of the v2 API, its configuration (`ElasticEmailConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-messenger` | The Facebook Messenger provider (`FacebookMessenger`): a room's message sent through the Send API, its webhook's signature checked, its webhook read (`parse_messenger_webhook`), its configuration, and the cases captured on RoomKit's Python provider that it replays: what it sends and gives, what its signature check decides, and what its webhook reader makes of a payload |
-| `crates/roomkit-providers-webhook` | The generic HTTP webhook provider (`WebhookHttp`): a room's message posted as JSON to a configured URL, signed with HMAC-SHA256, the body and headers shaped by a `WebhookShape` (RoomKit's envelope by default); the reader of a caller's JSON (`parse_http_webhook`), its configuration, and the cases captured on RoomKit's Python provider that it replays: what it sends and gives, and what its reader makes of a payload |
+| `crates/roomkit-providers-webhook` | For WhatsApp through Twilio, use `TwilioWhatsApp` and
+`parse_twilio_whatsapp_webhook` from `roomkit_providers.whatsapp.twilio`
+in Python or the Twilio crate in Rust. Reuse the SMS `TwilioConfig`.
+
+The generic HTTP webhook provider (`WebhookHttp`): a room's message posted as JSON to a configured URL, signed with HMAC-SHA256, the body and headers shaped by a `WebhookShape` (RoomKit's envelope by default); the reader of a caller's JSON (`parse_http_webhook`), its configuration, and the cases captured on RoomKit's Python provider that it replays: what it sends and gives, and what its reader makes of a payload |
 | `crates/roomkit-providers-telegram` | The Telegram Bot API provider (`TelegramBot`, `TelegramBotApi`): a room's message rendered from Markdown as telegramify-markdown renders it (ported on pulldown-cmark, its MIT notice in `LICENSE-telegramify-markdown`) and sent through the Bot API, the Bot API's other methods, its webhook's secret token checked, its webhook read (`parse_telegram_webhook` and the other readers), held to cases captured on RoomKit's Python provider and on telegramify-markdown. |
 | `crates/roomkit-providers-teams` | The Microsoft Teams provider (`BotFrameworkTeams`): its configuration (`TeamsConfig`), a Bot Framework request's token checked as botbuilder's adapter checks it, against the keys Microsoft publishes, the conversations it can send to kept (`ConversationReferenceStore`), a room's message sent to one through the connector with the bot's token (roomkit-auth's `MicrosoftEntra`), a conversation started, an activity's roster read, and an activity read (`parse_teams_webhook` and the other readers), held to cases captured on RoomKit's Python provider. |
 | `crates/roomkit-providers-discord` | The Discord bot provider and gateway (`DiscordBot`, `DiscordGateway`): the bot's connection to Discord's gateway on twilight-gateway, each message read as RoomKit's `parse_discord_message` reads it and each reaction but the bot's own handed on, the guilds' channels kept; a room's message sent to a channel over Discord's REST API with discord.py's rate limits and tries, and the bot's reactions; held to cases captured on RoomKit's Python provider and source. |

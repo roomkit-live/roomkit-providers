@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
 
 import httpx2
@@ -37,7 +37,11 @@ def host_client(transport: httpx2.AsyncBaseTransport, config: object) -> httpx2.
     )
 
 
-async def _exchange(client: httpx2.AsyncClient, ask: _native._HttpRequest) -> None:
+async def _exchange(
+    client: httpx2.AsyncClient,
+    ask: _native._HttpRequest,
+    on_error: Callable[[Exception], None] | None,
+) -> None:
     writer = None
     try:
         method, url, headers, body = ask.parts()
@@ -51,6 +55,8 @@ async def _exchange(client: httpx2.AsyncClient, ask: _native._HttpRequest) -> No
             ask.fail(True)
         raise
     except Exception as error:
+        if on_error is not None:
+            on_error(error)
         # A policy refusal is final. Never copy a host exception into native
         # failures: it may contain the URL, authorization or a request body.
         if writer is None:
@@ -68,7 +74,12 @@ async def _exchange(client: httpx2.AsyncClient, ask: _native._HttpRequest) -> No
         del writer
 
 
-async def _serve(client: httpx2.AsyncClient, asks: _native._TokenAsks, parallel: bool) -> None:
+async def _serve(
+    client: httpx2.AsyncClient,
+    asks: _native._TokenAsks,
+    parallel: bool,
+    on_error: Callable[[Exception], None] | None,
+) -> None:
     # A chat retry supersedes the preceding exchange. A single image batch
     # can instead contain concurrent, independently billed exchanges.
     async with asyncio.TaskGroup() as group:
@@ -78,19 +89,24 @@ async def _serve(client: httpx2.AsyncClient, asks: _native._TokenAsks, parallel:
                 current.cancel()
                 with suppress(asyncio.CancelledError):
                     await current
-            current = group.create_task(_exchange(client, ask))
+            current = group.create_task(_exchange(client, ask, on_error))
 
 
 @asynccontextmanager
 async def serving(
-    source: Source | None, label: str, client: httpx2.AsyncClient | None, *, parallel: bool = False
+    source: Source | None,
+    label: str,
+    client: httpx2.AsyncClient | None,
+    *,
+    parallel: bool = False,
+    on_error: Callable[[Exception], None] | None = None,
 ) -> AsyncIterator[_native._TokenAsks | None]:
     with answered(source, label) as tokens:
         if client is None:
             yield tokens
             return
         asks = tokens if tokens is not None else _native._TokenAsks(label)
-        worker = asyncio.create_task(_serve(client, asks, parallel))
+        worker = asyncio.create_task(_serve(client, asks, parallel, on_error))
         try:
             yield asks
         finally:

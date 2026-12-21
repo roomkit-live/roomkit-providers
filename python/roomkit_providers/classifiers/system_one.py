@@ -9,7 +9,7 @@ __all__ = ["SystemOneClassifier"]
 
 
 class _SystemOneConfig(Config, vendor="system_one"):
-    sdk: ClassVar[str] = "SystemOneClassifier"
+    adapter: ClassVar[str] = "_borrowed_typesafe.SystemOneClassifier"
     base_url: str | None = None
     model: str | None = None
 

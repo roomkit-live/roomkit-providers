@@ -24,7 +24,9 @@ use roomkit_core::model::{EventContent, ProviderResult, RoomEvent};
 use roomkit_providers_client::delivery::{self, record_send_ms};
 use roomkit_providers_client::failure::own;
 use roomkit_providers_client::retry::{Past, Rule};
-use roomkit_providers_client::{Call, Client, Exit, Failure, Settings, Timeouts, tried_again};
+use roomkit_providers_client::{
+    Call, Client, Exit, Failure, HttpTransport, Settings, Timeouts, tried_again,
+};
 use roomkit_providers_http::ValidatePublicUrlOptions;
 
 use crate::HttpProviderConfig;
@@ -75,6 +77,21 @@ impl WebhookHttp {
     pub fn new(config: HttpProviderConfig) -> Result<Self, ProviderError> {
         Self::with_shape(config, RoomKitEnvelope)
     }
+
+    /// Send only through an application transport, keeping the public URL
+    /// checks, request signing and response handling of [`Self::new`].
+    ///
+    /// # Errors
+    /// As for [`Self::new`].
+    pub fn with_transport(
+        config: HttpProviderConfig,
+        transport: Arc<dyn HttpTransport>,
+    ) -> Result<Self, ProviderError> {
+        let options = ValidatePublicUrlOptions::default();
+        let checked =
+            roomkit_providers_http::validate_public_url(&config.webhook_url, &options).map(|_| ());
+        Self::built(config, RoomKitEnvelope, checked, Some(transport))
+    }
 }
 
 impl<S: WebhookShape> WebhookHttp<S> {
@@ -89,7 +106,7 @@ impl<S: WebhookShape> WebhookHttp<S> {
         let options = ValidatePublicUrlOptions::default();
         let checked =
             roomkit_providers_http::validate_public_url(&config.webhook_url, &options).map(|_| ());
-        Self::built(config, shape, checked)
+        Self::built(config, shape, checked, None)
     }
 
     /// The provider for `config`, its URL's name resolved by `resolve` in
@@ -113,21 +130,26 @@ impl<S: WebhookShape> WebhookHttp<S> {
             resolve,
         )
         .map(|_| ());
-        Self::built(config, shape, checked)
+        Self::built(config, shape, checked, None)
     }
 
     fn built(
         config: HttpProviderConfig,
         shape: S,
         checked: Result<(), String>,
+        transport: Option<Arc<dyn HttpTransport>>,
     ) -> Result<Self, ProviderError> {
         let built = checked
             .map_err(|why| Failure::before_request(format!("webhook_url rejected: {why}")))
-            .and_then(|()| Self::client_of(config, shape));
+            .and_then(|()| Self::client_of(config, shape, transport));
         built.map_err(|failure| Exit::unbuilt(PROVIDER, &failure))
     }
 
-    fn client_of(config: HttpProviderConfig, shape: S) -> Result<Self, Failure> {
+    fn client_of(
+        config: HttpProviderConfig,
+        shape: S,
+        transport: Option<Arc<dyn HttpTransport>>,
+    ) -> Result<Self, Failure> {
         let url = reqwest::Url::parse(&config.webhook_url)
             .map_err(|_| Failure::unbuilt("its webhook URL is no URL the client sends to"))?;
         let settings = Settings {
@@ -137,7 +159,10 @@ impl<S: WebhookShape> WebhookHttp<S> {
             refused,
             tried_again: tried_again!("roomkit::providers::webhook"),
         };
-        let client = Client::new(settings)?;
+        let client = match transport {
+            Some(host) => Client::with_transport(settings, host)?,
+            None => Client::new(settings)?,
+        };
         // What a failure says leaves without the secret or a configured
         // header's value: a header may carry a token.
         let keys = config.secret.iter().cloned();

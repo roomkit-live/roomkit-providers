@@ -73,7 +73,10 @@ def replaying(replays: HttpReplays, port: int) -> Iterator[None]:
     def form(vendor: str, config_json: str) -> str:
         return _native._http_config_form_replaying(vendor, config_json, answers)
 
-    def provider(vendor: str, config_json: str, secrets: Any) -> _native._HTTPProvider:
+    def provider(
+        vendor: str, config_json: str, secrets: Any, transport: bool = False
+    ) -> _native._HTTPProvider:
+        assert not transport
         return _native._http_replaying(vendor, config_json, secrets, answers, "127.0.0.1", port)
 
     with (

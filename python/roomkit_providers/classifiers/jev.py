@@ -9,7 +9,7 @@ __all__ = ["JevClassifier"]
 
 
 class _JevConfig(Config, vendor="jev"):
-    sdk: ClassVar[str] = "JevClassifier"
+    adapter: ClassVar[str] = "_borrowed_typesafe.JevClassifier"
     model: str | None = None
 
 

@@ -172,7 +172,7 @@
   },
   "roomkit_providers.http.webhook.WebhookHTTP": {
     "__bases__": ["bases", "roomkit.providers.http.base.HTTPProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "build_headers": ["def", "body"],
     "build_payload": ["def", "event", "to", "text"],
     "close": ["async def"],
@@ -1584,5 +1584,14 @@
     "start": ["async def"],
     "subscribe_audio_received": ["def", "callback"],
     "wait_playback": ["async def", "session"]
+  },
+  "roomkit_providers.whatsapp.twilio.TwilioWhatsApp": {
+    "__bases__": ["bases", "roomkit.providers.whatsapp.base.WhatsAppProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "from_number": ["property"],
+    "name": ["property"],
+    "send": ["async def", "event", "to"],
+    "verify_signature": ["def", "payload", "signature", "timestamp=None", "url=None"]
   }
 }

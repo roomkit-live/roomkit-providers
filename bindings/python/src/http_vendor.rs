@@ -73,6 +73,7 @@ pub(crate) trait HttpVendor: 'static {
     fn built(
         config: Self::Config,
         resolve: Option<Resolve<'_>>,
+        transport: bool,
     ) -> Result<Self::Provider, ProviderError>;
 
     /// `provider` as a replay of recorded cases drives it: sending to
@@ -133,7 +134,7 @@ struct Replay {
 pub(crate) struct HttpEntries {
     name: &'static str,
     label: &'static str,
-    provider: fn(Python<'_>, &str, &Keys, Option<&Replay>) -> PyResult<PythonHttpProvider>,
+    provider: fn(Python<'_>, &str, &Keys, Option<&Replay>, bool) -> PyResult<PythonHttpProvider>,
     form: fn(Python<'_>, &str, Option<&Answers>) -> PyResult<String>,
     webhook: fn(&Metadata, &ChannelId) -> Result<InboundMessage, ChannelError>,
 }
@@ -171,11 +172,12 @@ fn provider_of<V: HttpVendor>(
     config_json: &str,
     keys: &Keys,
     replay: Option<&Replay>,
+    transport: bool,
 ) -> PyResult<PythonHttpProvider> {
     let answers = replay.map(|replay| &replay.answers);
     let config = V::keyed(config_of::<V>(config_json, answers)?, keys);
     let resolving = answers.map(Answers::resolver);
-    let built = V::built(config, resolving.as_ref().map(as_resolve));
+    let built = V::built(config, resolving.as_ref().map(as_resolve), transport);
     let built = match replay {
         Some(replay) => built.and_then(|provider| V::replaying(provider, replay.fake)),
         None => built,
@@ -211,16 +213,17 @@ fn entries(vendor: &str) -> PyResult<&'static HttpEntries> {
 /// The HTTP provider of `vendor` that the configuration `config_json`
 /// writes configures, with the secrets `secrets` maps by member: the
 /// secrets cross apart, never inside the JSON text.
-#[pyfunction]
+#[pyfunction(signature = (vendor, config_json, secrets, transport=false))]
 fn http_provider(
     py: Python<'_>,
     vendor: &str,
     config_json: &str,
     secrets: &Bound<'_, PyDict>,
+    transport: bool,
 ) -> PyResult<PythonHttpProvider> {
     let entries = entries(vendor)?;
     guarded(py, entries.label, || {
-        (entries.provider)(py, config_json, &keys_of(secrets)?, None)
+        (entries.provider)(py, config_json, &keys_of(secrets)?, None, transport)
     })
 }
 
@@ -247,7 +250,7 @@ fn _http_replaying(
             answers: Answers::read(answers_json)?,
             fake: SocketAddr::new(host, port),
         };
-        (entries.provider)(py, config_json, &keys_of(secrets)?, Some(&replay))
+        (entries.provider)(py, config_json, &keys_of(secrets)?, Some(&replay), false)
     })
 }
 

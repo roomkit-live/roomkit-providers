@@ -80,6 +80,7 @@ pub struct TwilioVerifyOptions {
 pub struct TwilioSms {
     config: Arc<TwilioConfig>,
     messages: reqwest::Url,
+    whatsapp: bool,
     headers: HeaderMap,
     pub(crate) client: Client,
     exit: Arc<Exit>,
@@ -106,6 +107,22 @@ impl TwilioSms {
         Self::built(config).map_err(|failure| Exit::unbuilt(PROVIDER, &failure))
     }
 
+    /// Select the `WhatsApp` addressing used by both the typed channel and
+    /// the Python binding over the same Messages client.
+    #[must_use]
+    pub fn with_whatsapp_addresses(mut self) -> Self {
+        self.whatsapp = true;
+        self
+    }
+
+    fn address<'a>(&self, number: &'a str) -> std::borrow::Cow<'a, str> {
+        if self.whatsapp && !number.starts_with("whatsapp:") {
+            format!("whatsapp:{number}").into()
+        } else {
+            number.into()
+        }
+    }
+
     fn built(config: TwilioConfig) -> Result<Self, Failure> {
         roomkit_providers_http::validate_api_base_url(&config.api_base_url)
             .map_err(Failure::before_request)?;
@@ -127,6 +144,7 @@ impl TwilioSms {
         Ok(Self {
             config: Arc::new(config),
             messages,
+            whatsapp: false,
             headers,
             client,
             exit: Arc::new(exit),
@@ -248,13 +266,14 @@ impl TwilioSms {
         options: SendOptions,
     ) -> Result<ProviderResult, ProviderError> {
         let pictures = media_urls(&event.content);
-        let body = fitted(&sms_body(&event.content), to, !pictures.is_empty());
+        let to = self.address(to);
+        let body = fitted(&sms_body(&event.content), &to, !pictures.is_empty());
         if body.is_empty() && pictures.is_empty() {
             return Ok(delivery::final_refusal("empty_message"));
         }
         let from = options.from_.as_deref().filter(|from| !from.is_empty());
         let from = from.unwrap_or(&self.config.from_number);
-        let form = self.form_of(to, from, &body, &pictures);
+        let form = self.form_of(&to, &self.address(from), &body, &pictures);
         let call = Call {
             url: &self.messages,
             headers: &self.headers,

@@ -33,6 +33,12 @@ The build uses the Rust toolchain in `rust-toolchain.toml`, a C compiler,
 CMake and [uv](https://docs.astral.sh/uv/), which runs maturin. Each platform's
 wheel uses the stable ABI and works on CPython 3.12 and later.
 
+For WhatsApp through Twilio, import `TwilioWhatsApp`, `TwilioConfig` and
+`parse_twilio_whatsapp_webhook` from `roomkit_providers.whatsapp.twilio`.
+Pass `TwilioWhatsApp(config)` to `WhatsAppChannel`. Use your WhatsApp sender
+number or messaging service. Verify the signature with the public webhook
+URL before parsing a request.
+
 For [WhatsApp Personal](whatsapp-personal/python.md), import
 `WhatsAppDevice` from `roomkit_providers.whatsapp.personal`. The same
 installation supports text messages, contact lookup and one-to-one audio and video calls.
@@ -962,7 +968,7 @@ drawn = await images.generate_with_options("an origami fox", n=2, on_progress=to
 - **A failed generation no callback failed** is raised from nothing, where
   RoomKit's is raised from its provider's own failure: its attributes and
   its attempts are RoomKit's.
-- **Image clients own their HTTP connections.** They have no `transport`
+- **Image clients** accept a trusted HTTP transport through the `transport`
   parameter. `GeminiImage` translates the requested size on each request.
 - **Failures** are RoomKit's: a `ValueError` for a request the model cannot
   serve, refused before anything is sent; an `ImageGenerationError`, with
@@ -1268,6 +1274,10 @@ kit.register_channel(HTTPChannel("webhook", provider=provider))
 await kit.process_inbound(parse_http_webhook(payload, "webhook"))
 ```
 
+- **Custom delivery** accepts a trusted `httpx2.AsyncBaseTransport` via
+  `WebhookHTTP(config, transport=transport)`. The transport receives the
+  signed body on the caller's event loop. The client does not follow
+  redirects or retry a refused request through another transport.
 - **What is sent and given is RoomKit's**: the same envelope, written by
   Python's `json.dumps`, the same `X-RoomKit-Signature`, the same
   `ProviderResult`, a refusal in RoomKit's words (`invalid_request`,
@@ -1276,12 +1286,10 @@ await kit.process_inbound(parse_http_webhook(payload, "webhook"))
 - **A subclass** overrides `build_payload` and `build_headers`, reads its
   settings through `config`, and is named by its class, as RoomKit's: both
   methods run in Python, and the native provider posts what they build.
-- **The URL** must name a public destination: the configuration refuses one
-  that does not when it is built, in the words of RoomKit's. There is no
-  `transport` parameter on this client. RoomKit's provider
-  takes one a host pins the connection with, to the address checked. The
-  client resolves the name again at each send (RMK-1856); a URL whose host
-  is an address rules rebinding out.
+- **The URL** must name a public destination. The configuration checks it
+  at construction. The default client resolves the host again on each send.
+  Supply a transport that pins the checked address when accepting URLs
+  from untrusted callers.
 - **A timeout below zero, infinite or not a number** is refused: by this
   module's configuration when it is built, by RoomKit's when the provider is
   built (a `ValueError`), where RoomKit's provider takes it.

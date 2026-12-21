@@ -375,7 +375,7 @@ class _HTTPProvider:
     @property
     def label(self) -> str: ...
     def post(
-        self, body: str, headers: list[tuple[str, str]]
+        self, body: str, headers: list[tuple[str, str]], asks: _TokenAsks | None = None
     ) -> Awaitable[tuple[str | BaseException, list[float]]]: ...
     def close(self) -> Awaitable[None]: ...
 
@@ -384,7 +384,7 @@ class _HTTPProvider:
 # entries a replay drives resolve a URL's name from the table `answers_json`
 # writes, in place of the system's resolver.
 def http_provider(
-    vendor: str, config_json: str, secrets: Mapping[str, str | SecretStr | None]
+    vendor: str, config_json: str, secrets: Mapping[str, str | SecretStr | None], transport: bool = False
 ) -> _HTTPProvider: ...
 def _http_replaying(
     vendor: str,

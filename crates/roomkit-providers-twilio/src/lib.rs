@@ -1,4 +1,4 @@
-//! The Twilio SMS and RCS providers of `RoomKit` Providers.
+//! The Twilio SMS, `WhatsApp` and RCS providers of `RoomKit` Providers.
 //!
 //! - [`TwilioSms`]: Python's `TwilioSMSProvider`. It sends a room's message
 //!   to a phone number through Twilio's Messages API, its text and up to
@@ -47,12 +47,16 @@ mod signature;
 #[cfg(test)]
 mod tests;
 mod webhook;
+mod whatsapp;
 
 pub use config::TwilioConfig;
 pub use provider::{TwilioSms, TwilioVerifyOptions};
 pub use rcs::TwilioRcs;
 pub use rcs_config::TwilioRcsConfig;
+/// `WhatsApp` uses the same inbound form and signature as Twilio SMS.
+pub use webhook::parse_twilio_webhook as parse_twilio_whatsapp_webhook;
 pub use webhook::{extract_twilio_meta, parse_twilio_rcs_webhook, parse_twilio_webhook};
+pub use whatsapp::TwilioWhatsApp;
 
 /// The README's example, compiled with the crate's documentation tests:
 /// what it says of the crate's names stays true.

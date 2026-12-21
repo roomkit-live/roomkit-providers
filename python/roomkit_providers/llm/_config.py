@@ -412,12 +412,12 @@ class Veiled:
         secrets = {name: getattr(own, name) for name in secret_members(type(own))}
         return _native.teams_provider(self._own._vendor, own.model_dump_json(), secrets)
 
-    def native_http(self) -> _native._HTTPProvider:
+    def native_http(self, *, transport: bool = False) -> _native._HTTPProvider:
         """The native HTTP webhook provider of the configuration, with every
         secret it states, by member."""
         own = self.own()
         secrets = {name: getattr(own, name) for name in secret_members(type(own))}
-        return _native.http_provider(self._own._vendor, own.model_dump_json(), secrets)
+        return _native.http_provider(self._own._vendor, own.model_dump_json(), secrets, transport)
 
     def native_discord(self, channel_id: str, own_parser: bool) -> _native._DiscordGateway:
         """The native Discord gateway of the configuration, with every secret

@@ -22,11 +22,13 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 from collections.abc import Callable
 from contextlib import suppress
 from copy import deepcopy
 from typing import Any, ClassVar
 
+import httpx2
 from pydantic import BaseModel
 from roomkit.models import InboundMessage, ProviderResult, RoomEvent
 from roomkit.providers.http import HTTPProvider as RoomKitHTTPProvider
@@ -35,6 +37,7 @@ from roomkit.telemetry import NoopTelemetryProvider
 from .. import _native, _process
 from .._event_text import extract_event_text
 from ..llm._failure import failing_as_roomkit
+from ..llm._transport import serving
 from ._config import Config, Veiled
 
 # The header a body's signature is sent in, when a secret is set.
@@ -42,6 +45,22 @@ SIGNATURE_HEADER = "X-RoomKit-Signature"
 # What a send after `close` raises: the words of RoomKit's provider, whose
 # closed client refuses the request.
 CLOSED = "Cannot send a request, as the client has been closed."
+
+
+def _delivery_error(error: Exception) -> str | None:
+    """Preserve transport error categories without exposing URLs or credentials."""
+    if isinstance(error, httpx2.TimeoutException):
+        return "timeout"
+    if isinstance(error, httpx2.ConnectError):
+        # Retain the OS diagnostic only when it contains no address or other context.
+        if re.fullmatch(r"\[Errno -?[0-9]{1,5}\] Connection refused", str(error)):
+            return str(error)
+        return "ConnectError"
+    if isinstance(error, httpx2.ReadError):
+        return "ReadError"
+    if isinstance(error, httpx2.WriteError):
+        return "WriteError"
+    return None
 
 
 class Provider[C: BaseModel](RoomKitHTTPProvider):
@@ -75,7 +94,7 @@ class Provider[C: BaseModel](RoomKitHTTPProvider):
             return
         cls._configured_by = config
 
-    def __init__(self, config: C) -> None:
+    def __init__(self, config: C, *, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         """Build the provider of ``config``, the provider's own configuration
         or RoomKit's of the same provider. The configuration is read once,
         here."""
@@ -86,9 +105,20 @@ class Provider[C: BaseModel](RoomKitHTTPProvider):
                 "config must be the provider's own configuration, or RoomKit's of the same "
                 "provider: one derived from either belongs to another provider"
             )
+        if transport is not None and not isinstance(transport, httpx2.AsyncBaseTransport):
+            raise TypeError("transport must be an httpx2.AsyncBaseTransport")
         _process.enter()
         with failing_as_roomkit():
-            native = veiled.native_http()
+            native = veiled.native_http(transport=transport is not None)
+        self._http = None
+        if transport is not None:
+            # A webhook can carry host-defined secrets. Never forward them to a redirect.
+            self._http = httpx2.AsyncClient(
+                transport=transport,
+                trust_env=False,
+                follow_redirects=False,
+                timeout=httpx2.Timeout(config.timeout, connect=config.connect_timeout),
+            )
         self._config = veiled.held()
         self._closed = False
         self._hold(native)
@@ -133,14 +163,24 @@ class Provider[C: BaseModel](RoomKitHTTPProvider):
             raise RuntimeError(CLOSED)
         _process.start()
         with failing_as_roomkit():
-            given, send_ms = await self._native.post(body, list(headers.items()))
+            # Each call owns its failure, even when several sends overlap.
+            failures: list[str | None] = []
+
+            def failed(error: Exception) -> None:
+                failures.append(_delivery_error(error))
+
+            async with serving(None, self._name, self._http, on_error=failed) as asks:
+                given, send_ms = await self._native.post(body, list(headers.items()), asks)
             # The measure is written first, as RoomKit's own providers write
             # it.
             for measured in send_ms:
                 self._measured(measured)
             if isinstance(given, BaseException):
                 raise given
-        return ProviderResult.model_validate_json(given)
+        result = ProviderResult.model_validate_json(given)
+        if not result.success and failures and failures[-1]:
+            return result.model_copy(update={"error": failures[-1]})
+        return result
 
     def build_payload(self, event: RoomEvent, to: str, text: str) -> dict[str, Any]:
         """The JSON body sent for *event* to *to*, *text* its extracted text.
@@ -191,12 +231,18 @@ class Provider[C: BaseModel](RoomKitHTTPProvider):
         """Release what the provider holds: a send after it raises. It never
         raises: where nothing can be released any more, in a forked child or
         once the interpreter is exiting, it does nothing."""
+        if self._closed:
+            return
         self._closed = True
         if _process.forked():
             return
         _process.start()
-        with suppress(RuntimeError):
-            await self._native.close()
+        try:
+            with suppress(RuntimeError):
+                await self._native.close()
+        finally:
+            if self._http is not None:
+                await self._http.aclose()
 
 
 def webhook_reader(vendor: str) -> Callable[[dict[str, Any], str], InboundMessage]:

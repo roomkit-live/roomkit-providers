@@ -364,5 +364,10 @@
   ],
   "roomkit_providers.whatsapp.personal.voice": [
     "WhatsAppVoiceBackend"
+  ],
+  "roomkit_providers.whatsapp.twilio": [
+    "TwilioConfig",
+    "TwilioWhatsApp",
+    "parse_twilio_whatsapp_webhook"
   ]
 }

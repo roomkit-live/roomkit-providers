@@ -4,6 +4,17 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.6.0 — 2026-12-21
+
+- Send WhatsApp messages through Twilio with `TwilioWhatsApp` in Rust and
+  Python. Both sender and recipient accept numbers with or without the
+  WhatsApp prefix. The webhook reader preserves the inbound address.
+- `WebhookHttp::with_transport` in Rust and `WebhookHTTP(transport=...)`
+  in Python support application-controlled HTTP delivery, including
+  signed requests. The Python client does not follow redirects.
+- OpenAI, Gemini, Jev and System One classifiers now handle caller-owned
+  Python clients in this package. Closing a classifier leaves the client open.
+
 ## 0.5.0 — 2026-12-20
 
 - Azure OpenAI supports image generation and editing by deployment name.
