@@ -42,6 +42,7 @@ fn a_text_that_repeats_a_secret_is_read_once() {
     let repeated = [
         (secret.to_owned(), 400_000),
         ("%312345678".to_owned(), 100_000),
+        (r"\u00312345678".to_owned(), 100_000),
     ];
     for (written, times) in repeated {
         let said = format!("{written};").repeat(times);
@@ -128,6 +129,55 @@ fn a_secret_is_found_as_a_url_writes_it() {
             "half%252f \"off\"",
         ],
     );
+}
+
+// A server may send a secret back inside a JSON text, where each character
+// may be written as an escape: `\u` and the four digits of its UTF-16
+// units, or the short escape a few have. Which are is the writer's choice.
+#[test]
+fn a_secret_is_found_as_a_json_text_writes_it() {
+    let secret = "a/b\"c\\d\u{e9}\u{1f511} key";
+    let exit = Exit::new("test", Secrets::of([secret.to_owned()]));
+    for form in [
+        r#"a/b\"c\\dé🔑 key"#,
+        r#"a\/b\"c\\dé🔑 key"#,
+        r"a\/b\u0022c\u005cd\u00e9\ud83d\udd11\u0020key",
+        r"\u0061\u002F\u0062\u0022\u0063\u005C\u0064\u00E9\uD83D\uDD11\u0020\u006B\u0065\u0079",
+    ] {
+        let cleaned = cleaned(&exit, &format!("no way in for {form}, sent again"));
+        assert_eq!(cleaned, "no way in for [***], sent again", "{form}");
+    }
+    // What only looks like it is left: another character, a digit that is
+    // none, a secret cut short.
+    for said in [
+        r"\u0062/b\u0022c\u005cd\u00e9\ud83d\udd11 key",
+        r"\u+061/b\u0022c\u005cd\u00e9\ud83d\udd11 key",
+        r"\u0061/b\u0022c\u005cd\u00e9\ud83d key",
+        r"\u0061/b\u0022c\u005cd\u00e9\ud83d\udd11 ke\u00",
+    ] {
+        assert_eq!(cleaned(&exit, said), said);
+    }
+}
+
+// An answer is searched in what it decodes to: a number is a text no more,
+// so that what holds a key of digits stays a document, and a member written
+// twice, which a reader reads once, hides nothing.
+#[test]
+fn an_answer_is_searched_in_what_it_decodes_to() {
+    let secrets = Secrets::of(["1234567890".to_owned(), "a-lent-key".to_owned()]);
+    for (answer, kept) in [
+        (r#"{"id": 1234567890}"#, r#"{"id":"[***]"}"#),
+        (r#"{"a": "a-lent-key", "a": 1}"#, r#"{"a":1}"#),
+        ("\u{feff}[\"\\u0061-lent-key\"]", r#"["[***]"]"#),
+        (
+            r#"{"a" : 1.50, "b": "\u0041\/"}"#,
+            r#"{"a" : 1.50, "b": "\u0041\/"}"#,
+        ),
+        ("data: a-lent-key", "data: [***]"),
+        ("a line\n and  another", "a line\n and  another"),
+    ] {
+        assert_eq!(secrets.out_of_answer(answer), kept, "{answer}");
+    }
 }
 
 // What only looks like a secret a URL wrote is left: another character

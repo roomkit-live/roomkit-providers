@@ -5,8 +5,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
+use serde_json::{Value, json};
 
-use crate::failure::{Failure, MESSAGE_LIMIT, told};
+use crate::failure::{Failure, MESSAGE_LIMIT, Stated, told};
 use crate::harness::fake::{Ending, Fake, Reply};
 use crate::proxy::Proxies;
 use crate::testing::{left, no_authority, settings, url_on, usual};
@@ -233,4 +234,176 @@ fn malformed_bearer_tokens_are_rejected_before_dispatch() {
         assert!(super::super::bearer(token).is_err());
     }
     assert!(super::super::bearer("inside space").is_ok());
+}
+
+/// A token with a character JSON has a short escape for, a slash.
+const LENT: &str = "lent/token-0001";
+
+/// A source that gives [`LENT`].
+struct Lent;
+
+impl TokenSource for Lent {
+    fn token(&self) -> TokenFuture<'_> {
+        Box::pin(async { Ok(LENT.to_owned()) })
+    }
+}
+
+/// How many of the first [`lent_as_json_writes_it`] write the token one way
+/// alone.
+const ONE_WAY: usize = 5;
+
+/// [`LENT`] as the inside of a JSON string may write it, and what each way
+/// is.
+fn lent_as_json_writes_it() -> Vec<(&'static str, String)> {
+    let by_units = |text: &str| -> String {
+        let units = text.encode_utf16();
+        let written: Vec<String> = units.map(|unit| format!("\\u{unit:04x}")).collect();
+        written.concat()
+    };
+    vec![
+        ("as it is", LENT.to_owned()),
+        ("every character escaped", by_units(LENT)),
+        (
+            "in capitals",
+            by_units(LENT).to_uppercase().replace("\\U", "\\u"),
+        ),
+        (
+            "its first character escaped",
+            LENT.replacen('l', "\\u006c", 1),
+        ),
+        ("its slash escaped", LENT.replace('/', "\\/")),
+        ("split by what shows nothing", LENT.replace('/', "\\u200b/")),
+        (
+            "as a URL writes it, escaped",
+            LENT.replace('/', "\\u00252F"),
+        ),
+        ("inside a JSON text", by_units(LENT).replace('\\', "\\\\")),
+    ]
+}
+
+/// What the client of a provider that reads a refusal's error object hands
+/// on, a failure that left, of a 401 answered with `body`.
+async fn refused_with(body: Vec<u8>) -> roomkit_ai::ProviderError {
+    let mut settings = settings(usual(), 0);
+    settings.refused = |status, body| {
+        let answer: Value = serde_json::from_slice(body).unwrap_or_default();
+        let member = |name: &str| Some(answer["error"][name].as_str()?.to_owned());
+        let whole = || String::from_utf8_lossy(body).into_owned();
+        let stated = Stated {
+            code: member("code"),
+            message: Some(member("message").unwrap_or_else(whole)),
+            ..Stated::default()
+        };
+        Failure::refused(status, body, stated)
+    };
+    let client = Client::built(settings, Proxies::default(), no_authority()).unwrap();
+    let fake = Fake::serving(vec![Reply::json(401, body)]).await;
+    let (url, headers) = (url_on(&fake, PATH), HeaderMap::new());
+    let call = Call {
+        url: &url,
+        headers: &headers,
+        body: Some(b"{}"),
+        token: Some(&Lent),
+    };
+    left(&client.send(call).await.unwrap_err())
+}
+
+// A server that sends the token back chooses how its JSON writes it: read
+// from the document, no way leaves it in what the failure says.
+#[tokio::test]
+async fn a_refusal_shows_no_token_however_its_json_writes_it() {
+    let mut shown = Vec::new();
+    for (way, written) in lent_as_json_writes_it() {
+        let body = format!(
+            r#"{{"error":{{"message":"key {written} refused","code":"{written}","{written}":["{written}"]}}}}"#
+        );
+        let failed = refused_with(body.into_bytes()).await;
+        if failed.message != "the provider answered HTTP 401 ([***]): key [***] refused" {
+            shown.push(format!("{way}: message {:?}", failed.message));
+        }
+    }
+    assert!(shown.is_empty(), "{}", shown.join("\n"));
+}
+
+// Nor does a refusal cut short, which reads as no JSON, or one that is no
+// UTF-8. It is searched as it is: the ways that hide one way in another,
+// which a JSON reader undoes, are not looked for there.
+#[tokio::test]
+async fn a_refusal_that_is_no_json_shows_no_token() {
+    let mut shown = Vec::new();
+    for (way, written) in lent_as_json_writes_it().into_iter().take(ONE_WAY) {
+        let cut = format!(r#"{{"error":{{"message":"key {written} refused"#);
+        let latin = [cut.as_bytes(), b" \xe9"].concat();
+        for body in [cut.into_bytes(), latin] {
+            let failed = refused_with(body).await;
+            if !failed.message.contains("[***]") {
+                shown.push(format!("{way}: {:?}", failed.message));
+            }
+        }
+    }
+    assert!(shown.is_empty(), "{}", shown.join("\n"));
+}
+
+// What a provider reads of an answer of success, whole or in events, shows
+// it no more: a failure it builds of one knows no token to remove.
+#[tokio::test]
+async fn an_answer_shows_no_token_however_its_json_writes_it() {
+    let client = telling_the_body(0);
+    let headers = HeaderMap::new();
+    let said = json!({"error": {"message": "key [***] refused", "[***]": 1.5}});
+    let mut shown = Vec::new();
+    for (way, written) in lent_as_json_writes_it() {
+        let body = format!(r#"{{"error":{{"message":"key {written} refused","{written}":1.5}}}}"#);
+        let event = format!("data: {body}\n\n").into_bytes();
+        let fake = Fake::serving(vec![
+            Reply::json(200, body.clone()),
+            Reply::json(200, body),
+            Reply::stream(vec![event], Ending::Ends),
+        ])
+        .await;
+        let url = url_on(&fake, PATH);
+        let call = Call {
+            url: &url,
+            headers: &headers,
+            body: Some(b"{}"),
+            token: Some(&Lent),
+        };
+        let (whole, _) = client.send(call).await.unwrap();
+        let whole = serde_json::from_slice::<Value>(&whole).ok();
+        let mut answer = client.stream(call).await.unwrap();
+        assert_eq!(answer.next().await.unwrap(), None);
+        let unstreamed = answer.unstreamed();
+        let mut events = client.stream(call).await.unwrap();
+        let event = events.next().await.unwrap().unwrap();
+        let event = serde_json::from_str::<Value>(&event).ok();
+        for (read, got) in [
+            ("whole", whole),
+            ("unstreamed", unstreamed),
+            ("event", event),
+        ] {
+            if got.as_ref() != Some(&said) {
+                shown.push(format!("{way}, {read}: {got:?}"));
+            }
+        }
+    }
+    assert!(shown.is_empty(), "{}", shown.join("\n"));
+}
+
+// An answer that does not hold the token is handed on byte for byte.
+#[tokio::test]
+async fn an_answer_without_the_token_is_handed_on_as_it_came() {
+    let spaced = b"{ \"n\": 1.50, \"s\": \"\\u0041\\/ \xc3\xa9\", \"n\": 1e2 }".to_vec();
+    let binary = vec![0xff, 0x00, b'l', b'e', b'n', b't', b'/', 0xfe];
+    let client = telling_the_body(0);
+    for body in [spaced, binary] {
+        let fake = Fake::serving(vec![Reply::json(200, body.clone())]).await;
+        let (url, headers) = (url_on(&fake, PATH), HeaderMap::new());
+        let call = Call {
+            url: &url,
+            headers: &headers,
+            body: Some(b"{}"),
+            token: Some(&Lent),
+        };
+        assert_eq!(client.send(call).await.unwrap().0, body);
+    }
 }

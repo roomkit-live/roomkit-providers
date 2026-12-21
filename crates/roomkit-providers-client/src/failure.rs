@@ -29,6 +29,7 @@ pub use self::words::names_transient;
 
 mod exit;
 mod httpx;
+mod json;
 mod words;
 
 /// The most characters of a failure's text, and of what it repeats of a

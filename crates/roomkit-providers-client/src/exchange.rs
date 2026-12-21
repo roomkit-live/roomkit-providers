@@ -120,8 +120,9 @@ pub fn configured_header(name: &str, value: &str) -> Option<(HeaderName, HeaderV
 
 /// What an answer is shown without: the token its try was sent with, which
 /// a server may send back. It is removed from what the client hands on of
-/// the answer, so that no failure built from it, whoever builds it, holds
-/// the token. An answer that is no UTF-8 text is handed on as it came.
+/// the answer, in what a JSON document decodes to, so that no failure built
+/// from it, whoever builds it, holds the token. An answer that does not hold
+/// it is handed on as it came.
 #[derive(Clone, Default)]
 pub(crate) struct Hidden(Option<Secrets>);
 
@@ -133,16 +134,23 @@ impl Hidden {
     /// `text` without the token.
     pub(crate) fn text(&self, text: String) -> String {
         match &self.0 {
-            Some(token) => token.out_of(&text),
+            Some(token) => token.out_of_answer(&text),
             None => text,
         }
     }
 
     /// `body` without the token.
     pub(crate) fn bytes(&self, body: Vec<u8>) -> Vec<u8> {
-        match (&self.0, std::str::from_utf8(&body)) {
-            (Some(token), Ok(text)) => token.out_of(text).into_bytes(),
-            _ => body,
+        let Some(token) = &self.0 else {
+            return body;
+        };
+        // What is no UTF-8 is searched as a failure would quote it.
+        let text = String::from_utf8_lossy(&body);
+        let cleaned = token.out_of_answer(&text);
+        if cleaned == text {
+            body
+        } else {
+            cleaned.into_bytes()
         }
     }
 }

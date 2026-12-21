@@ -12,6 +12,9 @@ User-visible changes in the Python package and Rust workspace.
 - A timeout met by an application's own HTTP transport reads
   `Request timed out.`, as the native client's does, before the answer or
   while its body is read. `HttpTransportError` gains `TimedOut` in Rust.
+- A failure no longer shows a key that a server sent back with the escapes of
+  a JSON string, such as `\u002d` or `\/`. The token of an application's
+  token source is also removed where a body is not valid UTF-8.
 - Rust SQLite and PostgreSQL stores now share voice delivery reservations
   with Python. Concurrent attempts for the same key have one owner. A retry
   requires matching content and an explicit retryable failure before submission.

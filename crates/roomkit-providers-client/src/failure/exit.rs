@@ -29,6 +29,7 @@ use roomkit_ai::{
 };
 use roomkit_core::rules::python_repr;
 
+use super::json::after_an_escape;
 use super::{Built, Failure, MESSAGE_LIMIT, Piece};
 
 /// The fewest characters of a secret: a shorter text of the configuration
@@ -92,6 +93,9 @@ fn written_forms(text: &str) -> Vec<String> {
     ]
 }
 
+/// What an escape starts with, in a URL and in a JSON string.
+const ESCAPES: [char; 2] = ['%', '\\'];
+
 /// The byte the start of `text` writes as a URL does, a percent sign and two
 /// hexadecimal digits in either case, and what follows it.
 fn byte_of_a_url(text: &str) -> Option<(u8, &str)> {
@@ -101,23 +105,24 @@ fn byte_of_a_url(text: &str) -> Option<(u8, &str)> {
     Some((u8::try_from(high * 16 + low).ok()?, digits.as_str()))
 }
 
-/// What follows `c` at the start of `text`, written as it is and written as
-/// a URL may write it, each of its bytes a percent sign and two digits.
-fn after(text: &str, c: char) -> [Option<&str>; 2] {
+/// What follows `c` at the start of `text`, written as it is, written as a
+/// URL may write it, each of its bytes a percent sign and two digits, and
+/// written as a JSON string may escape it.
+fn after(text: &str, c: char) -> [Option<&str>; 3] {
     let mut bytes = [0; 4];
     let mut as_a_url_writes_it = c.encode_utf8(&mut bytes).bytes();
     let escaped = as_a_url_writes_it.try_fold(text, |rest, byte| {
         let (written, rest) = byte_of_a_url(rest)?;
         (written == byte).then_some(rest)
     });
-    [text.strip_prefix(c), escaped]
+    [text.strip_prefix(c), escaped, after_an_escape(text, c)]
 }
 
-/// How many bytes at the start of `text` write `secret` as a URL may: each
-/// character as it is or escaped, whichever characters the writer chose to
-/// escape. A percent sign of the secret reads both ways, so every reading
-/// is followed, and the longest one counts.
-fn written_as_a_url(text: &str, secret: &str) -> Option<usize> {
+/// How many bytes at the start of `text` write `secret` as a URL or a JSON
+/// string may: each character as it is or escaped, whichever characters the
+/// writer chose to escape. A percent sign or a backslash of the secret reads
+/// both ways, so every reading is followed, and the longest one counts.
+fn written_with_escapes(text: &str, secret: &str) -> Option<usize> {
     let mut readings = vec![text];
     for c in secret.chars() {
         let mut next: Vec<&str> = Vec::new();
@@ -136,23 +141,23 @@ fn written_as_a_url(text: &str, secret: &str) -> Option<usize> {
 }
 
 /// Where `text` first holds `secret`, read from its start: as it is, or, in
-/// a text with a percent sign (`escapes`), as a URL writes it. Only a text
-/// with a percent sign holds a secret that other way, and only where the
-/// secret's first character is, as it is or escaped.
+/// a text with a percent sign or a backslash (`escapes`), as a URL or a JSON
+/// string writes it. Only such a text holds a secret another way, and only
+/// where the secret's first character is, as it is or escaped.
 fn held(text: &str, secret: &str, escapes: bool) -> Option<Range<usize>> {
     if !escapes {
         let start = text.find(secret)?;
         return Some(start..start + secret.len());
     }
     let first = secret.chars().next()?;
-    let may_start = |c: char| c == first || c == '%';
+    let may_start = |c: char| c == first || ESCAPES.contains(&c);
     let starts = text.char_indices().filter(|(_, c)| may_start(*c));
     starts.map(|(start, _)| start).find_map(|start| {
         let rest = text.get(start..)?;
         let length = if rest.starts_with(secret) {
             secret.len()
         } else {
-            written_as_a_url(rest, secret)?
+            written_with_escapes(rest, secret)?
         };
         Some(start..start + length)
     })
@@ -167,7 +172,7 @@ fn without(text: &str, secret: &str) -> Option<String> {
         return None;
     }
     // Asked once for the whole text, not once for each place.
-    let escapes = text.contains('%');
+    let escapes = text.contains(ESCAPES);
     let mut cleaned = String::new();
     let mut rest = text;
     let mut found = false;
@@ -204,7 +209,8 @@ impl fmt::Debug for Secrets {
 impl Secrets {
     /// The secrets among `texts`: each of [`SECRET_MIN`] characters or
     /// more, in every form the code that builds a failure may write it in.
-    /// A text is searched for each form as it is and as a URL writes it.
+    /// A text is searched for each form as it is, as a URL writes it and as
+    /// a JSON string does.
     pub fn of(texts: impl IntoIterator<Item = String>) -> Self {
         Self::default().with(texts)
     }
@@ -235,7 +241,7 @@ impl Secrets {
         Self { before, after }
     }
 
-    /// `text` with none of `secrets` in it, as it is or as a URL writes it.
+    /// `text` with none of `secrets` in it, as it is or with escapes.
     /// Each pass marks every place one secret is held at, in one reading of
     /// the text. Removing one may bring the pieces of another together, so
     /// the passes go on until none is found; the text gets shorter each
@@ -252,6 +258,23 @@ impl Secrets {
     /// for what is handed on to be read, not said in a failure.
     pub(crate) fn out_of(&self, text: &str) -> String {
         Self::removed(&Self::removed(text, &self.before), &self.after)
+    }
+
+    /// `text`, what a server said, with none of the secrets in it in any
+    /// form a failure's cleaning finds: else unchanged, and unbounded
+    /// ([`Exit::out_of`]).
+    pub(super) fn out_of_said(&self, text: &str) -> String {
+        let kept = self.out_of(text);
+        // Visible ASCII alone, as an image's base64: nothing is left to find.
+        if kept.bytes().all(|byte| byte.is_ascii_graphic()) {
+            return kept;
+        }
+        let cleaned = self.clean(&kept, usize::MAX);
+        if cleaned == one_line(&shown(&kept)) {
+            kept
+        } else {
+            cleaned
+        }
     }
 
     /// Whether `text` needs no cleaning: it holds no secret, no control
@@ -349,13 +372,7 @@ impl Exit {
     /// characters left out and on one line, unbounded.
     #[must_use]
     pub fn out_of(&self, text: &str) -> String {
-        let kept = self.secrets.out_of(text);
-        let cleaned = self.secrets.clean(&kept, usize::MAX);
-        if cleaned == one_line(&shown(&kept)) {
-            kept
-        } else {
-            cleaned
-        }
+        self.secrets.out_of_said(text)
     }
 
     /// `failure` as the contract's error: the only place one is made.

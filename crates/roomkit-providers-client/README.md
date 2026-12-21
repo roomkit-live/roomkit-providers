@@ -529,7 +529,9 @@ try's `Authorization`, in place of one among the call's headers; an empty
 token leaves the try without one. A source that gives no token ends the
 request before anything is sent. The token is removed from what the client
 hands on of the answer (a refusal's body, a whole answer, the data of each
-event), so that no failure built from it repeats the token.
+event), so that no failure built from it repeats the token. A JSON document
+is searched in what it decodes to, for its writer chose what to escape
+(`\u002d`, `\/`); one that holds the token is written anew.
 
 ### Failures
 
@@ -538,8 +540,9 @@ Inside a provider a failure is a `Failure`, never the contract's
 server or a reader said (`told`, with the most characters the text carries of
 it). `Exit::leave` makes the contract's error of it, the only place one is
 made: there what was told is cleaned of the configuration's secrets, in every
-form the code that builds a failure writes them in, put on one line without a
-control character, and bounded; the whole text is within `MESSAGE_LIMIT`. A
+form the code that builds a failure writes them in and with the escapes of a
+URL or a JSON string, put on one line without a control character, and
+bounded; the whole text is within `MESSAGE_LIMIT`. A
 secret shorter than 8 characters is not searched for.
 
 **A generation leaves with its request.** A host may lend a key to one
