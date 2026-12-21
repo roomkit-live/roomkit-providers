@@ -30,6 +30,7 @@ pub(crate) enum Kind {
     Observation,
     Verification,
     VerificationRequest,
+    VoiceDelivery,
 }
 
 impl Kind {
@@ -46,6 +47,7 @@ impl Kind {
             | Self::Task
             | Self::Observation
             | Self::Verification
+            | Self::VoiceDelivery
             | Self::VerificationRequest => &[""],
         }
     }
@@ -123,6 +125,7 @@ pub(crate) fn written<T: Serialize>(
             | Kind::Task
             | Kind::Observation
             | Kind::Verification
+            | Kind::VoiceDelivery
             | Kind::VerificationRequest => {}
         }
         for pointer in kind.structures() {

@@ -20,7 +20,7 @@ use roomkit::store::{
     PatchRoomMetadataOptions, ResolveIdentityOptions, UnlinkAddressOptions,
 };
 use roomkit::telemetry::TelemetryProvider;
-use roomkit::{ConversationStore, StoreError};
+use roomkit::{ConversationStore, StoreError, VoiceDeliveryRecord};
 
 use super::{PostgresStore, after_the_span, decoded_after_the_span};
 use crate::error::Failure;
@@ -28,6 +28,7 @@ use crate::lent::cancellable;
 use crate::withheld::values_withheld;
 use crate::{
     events, identities, lookups, markers, members, rooms, side_effects, timeline, verifications,
+    voice_deliveries,
 };
 
 /// What [`ConversationStore::load_room_context`] reads: Python's `(room,
@@ -68,6 +69,61 @@ impl ConversationStore for PostgresStore {
         })
         .await??;
         Ok(room)
+    }
+
+    async fn get_voice_delivery(
+        &self,
+        room_id: &RoomId,
+        key_hash: &str,
+    ) -> Result<Option<VoiceDeliveryRecord>, StoreError> {
+        cancellable(async {
+            let client = self.client().await?;
+            Ok(voice_deliveries::get(&*client, room_id, key_hash)
+                .await
+                .map_err(values_withheld("a voice delivery"))?)
+        })
+        .await
+    }
+
+    async fn claim_voice_delivery(
+        &self,
+        record: VoiceDeliveryRecord,
+    ) -> Result<VoiceDeliveryRecord, StoreError> {
+        written::record(&record)?;
+        if record.outcome.is_some() {
+            return Err(StoreError::Value("A new claim must have no outcome".into()));
+        }
+        cancellable(async {
+            let mut client = self.client().await?;
+            Ok(voice_deliveries::claim(&mut client, record)
+                .await
+                .map_err(values_withheld("a voice delivery"))?)
+        })
+        .await
+    }
+
+    async fn complete_voice_delivery(
+        &self,
+        record: VoiceDeliveryRecord,
+    ) -> Result<bool, StoreError> {
+        let Some(outcome) = &record.outcome else {
+            return Err(StoreError::Value("Completion requires an outcome".into()));
+        };
+        // Only the outcome is written. Other members belong to the original claim.
+        let fields = Metadata::from_iter([("outcome".into(), serde_json::json!(outcome))]);
+        written::delivery_results(&fields).map_err(|_| {
+            StoreError::Value(
+                "a voice delivery's outcome holds the character U+0000, which a store cannot keep"
+                    .into(),
+            )
+        })?;
+        cancellable(async {
+            let mut client = self.client().await?;
+            Ok(voice_deliveries::complete(&mut client, &record)
+                .await
+                .map_err(values_withheld("a voice delivery"))?)
+        })
+        .await
     }
 
     async fn get_room(&self, room_id: &RoomId) -> Result<Option<Room>, StoreError> {

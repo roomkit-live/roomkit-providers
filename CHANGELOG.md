@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Rust SQLite and PostgreSQL stores now share voice delivery reservations
+  with Python. Concurrent attempts for the same key have one owner. A retry
+  requires matching content and an explicit retryable failure before submission.
+
 ## 0.6.0 — 2026-12-21
 
 - Send WhatsApp messages through Twilio with `TwilioWhatsApp` in Rust and

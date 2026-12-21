@@ -2,16 +2,15 @@
 //! implementation's schema.
 //!
 //! [`SqliteStore`] keeps rooms and their timelines in one SQLite file, the
-//! file the Python implementation's `SQLiteStore` keeps (its schema version
-//! 12): the same tables and indexed columns, each record's JSON in a `data`
+//! file the Python implementation's `SQLiteStore` keeps. The tables and
+//! indexed columns match, with each record's JSON in a `data`
 //! column. Either implementation reads what the other wrote:
 //!
 //! - a record's members roomkit-rs does not model (an identity's `email`, a
 //!   capability Python adds) are kept when it rewrites the record;
-//! - the table it does not use (voice deliveries) is left alone, and
-//!   those it does not read but Python
-//!   does are kept right: the idempotency keys, the full-text index, which
-//!   a deleted message leaves (RFC §10.3), and the index sequences;
+//! - both stores share voice delivery reservations and receipts (RFC §22.1),
+//!   idempotency keys, the full-text index and the index sequences.
+//!   Deleted messages leave the full-text index (RFC §10.3).
 //! - a file with a newer schema is refused rather than written, and a new
 //!   file is created at version 14, exactly as Python creates it; a version 12
 //!   or 13 file is migrated on open, as Python migrates it.
@@ -61,6 +60,7 @@ mod side_effects;
 mod store;
 mod timeline;
 mod verifications;
+mod voice_deliveries;
 
 pub use self::error::SqliteSchemaError;
 pub use self::options::{SearchEventsOptions, SqliteStoreOptions};

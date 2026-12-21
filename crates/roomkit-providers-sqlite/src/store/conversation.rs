@@ -17,11 +17,12 @@ use roomkit::store::{
     LinkAddressOptions, ListEventsOptions, ListRoomsOptions, ListTasksOptions,
     PatchRoomMetadataOptions, ResolveIdentityOptions, UnlinkAddressOptions,
 };
-use roomkit::{ConversationStore, StoreError};
+use roomkit::{ConversationStore, StoreError, VoiceDeliveryRecord};
 
 use super::SqliteStore;
 use crate::{
     events, identities, lookups, markers, members, rooms, side_effects, timeline, verifications,
+    voice_deliveries,
 };
 
 /// What [`ConversationStore::load_room_context`] reads: Python's `(room,
@@ -37,6 +38,54 @@ impl ConversationStore for SqliteStore {
                 rooms::create(connection, &room)?;
                 Ok(room)
             })
+            .await
+    }
+
+    async fn get_voice_delivery(
+        &self,
+        room_id: &RoomId,
+        key_hash: &str,
+    ) -> Result<Option<VoiceDeliveryRecord>, StoreError> {
+        let room_id = room_id.clone();
+        let key_hash = key_hash.to_owned();
+        self.database()
+            .await?
+            .read(move |connection| voice_deliveries::get(connection, &room_id, &key_hash))
+            .await
+    }
+
+    async fn claim_voice_delivery(
+        &self,
+        record: VoiceDeliveryRecord,
+    ) -> Result<VoiceDeliveryRecord, StoreError> {
+        written::record(&record)?;
+        if record.outcome.is_some() {
+            return Err(StoreError::Value("A new claim must have no outcome".into()));
+        }
+        self.database()
+            .await?
+            .write(move |connection| voice_deliveries::claim(connection, record))
+            .await
+    }
+
+    async fn complete_voice_delivery(
+        &self,
+        record: VoiceDeliveryRecord,
+    ) -> Result<bool, StoreError> {
+        let Some(outcome) = &record.outcome else {
+            return Err(StoreError::Value("Completion requires an outcome".into()));
+        };
+        // Only the outcome is written. Other members belong to the original claim.
+        let fields = Metadata::from_iter([("outcome".into(), serde_json::json!(outcome))]);
+        written::delivery_results(&fields).map_err(|_| {
+            StoreError::Value(
+                "a voice delivery's outcome holds the character U+0000, which a store cannot keep"
+                    .into(),
+            )
+        })?;
+        self.database()
+            .await?
+            .write(move |connection| voice_deliveries::complete(connection, record))
             .await
     }
 

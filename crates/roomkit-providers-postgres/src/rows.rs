@@ -84,6 +84,20 @@ pub(crate) fn jsonb_value(value: Value) -> Result<Value, Failure> {
     }
 }
 
+/// The attempt and optional receipt held by a delivery key.
+pub(crate) fn voice_delivery(row: &Row) -> Result<roomkit::VoiceDeliveryRecord, Failure> {
+    Ok(serde_json::from_value(json!({
+        "room_id": text(row, "room_id")?,
+        "channel_id": text(row, "channel_id")?,
+        "session_id": text(row, "session_id")?,
+        "idempotency_key": text(row, "idempotency_key")?,
+        "content_hash": text(row, "content_hash")?,
+        "attempt_id": text(row, "attempt_id")?,
+        "created_at": instant(row, "created_at")?,
+        "outcome": nullable_jsonb(row, "outcome")?,
+    }))?)
+}
+
 /// The room a row holds.
 pub(crate) fn room(row: &Row) -> Result<Room, Failure> {
     Ok(serde_json::from_value(json!({

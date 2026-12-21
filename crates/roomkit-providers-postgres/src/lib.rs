@@ -108,6 +108,7 @@ mod timeline;
 mod tls;
 mod values;
 mod verifications;
+mod voice_deliveries;
 mod withheld;
 
 pub use self::error::PostgresSchemaError;
