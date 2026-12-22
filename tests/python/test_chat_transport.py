@@ -168,7 +168,12 @@ class ChatTransportTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_timeout_reads_as_the_native_client_s_own(self):
         async with asyncio.timeout(5):
-            silent = await asyncio.start_server(lambda *_: None, "127.0.0.1", 0)
+            # Held until the end: Python 3.14 closes a connection nobody holds,
+            # and a closed one is no timeout.
+            held = []
+            silent = await asyncio.start_server(
+                lambda _, writer: held.append(writer), "127.0.0.1", 0
+            )
             port = silent.sockets[0].getsockname()[1]
             config = OpenAIConfig(
                 api_key="fixture",
@@ -184,6 +189,8 @@ class ChatTransportTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(ProviderError) as raised:
                     await provider.generate(CONTEXT)
                 said.append((str(raised.exception), raised.exception.retryable))
+            for writer in held:
+                writer.close()
             silent.close()
         self.assertEqual(said, [("openai: Request timed out.", True)] * 2)
 
