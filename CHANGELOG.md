@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [NeuTTS Mini](crates/roomkit-providers-neutts/README.md) speaks nine
+  languages on this machine from Rust and Python. It opens the library of
+  Neuphonic's `neutts` package and a model you download yourself. Both are
+  under a license that limits commercial use, and neither is in the wheel.
+
 ## 0.8.0 — 2026-12-22
 
 ### Speech recognition

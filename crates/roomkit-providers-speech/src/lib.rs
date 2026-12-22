@@ -1,10 +1,12 @@
 //! Phrase and audio stream adapters shared by standalone speech providers.
+mod hub;
 mod phrases;
 mod wav;
 use futures_util::{
     StreamExt, TryStreamExt,
     stream::{self, BoxStream},
 };
+pub use hub::hub_snapshot;
 pub use phrases::{has_speech, phrases};
 use roomkit::{ChannelError, voice::AudioChunk};
 pub use wav::{collect_wav, collect_wav_bounded, pcm_wav};

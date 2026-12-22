@@ -337,6 +337,10 @@
     "OpenTelemetryProvider",
     "PyroscopeProfiler"
   ],
+  "roomkit_providers.tts.neutts": [
+    "NeuTTSConfig",
+    "NeuTTSProvider"
+  ],
   "roomkit_providers.tts.phonon": [
     "PhononTTSConfig",
     "PhononTTSProvider"

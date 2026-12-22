@@ -104,8 +104,9 @@ especially boundaries, failures, cancellation and cleanup.
   talks to on local ports, checks what it shows and fails otherwise. `make
   all` runs the scripted scenarios through `make examples`.
 - A provider reads the proxies and the certificate authorities of its
-  environment when it is built, and the crates forbid unsafe code, so no
-  test sets a variable of its own process. A test of what a provider reads
+  environment when it is built, and the crates forbid unsafe code (but for
+  the C calls of `crates/roomkit-providers-neutts/src/ffi.rs`), so no test
+  sets a variable of its own process. A test of what a provider reads
   there runs a child in the environment it gives it
   (`crates/roomkit-providers-client/tests/environment.rs`, the example
   `behind_a_proxy`); a Python test sets `os.environ` before it builds its

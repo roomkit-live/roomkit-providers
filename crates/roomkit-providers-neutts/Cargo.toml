@@ -1,0 +1,72 @@
+[package]
+name = "roomkit-providers-neutts"
+description = "Local NeuTTS Mini speech synthesis for RoomKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+futures-util.workspace = true
+# Opens Neuphonic's library where the host installed it. Its license and its
+# copy of ggml stay out of this repository's binaries.
+libloading = "0.8.9"
+roomkit.workspace = true
+roomkit-providers-speech = { path = "../roomkit-providers-speech" }
+serde = { workspace = true, features = ["derive"] }
+# The voice list's order says which voice a language uses first.
+serde_json = { workspace = true, features = ["preserve_order"] }
+tokio = { workspace = true, features = ["rt", "sync"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+# The workspace's lints, except that `unsafe_code` is denied instead of
+# forbidden: a C library can only be called from unsafe code. `src/ffi.rs`
+# is the one module that lifts it.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unused_qualifications = "warn"
+unused_lifetimes = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+let_underscore_drop = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Module paths already name the domain, and `#[must_use]` is put where
+# ignoring a value is a bug rather than on every pure function.
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+# Library code never panics on input: no unwrap, expect, panic, indexing or
+# string slicing outside tests (clippy.toml allows them in tests).
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+indexing_slicing = "warn"
+string_slice = "warn"
+todo = "warn"
+unimplemented = "warn"
+# Output goes through the host's logging; examples opt out explicitly.
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+# A silenced lint states why, and `expect` fails once the reason is gone.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+# Adding a variant to a closed enumeration must force every match to decide.
+wildcard_enum_match_arm = "warn"
+clone_on_ref_ptr = "warn"
+
+[lints.rustdoc]
+broken_intra_doc_links = "warn"
+private_intra_doc_links = "warn"
+missing_crate_level_docs = "warn"
+bare_urls = "warn"

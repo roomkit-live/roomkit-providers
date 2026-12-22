@@ -1637,6 +1637,25 @@
     "tag": ["def", "**tags"],
     "tag_session": ["def", "*", "room_id=None", "session_id=None", "backend=None", "channel_id=None"]
   },
+  "roomkit_providers.tts.neutts.NeuTTSConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "library=''", "model=None", "language='en'", "voice=None", "voices=None", "neural_engine='background'", "threads=None", "seed=None"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.tts.neutts.NeuTTSProvider": {
+    "__bases__": ["bases", "roomkit.voice.tts.base.TTSProvider"],
+    "__init__": ["def", "config=None"],
+    "close": ["async def"],
+    "default_voice": ["property"],
+    "list_voices": ["async def", "*", "language=None", "gender=None", "query=None"],
+    "name": ["property"],
+    "supports_sentence_synthesis": ["property"],
+    "supports_streaming_input": ["property"],
+    "synthesize": ["async def", "text", "*", "voice=None"],
+    "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],
+    "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
+    "warmup": ["async def"]
+  },
   "roomkit_providers.tts.phonon.PhononTTSConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "model=None", "language='en'", "voice=None", "voices=<factory>", "catalog=None", "quant='q8'", "temperature=None", "duration_delta=None"],

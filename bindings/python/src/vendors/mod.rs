@@ -65,6 +65,7 @@ mod mistral;
 mod mlx_audio_stt;
 mod mlx_classifiers;
 mod muse_inference;
+mod neutts_tts;
 mod ollama;
 mod openai;
 mod openai_classifiers;
@@ -197,6 +198,7 @@ pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
 
 /// Speech synthesizers registered by the Python binding.
 pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] = &[
+    super::tts::TtsEntry::of::<neutts_tts::NeuTts>(),
     super::tts::TtsEntry::of::<phonon_tts::Phonon>(),
     super::tts::TtsEntry::of::<zonos_tts::Zonos>(),
 ];
