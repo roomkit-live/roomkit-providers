@@ -9,11 +9,12 @@ from roomkit.models import RoomEvent
 
 from roomkit_providers import _native
 
-from ._errors import SQLiteSchemaError
+from ._errors import PostgresSchemaError, SQLiteSchemaError
+from ._postgres import PostgresStore
 from ._store import _ROOM_EVENTS, _bounds
 from ._store import Store as _Store
 
-__all__ = ["SQLiteSchemaError", "SQLiteStore"]
+__all__ = ["PostgresSchemaError", "PostgresStore", "SQLiteSchemaError", "SQLiteStore"]
 
 
 class SQLiteStore(_Store):

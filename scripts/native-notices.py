@@ -74,6 +74,7 @@ UPSTREAM_FILES: dict[str, tuple[str, ...]] = {
     "dasp_frame-0.11.0": (f"{UPSTREAM}/dasp-221b810-LICENSE-MIT.txt",),
     "pulp-wasm-simd-flag-0.1.1": (f"{UPSTREAM}/pulp-5eb07fd-LICENSE-MIT.txt",),
     "xn-0.2.16": (f"{UPSTREAM}/xn-e26180d-LICENSE-MIT.txt",),
+    "wasite-1.0.2": (f"{UPSTREAM}/wasite-3f7d6ad-LICENSE-MIT.txt",),
     "gloo-timers-0.4.1": (f"{UPSTREAM}/gloo-74e5ff6-LICENSE-MIT.txt",),
     "hax-lib-0.3.7": (f"{UPSTREAM}/hax-d8b5b3d-LICENSE.txt",),
     "hax-lib-macros-0.3.7": (f"{UPSTREAM}/hax-d8b5b3d-LICENSE.txt",),

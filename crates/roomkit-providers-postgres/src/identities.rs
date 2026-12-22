@@ -269,6 +269,7 @@ pub(crate) async fn resolve<C: GenericClient>(
             // another organization's (HITL 4ee4d298, 70fef50d).
             tracing::warn!(
                 target: "roomkit.store.postgres",
+                unreadable_identity = id.as_str(),
                 "Identity {id} has a record the model cannot read"
             );
             Ok(None)

@@ -395,6 +395,51 @@ opens schema 14 and upgrades versions 12 and 13 on first use. Back up older
 files and migrate them with the SDK's Python store before switching drivers.
 Unsupported versions raise `SQLiteSchemaError`.
 
+## PostgreSQL conversation storage
+
+Use `roomkit_providers.store.PostgresStore` with an SDK that exports
+`roomkit.store.written`. The native provider owns its connection pool.
+Pass a PostgreSQL URL or omit it to read the libpq-style `PG*` settings.
+The driver and its [connection options](crates/roomkit-providers-postgres/README.md)
+run in process. The provider does not require asyncpg.
+
+```python
+import asyncio
+import os
+
+from roomkit_providers.store import PostgresStore
+
+
+async def main() -> None:
+    store = PostgresStore(os.environ["DATABASE_URL"])
+    try:
+        await store.init(min_size=1, max_size=3)
+        async with store.connection():
+            room = await store.get_room("demo")
+            if room:
+                print(await store.get_timeline(room.id))
+    finally:
+        await store.close()
+
+
+asyncio.run(main())
+```
+
+`async with PostgresStore(url) as store` initializes the pool with its
+default limits (2 to 10 connections) and closes it on exit. A
+`store.connection()` block holds one connection for sequential calls.
+Each write commits independently. Use `commit_event` for an atomic write.
+
+If you already pass a shared asyncpg pool, keep importing
+`roomkit.store.PostgresStore` until you can allocate a separate pool.
+The native provider rejects a non-null `pool=` argument. Budget for the
+combined connection limit if both drivers run in the same process.
+
+Opening a legacy v1 schema raises `PostgresSchemaError`. Inspect it with
+`await store.migrate()` on the same store. Back up the database before
+any destructive migration. Replacing the v1 tables requires both
+`dry_run=False` and `confirm=True`.
+
 ## Decision classifiers
 
 A classifier answers a batch of named questions about the same state. Use

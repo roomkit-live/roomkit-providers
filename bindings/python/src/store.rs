@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
-use roomkit::StoreError;
+use roomkit::{ConversationStore, StoreError};
 use roomkit_providers_sqlite::{
     SearchEventsOptions, SqliteSchemaError, SqliteStore, SqliteStoreOptions,
 };
@@ -16,7 +16,12 @@ use crate::runtime;
 
 mod conversation;
 mod filters;
+mod postgres;
 mod warnings;
+
+pub(super) use postgres::PythonPostgres;
+
+type Reply = (&'static str, String);
 
 #[pyclass(frozen, name = "_SQLiteStore", module = "roomkit_providers._native")]
 pub(super) struct PythonSqlite(Kept<SqliteStore>);
@@ -45,23 +50,32 @@ impl PythonSqlite {
             .cloned()
             .ok_or_else(|| PyRuntimeError::new_err("SQLiteStore is closed"))?;
         runtime::call(py, "SQLiteStore", async move {
-            let result = match method.as_str() {
-                "search_events" => search(&store, &args).await,
-                "resolve_identity" => {
-                    let call = Box::pin(conversation::execute(&store, &method, &args));
-                    let (resolved, warning) = warnings::lookup(call).await;
-                    if let (Ok(_), Some(id)) = (&resolved, warning) {
-                        return Ok(("unreadable_identity", id));
-                    }
-                    resolved
-                }
-                _ => conversation::execute(&store, &method, &args).await,
-            };
-            Ok(match result {
-                Ok(data) => ("", data),
-                Err(error) => refusal(&error),
+            Ok(if method == "search_events" {
+                response(search(&store, &args).await)
+            } else {
+                shared(&store, &method, &args).await
             })
         })
+    }
+}
+
+async fn shared(store: &impl ConversationStore, method: &str, args: &str) -> Reply {
+    let call = Box::pin(conversation::execute(store, method, args));
+    if method == "resolve_identity" {
+        let (result, warning) = warnings::lookup(call).await;
+        if let (Ok(_), Some(id)) = (&result, warning) {
+            return ("unreadable_identity", id);
+        }
+        response(result)
+    } else {
+        response(call.await)
+    }
+}
+
+fn response(result: Result<String, StoreError>) -> Reply {
+    match result {
+        Ok(data) => ("", data),
+        Err(error) => refusal(&error),
     }
 }
 
@@ -115,6 +129,11 @@ fn refusal(error: &StoreError) -> (&'static str, String) {
         StoreError::Value(message) => return ("value", message.clone()),
         StoreError::VoiceDeliveryUnsupported => "unsupported",
         StoreError::Unavailable(cause) => {
+            if let Some(schema) =
+                cause.downcast_ref::<roomkit_providers_postgres::PostgresSchemaError>()
+            {
+                return ("postgres_schema", schema.to_string());
+            }
             if let Some(schema) = cause.downcast_ref::<SqliteSchemaError>() {
                 return ("schema", schema.to_string());
             }
@@ -129,13 +148,17 @@ fn refusal(error: &StoreError) -> (&'static str, String) {
                     );
                 }
             }
-            if cause.to_string() == "an instant is out of range" {
+            let message = cause.to_string();
+            if message == "an instant is out of range" {
                 return ("overflow", "Stored timestamp is out of range".into());
             }
-            if cause.to_string() == "SQLiteStore is closed" {
-                return ("unavailable", "SQLiteStore is closed".into());
+            if matches!(
+                message.as_str(),
+                "PostgresStore.init() must be called before use" | "SQLiteStore is closed"
+            ) {
+                return ("unavailable", message);
             }
-            return ("unavailable", "SQLite store unavailable".into());
+            return ("unavailable", "Store unavailable".into());
         }
         _ => return ("unavailable", "Store operation failed".into()),
     };

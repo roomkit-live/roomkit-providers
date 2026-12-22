@@ -31,6 +31,7 @@ testing = []
 http = "1"
 reqwest = { version = "0.13", default-features = false, features = ["stream"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+roomkit-providers-postgres = { path = "../../crates/roomkit-providers-postgres" }
 roomkit-providers-sqlite = { path = "../../crates/roomkit-providers-sqlite" }
 roomkit-providers-soniox = { path = "../../crates/roomkit-providers-soniox" }
 roomkit-providers-elevenlabs = { path = "../../crates/roomkit-providers-elevenlabs" }
@@ -145,3 +146,10 @@ bare_urls = "warn"
 # Pin Uzu's Linux shader compiler bindings, including their ARM c_char fix.
 [patch."https://github.com/trymirai/slang-rs.git"]
 shader-slang = { git = "https://github.com/FloatyMonkey/slang-rs", rev = "2e6d0c23aa2eadf79ed5ecd8ac5b5bcd57bc30f0" }
+
+# Keep the pool, its TLS connector and the Postgres store on the same driver
+# until rust-postgres/rust-postgres#1409 ships, as RoomKit's Rust core does.
+[patch.crates-io]
+tokio-postgres = { git = "https://github.com/sboily/rust-postgres", rev = "068bbab6cf2bd3867aa897d1e296126dfed650f8" }
+postgres-types = { git = "https://github.com/sboily/rust-postgres", rev = "068bbab6cf2bd3867aa897d1e296126dfed650f8" }
+postgres-protocol = { git = "https://github.com/sboily/rust-postgres", rev = "068bbab6cf2bd3867aa897d1e296126dfed650f8" }

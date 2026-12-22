@@ -16,6 +16,10 @@ from roomkit import (
 )
 
 
+class PostgresSchemaError(RuntimeError):
+    """The database needs an explicit schema migration."""
+
+
 class SQLiteSchemaError(RuntimeError):
     """The SQLite file uses a schema this store cannot open."""
 
@@ -36,5 +40,6 @@ ERRORS: dict[str, type[Exception]] = {
     "overflow": OverflowError,
     "integrity": IntegrityError,
     "schema": SQLiteSchemaError,
+    "postgres_schema": PostgresSchemaError,
     "unavailable": RuntimeError,
 }

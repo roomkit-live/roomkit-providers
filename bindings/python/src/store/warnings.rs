@@ -24,7 +24,10 @@ impl Visit for Unreadable {
 
 impl<S: Subscriber> Layer<S> for Unreadable {
     fn on_event(&self, event: &Event<'_>, _: Context<'_, S>) {
-        if event.metadata().target() == "roomkit.store.sqlite" {
+        if matches!(
+            event.metadata().target(),
+            "roomkit.store.sqlite" | "roomkit.store.postgres"
+        ) {
             event.record(&mut self.clone());
         }
     }

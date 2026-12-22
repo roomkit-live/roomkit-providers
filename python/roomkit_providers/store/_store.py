@@ -126,14 +126,18 @@ class Store(ConversationStore):
     """The SDK interface shared by the native storage engines."""
 
     records_delivery_results_alone = True
+    _logger_name = "roomkit.store.sqlite"
 
     def __init__(self, native: NativeStore) -> None:
         self._native = native
 
+    def _client(self) -> NativeStore:
+        return self._native
+
     async def _call[T](self, method: str, result: TypeAdapter[T], *args: object) -> T:
-        kind, value = await self._native.call(method, _encode(method, args))
+        kind, value = await self._client().call(method, _encode(method, args))
         if kind == "unreadable_identity":
-            logging.getLogger("roomkit.store.sqlite").warning(
+            logging.getLogger(self._logger_name).warning(
                 "Identity %s has a record the model cannot read", value
             )
             return result.validate_json("null")

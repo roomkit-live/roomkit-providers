@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Use `roomkit_providers.store.PostgresStore` from Python with a PostgreSQL
+  URL or `PG*` settings and an SDK providing `roomkit.store.written`.
+  Keep the SDK import when sharing an asyncpg pool.
+
 - Use the native SQLite conversation store from Python with
   `roomkit_providers.store.SQLiteStore` and an SDK providing
   `roomkit.store.written`. SQLite thread summaries now retain microseconds.
