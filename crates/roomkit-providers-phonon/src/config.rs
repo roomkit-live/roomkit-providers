@@ -6,8 +6,9 @@ use ptts::{
     voice_catalog::VoiceCatalog,
 };
 use roomkit::{ChannelError, voice::VoiceInfo};
+use roomkit_providers_speech::hub_snapshot;
 use serde::Deserialize;
-use std::{collections::BTreeMap, env, path::PathBuf};
+use std::{collections::BTreeMap, path::PathBuf};
 
 // Published snapshot IDs also work when the downloader didn't write refs/main.
 const MODELS: &[(&str, &str)] = &[
@@ -37,27 +38,8 @@ const EMBEDDED: &[(&str, &str)] = &[
     ("Freya", "GgfEkEJtxZR7gnpy.ba7a5a45@300"),
 ];
 
-fn hub() -> Option<PathBuf> {
-    if let Some(path) = env::var_os("HF_HUB_CACHE").or_else(|| env::var_os("HUGGINGFACE_HUB_CACHE"))
-    {
-        return Some(path.into());
-    }
-    let home = env::var_os("HF_HOME").map(PathBuf::from).or_else(|| {
-        let cache = env::var_os("XDG_CACHE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| env::home_dir().map(|p| p.join(".cache")))?;
-        Some(cache.join("huggingface"))
-    })?;
-    Some(home.join("hub"))
-}
-
 fn snapshot(name: &str, revision: &str) -> Option<PathBuf> {
-    Some(
-        hub()?
-            .join(format!("models--gradium--{name}"))
-            .join("snapshots")
-            .join(revision),
-    )
+    hub_snapshot(&format!("gradium/{name}"), revision)
 }
 
 fn directory(source: &str) -> Result<PathBuf, ChannelError> {

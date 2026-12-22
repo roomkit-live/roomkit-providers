@@ -322,6 +322,11 @@ For local speech synthesis, import `PhononTTSProvider` and `PhononTTSConfig` fro
 `roomkit_providers.tts.phonon`. [Phonon](crates/roomkit-providers-phonon/README.md)
 runs on the CPU and reuses RoomKit Assistant's French and English downloads.
 
+For local speech in nine languages, import `NeuTTSProvider` and
+`NeuTTSConfig` from `roomkit_providers.tts.neutts`.
+[NeuTTS Mini](crates/roomkit-providers-neutts/README.md) needs Neuphonic's
+package and model, whose license limits commercial use.
+
 To use voices from a running [ZONOS3 Mini server](crates/roomkit-providers-zonos/README.md),
 import `ZonosTTSProvider` and `ZonosTTSConfig` from `roomkit_providers.tts.zonos`.
 
@@ -703,6 +708,7 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-transcribe-cpp`](crates/roomkit-providers-transcribe-cpp/README.md) | Embedded Cohere Transcribe 2 and Nano GGUF recognition with CPU, Metal or Vulkan in Rust and Python |
 | [`crates/roomkit-providers-mlx-audio`](crates/roomkit-providers-mlx-audio/README.md) | Local Cohere Transcribe 2 and Nano speech recognition with MLX Audio on Apple silicon, in Rust and Python |
 | [`crates/roomkit-providers-zonos`](crates/roomkit-providers-zonos/README.md) | ZONOS3 Mini voice discovery and streaming 44.1 kHz speech in Rust and Python |
+| [`crates/roomkit-providers-neutts`](crates/roomkit-providers-neutts/README.md) | Local NeuTTS Mini speech synthesis in nine languages with 24 kHz audio in Rust and Python |
 | [`crates/roomkit-providers-phonon`](crates/roomkit-providers-phonon/README.md) | Local Phonon speech synthesis with automatic sentence delivery and 24 kHz audio in Rust and Python |
 | [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming recognition with semantic VAD, interruptible synthesis and two- or three-speaker dialogue |
 | [`crates/roomkit-providers-local-models`](crates/roomkit-providers-local-models/README.md) | Find and download the local models the speech providers run, from a program or a terminal (`roomkit-local-models`), in the directory RoomKit's Python uses |

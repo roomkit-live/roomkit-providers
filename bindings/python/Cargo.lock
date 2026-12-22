@@ -6504,6 +6504,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-neutts"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "futures-util",
+ "libloading",
+ "roomkit",
+ "roomkit-providers-speech",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "roomkit-providers-ollama"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -6633,6 +6646,7 @@ dependencies = [
  "roomkit-providers-mlx",
  "roomkit-providers-mlx-audio",
  "roomkit-providers-nemotron",
+ "roomkit-providers-neutts",
  "roomkit-providers-ollama",
  "roomkit-providers-openai",
  "roomkit-providers-opentelemetry",

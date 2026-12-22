@@ -975,6 +975,19 @@ can pass a `PhononTTSConfig` from `roomkit.voice.tts` directly. For a catalog
 voice such as Noémie, cache the voice in Assistant first or supply a local
 `catalog` with the corresponding voice file.
 
+The [NeuTTS Mini provider](../crates/roomkit-providers-neutts/README.md#python)
+speaks nine languages with the library of Neuphonic's `neutts` package.
+Read its license, then install the package and download the model first.
+
+```python
+from importlib.util import find_spec
+
+from roomkit_providers.tts.neutts import NeuTTSConfig, NeuTTSProvider
+
+library = find_spec("neutts").submodule_search_locations[0]
+tts = NeuTTSProvider(NeuTTSConfig(library=library, language="fr"))
+```
+
 The [ZONOS3 Mini provider](../crates/roomkit-providers-zonos/README.md#python)
 uses the server that runs Voice Studio. Call `await tts.list_voices()` to
 discover speaker IDs and pass one to `await tts.synthesize(text, voice=voice.id)`.
