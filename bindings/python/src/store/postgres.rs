@@ -120,7 +120,7 @@ struct Request {
     name = "_PostgresConnection",
     module = "roomkit_providers._native"
 )]
-struct Connection(Kept<mpsc::Sender<Request>>);
+pub(crate) struct Connection(Kept<mpsc::Sender<Request>>);
 
 fn disconnected() -> Reply {
     ("unavailable", "Postgres connection is closed".into())

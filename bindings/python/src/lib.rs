@@ -81,6 +81,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<model_library::Download>()?;
     module.add_class::<store::PythonSqlite>()?;
     module.add_class::<store::PythonPostgres>()?;
+    module.add_class::<store::PostgresConnection>()?;
     module.add_class::<stream::PythonStream>()?;
     tokens::install(module)?;
     transport::install(module)?;

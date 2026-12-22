@@ -19,7 +19,7 @@ mod filters;
 mod postgres;
 mod warnings;
 
-pub(super) use postgres::PythonPostgres;
+pub(super) use postgres::{Connection as PostgresConnection, PythonPostgres};
 
 type Reply = (&'static str, String);
 
