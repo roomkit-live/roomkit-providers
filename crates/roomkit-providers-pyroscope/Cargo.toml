@@ -1,0 +1,24 @@
+[package]
+name = "roomkit-providers-pyroscope"
+description = "Continuous CPU profiling for RoomKit with Pyroscope and pprof"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[target.'cfg(all(any(target_os = "linux", target_os = "macos"), any(target_arch = "x86_64", target_arch = "aarch64")))'.dependencies]
+pyroscope.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tokio = { workspace = true, features = ["net", "rt-multi-thread", "macros", "sync"] }
+flate2 = "1"
+prost.workspace = true
+
+[lints]
+workspace = true

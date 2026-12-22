@@ -1605,6 +1605,28 @@
   "roomkit_providers.telegram.botapi.parse_telegram_webhook": {
     "__call__": ["def", "payload", "channel_id"]
   },
+  "roomkit_providers.telemetry.OpenTelemetryProvider": {
+    "__bases__": ["bases", "roomkit.telemetry.base.TelemetryProvider"],
+    "__init__": ["def", "*", "tracer_provider=None", "meter_provider=None", "service_name='roomkit'", "metadata=None", "shutdown_flush_timeout=4.0"],
+    "close": ["def"],
+    "end_span": ["def", "span_id", "*", "status='ok'", "error_message=None", "attributes=None"],
+    "extract_context": ["def", "carrier"],
+    "flush": ["def"],
+    "get_span_context": ["def", "span_id"],
+    "inject_context": ["def", "span_id"],
+    "name": ["property"],
+    "record_metric": ["def", "name", "value", "*", "unit=''", "attributes=None"],
+    "reset": ["def"],
+    "set_attribute": ["def", "span_id", "key", "value"],
+    "start_span": ["def", "kind", "name", "*", "parent_id=None", "attributes=None", "room_id=None", "session_id=None", "channel_id=None"]
+  },
+  "roomkit_providers.telemetry.PyroscopeProfiler": {
+    "__init__": ["def", "*", "application_name='roomkit'", "server_address='http://localhost:4040'", "sample_rate=100", "detect_subprocesses=False", "oncpu=True", "gil_only=True", "tags=None", "basic_auth_username=None", "basic_auth_password=None", "tenant_id=None"],
+    "start": ["def"],
+    "stop": ["def"],
+    "tag": ["def", "**tags"],
+    "tag_session": ["def", "*", "room_id=None", "session_id=None", "backend=None", "channel_id=None"]
+  },
   "roomkit_providers.tts.phonon.PhononTTSConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "model=None", "language='en'", "voice=None", "voices=<factory>", "catalog=None", "quant='q8'", "temperature=None", "duration_delta=None"],

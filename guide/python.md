@@ -47,6 +47,57 @@ installation supports text messages, contact lookup and one-to-one audio and vid
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
 
+## Tracing and profiling
+
+Install the extras you use with
+`pip install 'roomkit-providers[opentelemetry,pyroscope]'`.
+The old SDK names were `roomkit.telemetry.OpenTelemetryProvider` and
+`roomkit.telemetry.PyroscopeProfiler`. The constructors have the same
+keywords under `roomkit_providers.telemetry`.
+
+```python
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
+
+from roomkit import RoomKit
+from roomkit.telemetry import SpanKind
+from roomkit_providers.telemetry import OpenTelemetryProvider
+
+tracer = TracerProvider()
+tracer.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
+telemetry = OpenTelemetryProvider(tracer_provider=tracer)
+
+async def run():
+    async with RoomKit(telemetry=telemetry):
+        span = telemetry.start_span(SpanKind.CUSTOM, "example")
+        telemetry.end_span(span)
+```
+
+Call `await run()` from your application. The provider uses the host
+OpenTelemetry tracer, meter and propagators. You can also pass
+`meter_provider=`. Without explicit providers it uses the application
+globals. Session flushes run on a worker. Closing ends active spans and
+waits up to `shutdown_flush_timeout` seconds for the final explicit
+tracer flush. The application owns the exporters and their shutdown.
+
+```python
+from roomkit_providers.telemetry import PyroscopeProfiler
+
+profiler = PyroscopeProfiler(application_name="voice")
+profiler.start()
+try:
+    with profiler.tag_session(room_id="support", backend="local"):
+        total = sum(i * i for i in range(1_000_000))
+finally:
+    profiler.stop()
+```
+
+Pyroscope samples Python stacks using `pyroscope-io` and sends profiles to
+`http://localhost:4040` by default. Start once per process. Short or idle
+scopes may contain no samples. Only attach labels suitable for the collector.
+Use `tag(**labels)` for custom labels. If the installed sampler lacks
+`detect_subprocesses`, requesting it logs a warning.
+
 ## Audio telemetry
 
 `AudioTelemetry` accepts decoded frames from any backend.

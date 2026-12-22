@@ -51,6 +51,7 @@ mod teams;
 mod teams_vendor;
 mod telegram;
 mod telegram_vendor;
+mod telemetry;
 #[cfg(feature = "testing")]
 mod testing;
 #[cfg(feature = "testing")]
@@ -86,6 +87,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<store::PythonLock>()?;
     module.add_class::<store::PythonLocks>()?;
     module.add_class::<store::PythonKnowledge>()?;
+    module.add_class::<telemetry::Registry>()?;
     module.add_class::<redis::Turns>()?;
     module.add_class::<redis::Status>()?;
     module.add_class::<redis::Realtime>()?;

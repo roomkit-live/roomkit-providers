@@ -84,6 +84,8 @@ redis = { version = "1.8.2", default-features = false, features = ["connection-m
 # core's provider was proven with.
 opentelemetry = { version = "0.33", default-features = false, features = ["trace", "metrics"] }
 opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace", "metrics"] }
+# The Rust profiler collects native stacks. Python applications use pyroscope-io.
+pyroscope = { version = "2.2", features = ["backend-pprof-rs"] }
 pretty_assertions = "1"
 # The SQLite store (roomkit-providers-sqlite), as RoomKit's Rust core held
 # it: the SQLite library compiled in, with the JSON functions and the

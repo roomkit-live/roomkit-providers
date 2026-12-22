@@ -330,6 +330,10 @@
     "parse_telegram_update",
     "parse_telegram_webhook"
   ],
+  "roomkit_providers.telemetry": [
+    "OpenTelemetryProvider",
+    "PyroscopeProfiler"
+  ],
   "roomkit_providers.tts.phonon": [
     "PhononTTSConfig",
     "PhononTTSProvider"

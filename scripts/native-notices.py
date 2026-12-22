@@ -64,6 +64,8 @@ CRATE_FILES: dict[str, tuple[str, ...]] = {
 # a86ce27c).
 UPSTREAM = "bindings/python/licenses/upstream"
 UPSTREAM_FILES: dict[str, tuple[str, ...]] = {
+    "opentelemetry-0.33.1": (f"{UPSTREAM}/opentelemetry-372ebbc-LICENSE.txt",),
+    "opentelemetry_sdk-0.33.1": (f"{UPSTREAM}/opentelemetry-372ebbc-LICENSE.txt",),
     # From the source revisions recorded in the published crates.
     "asn1-rs-impl-0.2.0": (f"{UPSTREAM}/asn1-rs-a20e5f7-LICENSE-MIT.txt",),
     "base64-simd-0.8.0": (f"{UPSTREAM}/simd-d74c030-LICENSE.txt",),

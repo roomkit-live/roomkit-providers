@@ -2,6 +2,9 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+
+- Export OpenTelemetry spans and metrics from Python and profile Rust and
+  Python CPU work with Pyroscope. Both Python integrations are optional.
 ## Unreleased
 
 - Use `RedisTurnBackend`, `RedisDeliveryBackend`, `RedisStatusBackend` and

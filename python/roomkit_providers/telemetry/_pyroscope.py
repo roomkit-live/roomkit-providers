@@ -1,0 +1,166 @@
+"""Continuous Python profiling with application and per-session labels."""
+
+from __future__ import annotations
+
+import inspect
+import logging
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from typing import Any
+
+logger = logging.getLogger("roomkit.telemetry.pyroscope")
+
+
+def _accepts_keyword(func: Callable[..., Any], name: str) -> bool:
+    """Whether *func* takes the keyword *name* (or any keyword at all)."""
+    try:
+        parameters = inspect.signature(func).parameters
+    except (TypeError, ValueError):
+        return True
+    return name in parameters or any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD for parameter in parameters.values()
+    )
+
+
+class PyroscopeProfiler:
+    """Continuous CPU profiler backed by Pyroscope.
+
+    Wraps ``pyroscope-io`` with RoomKit-specific defaults and provides
+    a ``tag()`` context manager for attributing CPU samples to rooms,
+    sessions, or arbitrary labels.
+
+    Args:
+        application_name: Name shown in Pyroscope UI.
+        server_address: Pyroscope server or Grafana Cloud endpoint.
+        sample_rate: Samples per second (default: 100).
+        detect_subprocesses: Profile child processes (default: False). Only
+            pyroscope-io releases whose ``configure`` takes it honour it; on
+            the others ``True`` is ignored with a warning.
+        oncpu: Only measure on-CPU time (default: True).
+        gil_only: Only profile GIL-holding threads (default: True).
+        tags: Default tags applied to all samples.
+        basic_auth_username: Grafana Cloud username (optional).
+        basic_auth_password: Grafana Cloud API token (optional).
+        tenant_id: Multi-tenant Pyroscope tenant (optional).
+    """
+
+    def __init__(
+        self,
+        *,
+        application_name: str = "roomkit",
+        server_address: str = "http://localhost:4040",
+        sample_rate: int = 100,
+        detect_subprocesses: bool = False,
+        oncpu: bool = True,
+        gil_only: bool = True,
+        tags: dict[str, str] | None = None,
+        basic_auth_username: str | None = None,
+        basic_auth_password: str | None = None,
+        tenant_id: str | None = None,
+    ) -> None:
+        self._application_name = application_name
+        self._server_address = server_address
+        self._sample_rate = sample_rate
+        self._detect_subprocesses = detect_subprocesses
+        self._oncpu = oncpu
+        self._gil_only = gil_only
+        self._tags = tags or {}
+        self._basic_auth_username = basic_auth_username
+        self._basic_auth_password = basic_auth_password
+        self._tenant_id = tenant_id
+        self._started = False
+
+    def start(self) -> None:
+        """Start the Pyroscope profiler."""
+        if self._started:
+            return
+        try:
+            import pyroscope
+        except ImportError as exc:
+            raise ImportError(
+                "PyroscopeProfiler requires pyroscope-io. Install roomkit-providers[pyroscope]."
+            ) from exc
+
+        kwargs: dict[str, Any] = {
+            "application_name": self._application_name,
+            "server_address": self._server_address,
+            "sample_rate": self._sample_rate,
+            "oncpu": self._oncpu,
+            "gil_only": self._gil_only,
+            "tags": self._tags,
+        }
+        if _accepts_keyword(pyroscope.configure, "detect_subprocesses"):
+            kwargs["detect_subprocesses"] = self._detect_subprocesses
+        elif self._detect_subprocesses:
+            logger.warning(
+                "detect_subprocesses=True ignored: the installed pyroscope-io "
+                "no longer takes it in configure()"
+            )
+        if self._basic_auth_username:
+            kwargs["basic_auth_username"] = self._basic_auth_username
+        if self._basic_auth_password:
+            kwargs["basic_auth_password"] = self._basic_auth_password
+        if self._tenant_id:
+            kwargs["tenant_id"] = self._tenant_id
+
+        pyroscope.configure(**kwargs)
+        self._started = True
+        logger.info("Pyroscope profiler started (rate=%d)", self._sample_rate)
+
+    def stop(self) -> None:
+        """Stop the Pyroscope profiler."""
+        if not self._started:
+            return
+        try:
+            import pyroscope
+
+            pyroscope.shutdown()
+        except Exception:
+            logger.debug("Pyroscope shutdown error")
+        self._started = False
+        logger.info("Pyroscope profiler stopped")
+
+    @contextmanager
+    def tag(self, **tags: str) -> Generator[None, None, None]:
+        """Tag CPU samples within this context with the given labels.
+
+        Usage::
+
+            with profiler.tag(room_id="room-1", backend="sip"):
+                process_audio_frame()
+
+        In Pyroscope UI, you can filter/group flamegraphs by these tags
+        to isolate CPU usage per room, session, backend, etc.
+        """
+        if not self._started:
+            yield
+            return
+        import pyroscope
+
+        with pyroscope.tag_wrapper(tags):
+            yield
+
+    @contextmanager
+    def tag_session(
+        self,
+        *,
+        room_id: str | None = None,
+        session_id: str | None = None,
+        backend: str | None = None,
+        channel_id: str | None = None,
+    ) -> Generator[None, None, None]:
+        """Tag CPU samples with RoomKit session context.
+
+        Convenience wrapper around :meth:`tag` with well-known keys.
+        """
+        tags: dict[str, str] = {}
+        if room_id:
+            tags["room_id"] = room_id
+        if session_id:
+            tags["session_id"] = session_id
+        if backend:
+            tags["backend"] = backend
+        if channel_id:
+            tags["channel_id"] = channel_id
+        with self.tag(**tags):
+            yield

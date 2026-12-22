@@ -57,7 +57,8 @@ TESTING = "pyo3/extension-module,testing"
 # websockets, which buzzkit brings to a Buzz host, for the Buzz source's
 # words of a URL websockets refuses, held to RoomKit's (InvalidProxy came
 # with websockets 15).
-TEST_REQUIREMENTS = ("websockets>=15", "pytest>=8", "pytest-asyncio>=1")
+# The telemetry tests read real in-memory spans and metrics from the optional SDK.
+TEST_REQUIREMENTS = ("websockets>=15", "pytest>=8", "pytest-asyncio>=1", "opentelemetry-sdk>=1.20")
 
 
 def run(*arguments: str, cwd: Path) -> None:
@@ -142,10 +143,16 @@ def check_metadata(metadata: bytes, names: list[str], root: Path) -> None:
     assert set(message.get_all("Project-URL", [])) == {
         f"{label}, {url}" for label, url in project["urls"].items()
     }
+    extras = project.get("optional-dependencies", {})
+    declared = message.get_all("Provides-Extra", [])
+    assert sorted(declared) == sorted(extras), f"unexpected wheel extras: {declared}"
+    expected = list(project["dependencies"])
+    for extra, packages in extras.items():
+        expected.extend(f"{package} ; extra == '{extra}'" for package in packages)
     dependencies = message.get_all("Requires-Dist", [])
-    assert sorted(map(requirement, dependencies)) == sorted(
-        map(requirement, project["dependencies"])
-    ), f"the wheel depends on what the project does not declare: {dependencies}"
+    assert sorted(map(requirement, dependencies)) == sorted(map(requirement, expected)), (
+        f"wheel requirements differ from the project: {dependencies}"
+    )
 
 
 def check_paths(archive: zipfile.ZipFile, root: Path) -> None:

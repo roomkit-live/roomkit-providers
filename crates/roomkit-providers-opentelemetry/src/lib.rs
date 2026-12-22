@@ -26,6 +26,8 @@
 //! # drop(kit);
 //! ```
 
+#[doc(hidden)]
+pub mod bridge;
 mod provider;
 #[cfg(test)]
 mod tests;

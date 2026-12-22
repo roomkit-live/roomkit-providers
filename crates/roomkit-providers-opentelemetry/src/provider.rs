@@ -2,7 +2,7 @@
 //! metrics handed to an OpenTelemetry SDK tracer and meter provider.
 
 use std::any::Any;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
@@ -23,9 +23,7 @@ use roomkit::telemetry::{
     get_current_telemetry_ctx,
 };
 
-/// How many ended spans a provider keeps as parents for late children, the
-/// latest to end: a context each, as Python's `_ENDED_SPANS_KEPT`.
-pub(crate) const ENDED_SPANS_KEPT: usize = 10_000;
+use crate::bridge::{self, Metric};
 
 /// The options of [`OpenTelemetryProvider::new`], Python's keywords.
 #[derive(Clone, Debug)]
@@ -107,40 +105,7 @@ impl Active {
     }
 }
 
-/// The spans a provider holds: those running, and the latest ended, as
-/// their contexts alone.
-#[derive(Default)]
-struct Spans {
-    active: HashMap<String, Active>,
-    ended: HashMap<String, Context>,
-    ended_order: VecDeque<String>,
-}
-
-impl Spans {
-    fn parent(&self, span_id: &str) -> Option<Context> {
-        self.active
-            .get(span_id)
-            .map(|active| &active.context)
-            .or_else(|| self.ended.get(span_id))
-            .cloned()
-    }
-
-    /// Keeps ended `span_id`'s context for its late children, forgetting
-    /// the oldest kept past [`ENDED_SPANS_KEPT`]: the context alone, never
-    /// the span and its attributes.
-    fn keep_ended(&mut self, span_id: String, context: &Context) {
-        let span_context = context.span().span_context().clone();
-        let kept = Context::new().with_remote_span_context(span_context);
-        if self.ended.insert(span_id.clone(), kept).is_none() {
-            self.ended_order.push_back(span_id);
-        }
-        while self.ended_order.len() > ENDED_SPANS_KEPT {
-            if let Some(oldest) = self.ended_order.pop_front() {
-                self.ended.remove(&oldest);
-            }
-        }
-    }
-}
+type Spans = bridge::Spans<Active, Context>;
 
 /// Python `OpenTelemetryProvider`: each span of the kit an OpenTelemetry
 /// span named `roomkit.<name>`, its attributes `roomkit.<key>`, its kind
@@ -225,11 +190,11 @@ impl OpenTelemetryProvider {
             return context.clone();
         }
         let spans = self.spans();
-        if let Some(parent) = spans.parent(parent_id) {
+        if let Some(parent) = spans.parent(parent_id, |active| &active.context).cloned() {
             return parent;
         }
         if carried.is_none() {
-            tracing::warn!(target: "roomkit::telemetry::otel", parent_id, name, active = spans.active.len(), ended = spans.ended.len(), "parent span not found");
+            tracing::warn!(target: "roomkit::telemetry::otel", parent_id, name, active = spans.active.len(), ended = spans.ended().len(), "parent span not found");
         }
         drop(spans);
         carried.unwrap_or_else(Context::current)
@@ -242,22 +207,16 @@ impl OpenTelemetryProvider {
         kind: SpanKind,
         options: &StartSpanOptions,
     ) -> HashMap<String, opentelemetry::Value> {
-        let mut attributes = HashMap::new();
-        attributes.insert("roomkit.span_kind".to_owned(), kind.to_string().into());
         let metadata = self.metadata.lock().unwrap_or_else(PoisonError::into_inner);
-        for (key, value) in metadata.iter() {
-            attributes.insert(format!("roomkit.{key}"), value.clone().into());
-        }
+        let tags = bridge::tags(
+            &kind.to_string(),
+            &metadata,
+            options.room_id.as_deref(),
+            options.session_id.as_deref(),
+            options.channel_id.as_deref(),
+        );
         drop(metadata);
-        for (key, value) in [
-            ("room_id", &options.room_id),
-            ("session_id", &options.session_id),
-            ("channel_id", &options.channel_id),
-        ] {
-            if let Some(value) = value.as_ref().filter(|value| !value.is_empty()) {
-                attributes.insert(format!("roomkit.{key}"), value.clone().into());
-            }
-        }
+        let mut attributes: HashMap<_, _> = tags.into_iter().map(|(k, v)| (k, v.into())).collect();
         for (key, value) in &options.attributes {
             if let Some(value) = scalar(value) {
                 attributes.insert(format!("roomkit.{key}"), value);
@@ -351,10 +310,12 @@ impl TelemetryProvider for OpenTelemetryProvider {
 
     fn end_span(&self, span_id: &str, options: EndSpanOptions) {
         let mut spans = self.spans();
-        let Some(mut active) = spans.active.remove(span_id) else {
+        let Some(mut active) = spans.finish(span_id, |active| {
+            let parent = active.context.span().span_context().clone();
+            Context::new().with_remote_span_context(parent)
+        }) else {
             return;
         };
-        spans.keep_ended(span_id.to_owned(), &active.context);
         drop(spans);
         for (key, value) in &options.attributes {
             if let Some(value) = coerced(value) {
@@ -389,36 +350,38 @@ impl TelemetryProvider for OpenTelemetryProvider {
                 coerced(value).map(|value| KeyValue::new(key.clone(), value))
             })
             .collect();
-        let description = format!("RoomKit metric: {name}");
-        if name.contains("duration") || name.contains("ttfb") {
-            let unit = if options.unit.is_empty() {
-                "ms".to_owned()
-            } else {
-                options.unit
-            };
+        let metric = Metric::new(name, options.unit);
+        if metric.histogram {
             self.meter
                 .f64_histogram(name.to_owned())
-                .with_unit(unit)
-                .with_description(description)
+                .with_unit(metric.unit)
+                .with_description(metric.description)
                 .build()
                 .record(value, &attributes);
         } else {
             self.meter
                 .f64_counter(name.to_owned())
-                .with_unit(options.unit)
-                .with_description(description)
+                .with_unit(metric.unit)
+                .with_description(metric.description)
                 .build()
                 .add(value, &attributes);
         }
     }
 
     fn get_span_context(&self, span_id: &str) -> Option<Arc<dyn Any + Send + Sync>> {
-        let context = self.spans().parent(span_id)?;
+        let context = self
+            .spans()
+            .parent(span_id, |active| &active.context)
+            .cloned()?;
         Some(Arc::new(context))
     }
 
     fn inject_context(&self, span_id: &str) -> BTreeMap<String, String> {
-        let Some(context) = self.spans().parent(span_id) else {
+        let Some(context) = self
+            .spans()
+            .parent(span_id, |active| &active.context)
+            .cloned()
+        else {
             return BTreeMap::new();
         };
         let mut carrier = HashMap::new();

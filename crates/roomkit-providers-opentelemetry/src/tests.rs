@@ -23,7 +23,7 @@ use roomkit::telemetry::{
     EndSpanOptions, RecordMetricOptions, SpanKind, StartSpanOptions, TelemetryProvider,
 };
 
-use crate::provider::ENDED_SPANS_KEPT;
+use crate::bridge::ENDED_SPANS_KEPT;
 use crate::{OpenTelemetryProvider, OpenTelemetryProviderOptions};
 
 /// A provider whose spans land in an in-memory exporter.

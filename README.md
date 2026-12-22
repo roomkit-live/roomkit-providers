@@ -538,6 +538,18 @@ is at least once. Live status and realtime subscriptions can miss updates
 during a disconnect. The shared status history remains available via
 `recent()`.
 
+## Tracing and profiling
+
+For Python, change the import from `roomkit.telemetry` to
+`roomkit_providers.telemetry` for `OpenTelemetryProvider` and
+`PyroscopeProfiler`. Keep the core telemetry types in `roomkit.telemetry`.
+Install the [optional Python integrations](guide/python.md#tracing-and-profiling)
+you use. Existing exporters and collectors stay in the application.
+
+Rust applications can use [OpenTelemetry](crates/roomkit-providers-opentelemetry)
+for traces and metrics and [Pyroscope](crates/roomkit-providers-pyroscope)
+for CPU profiles with room, session, backend and channel labels.
+
 ## Decision classifiers
 
 A classifier answers a batch of named questions about the same state. Use

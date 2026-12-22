@@ -35,6 +35,10 @@ classifiers = [
     "Typing :: Typed",
 ]
 
+[project.optional-dependencies]
+opentelemetry = ["opentelemetry-api>=1.20", "opentelemetry-sdk>=1.20"]
+pyroscope = ["pyroscope-io>=1.0"]
+
 [project.urls]
 Changelog = "https://github.com/roomkit-live/roomkit-providers/blob/main/CHANGELOG.md"
 Repository = "https://github.com/roomkit-live/roomkit-providers"
