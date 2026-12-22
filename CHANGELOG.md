@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-22
+
+### Storage, coordination and telemetry
+
 - Export OpenTelemetry spans and metrics from Python and profile Rust and
   Python CPU work with Pyroscope. Both Python integrations are optional.
 - Use `RedisTurnBackend`, `RedisDeliveryBackend`, `RedisStatusBackend` and
@@ -11,7 +15,6 @@ User-visible changes in the Python package and Rust workspace.
   still support shared Python clients. The Rust crate now implements
   the delivery, status and realtime contracts alongside distributed turns.
   After a response timeout the next command uses a fresh connection.
-
 - Coordinate PostgreSQL room locks across Python and Rust with
   `roomkit_providers.store.PostgresAdvisoryLockManager` and an SDK providing
   `roomkit.track_host_room_lock`. Index and search documents by room with
@@ -20,10 +23,17 @@ User-visible changes in the Python package and Rust workspace.
 - Use `roomkit_providers.store.PostgresStore` from Python with a PostgreSQL
   URL or `PG*` settings and an SDK providing `roomkit.store.written`.
   Keep the SDK import when sharing an asyncpg pool.
-
 - Use the native SQLite conversation store from Python with
   `roomkit_providers.store.SQLiteStore` and an SDK providing
   `roomkit.store.written`. SQLite thread summaries now retain microseconds.
+- Rust SQLite and PostgreSQL stores now share voice delivery reservations
+  with Python. Concurrent attempts for the same key have one owner. A retry
+  requires matching content and an explicit retryable failure before submission.
+
+### Packaging, model catalogue and HTTP
+
+- The Anthropic catalogue includes Claude Opus 5.6 and Sonnet 5.6 with
+  cache pricing.
 - The Python package has a wheel for Linux arm64 (glibc 2.34 or later). It runs
   on any 64-bit Armv8 CPU, a Raspberry Pi 4 included, and needs no compiler.
 - A timeout met by an application's own HTTP transport reads
@@ -32,9 +42,6 @@ User-visible changes in the Python package and Rust workspace.
 - A failure no longer shows a key that a server sent back with the escapes of
   a JSON string, such as `\u002d` or `\/`. The token of an application's
   token source is also removed where a body is not valid UTF-8.
-- Rust SQLite and PostgreSQL stores now share voice delivery reservations
-  with Python. Concurrent attempts for the same key have one owner. A retry
-  requires matching content and an explicit retryable failure before submission.
 
 ## 0.6.0 — 2026-12-21
 
