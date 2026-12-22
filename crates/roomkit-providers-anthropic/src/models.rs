@@ -116,6 +116,23 @@ mod tests {
         assert_eq!(reasoning_floor(entry("no-such-model")), None);
     }
 
+    #[test]
+    fn claude_5_6_has_standard_and_prompt_cache_rates() {
+        for (id, input, output, read, write) in [
+            ("claude-opus-5-6", 4.0, 20.0, 0.20, 5.0),
+            ("claude-sonnet-5-6", 2.0, 10.0, 0.10, 2.5),
+        ] {
+            let model = entry(id).unwrap();
+            let price = model.pricing.as_ref().unwrap();
+            assert_eq!(price.currency, "USD");
+            assert_eq!(price.input_per_million, input);
+            assert_eq!(price.output_per_million, output);
+            assert_eq!(price.cache_read_per_million, Some(read));
+            assert_eq!(price.cache_write_per_million, Some(write));
+            assert_eq!(reasoning_floor(Some(model)), Some("low"));
+        }
+    }
+
     // Python: src/roomkit/providers/anthropic/ai.py::AnthropicAIProvider.supports_vision
     #[test]
     fn a_model_sees_images_by_the_catalogue_else_by_its_name() {

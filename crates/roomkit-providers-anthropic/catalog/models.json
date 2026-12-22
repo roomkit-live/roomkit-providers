@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_anthropic_catalogue.py",
- "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "db5b60849a974fc56010cb5784b40b414d9bbef2",
+ "roomkit_version": "0.127.0.dev0",
+ "roomkit_commit": "4159057906c00cebc049d1e8358d09e8eeca74d7",
  "roomkit_dirty": false,
  "pins_file": "scripts/anthropic_capture_requirements.txt",
  "pins": {
@@ -27,6 +27,32 @@
   "typing-inspection": "0.4.4"
  },
  "models": [
+  {
+   "id": "claude-opus-5-6",
+   "display_name": "Claude Opus 5.6",
+   "context_window": 1000000,
+   "supports_vision": true,
+   "deprecated": false,
+   "capabilities": [
+    "thinking",
+    "deferred_tools",
+    "reasoning_floor_low",
+    "thinking_bound"
+   ],
+   "pricing": {
+    "input_per_million": 4.0,
+    "output_per_million": 20.0,
+    "cache_read_per_million": 0.2,
+    "cache_write_per_million": 5.0,
+    "image_input_per_million": null,
+    "image_output_per_million": null,
+    "long_context_threshold_tokens": null,
+    "long_context_input_multiplier": 1.0,
+    "long_context_output_multiplier": 1.0,
+    "currency": "USD",
+    "verified": "2026-12-21"
+   }
+  },
   {
    "id": "claude-opus-5-5",
    "display_name": "Claude Opus 5.5",
@@ -229,6 +255,32 @@
     "long_context_output_multiplier": 1.0,
     "currency": "USD",
     "verified": "2026-09-03"
+   }
+  },
+  {
+   "id": "claude-sonnet-5-6",
+   "display_name": "Claude Sonnet 5.6",
+   "context_window": 1000000,
+   "supports_vision": true,
+   "deprecated": false,
+   "capabilities": [
+    "thinking",
+    "deferred_tools",
+    "reasoning_floor_low",
+    "thinking_bound"
+   ],
+   "pricing": {
+    "input_per_million": 2.0,
+    "output_per_million": 10.0,
+    "cache_read_per_million": 0.1,
+    "cache_write_per_million": 2.5,
+    "image_input_per_million": null,
+    "image_output_per_million": null,
+    "long_context_threshold_tokens": null,
+    "long_context_input_multiplier": 1.0,
+    "long_context_output_multiplier": 1.0,
+    "currency": "USD",
+    "verified": "2026-12-21"
    }
   },
   {
