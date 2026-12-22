@@ -35,6 +35,21 @@ impl MetaSttError {
     pub fn from_channel(error: &ChannelError) -> Option<&Self> {
         error.downcast_ref::<io::Error>()?.get_ref()?.downcast_ref()
     }
+    // Even a short, well-formed service code can echo the bearer token.
+    pub(super) fn without_key(mut error: ChannelError, key: &str) -> ChannelError {
+        if let Some(cause) = error
+            .downcast_mut::<io::Error>()
+            .and_then(io::Error::get_mut)
+            .and_then(|inner| inner.downcast_mut::<Self>())
+        {
+            for field in [&mut cause.code, &mut cause.error_type] {
+                if field.as_ref().is_some_and(|text| text.contains(key)) {
+                    *field = None;
+                }
+            }
+        }
+        error
+    }
     pub(super) fn upgrade(error: ChannelError) -> ChannelError {
         if let Some(refused) =
             error.downcast_ref::<roomkit_providers_client::realtime::UpgradeRefusal>()
@@ -73,6 +88,16 @@ impl MetaSttError {
             error_type,
             status_code: status,
             retryable: status.is_some_and(|s| s == 429 || s >= 500),
+        }
+        .boxed()
+    }
+    pub(super) fn disconnected() -> ChannelError {
+        Self {
+            context: "Meta STT disconnected without a normal close",
+            code: None,
+            error_type: None,
+            status_code: None,
+            retryable: true,
         }
         .boxed()
     }

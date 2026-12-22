@@ -285,6 +285,9 @@
     "SQLiteSchemaError",
     "SQLiteStore"
   ],
+  "roomkit_providers.stt": [
+    "STTError"
+  ],
   "roomkit_providers.stt.deepgram": [
     "DeepgramSTTConfig",
     "DeepgramSTTProvider"

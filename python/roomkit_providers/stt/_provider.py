@@ -7,16 +7,19 @@ import json
 from collections.abc import AsyncIterator
 from contextlib import suppress
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Literal
+from typing import Any, ClassVar, Literal
 
+from roomkit.models import AudioContent
 from roomkit.voice import AudioChunk, AudioFrame, SpeakerSegment, STTProvider, TranscriptionResult
 
 from .. import _native, _process
 from ..llm._failure import failing_as_roomkit
 from ._config import Config
 
-if TYPE_CHECKING:
-    from roomkit.models import AudioContent
+
+def _result(event: dict[str, Any]) -> TranscriptionResult:
+    segments = [SpeakerSegment(*segment) for segment in event.pop("segments")]
+    return TranscriptionResult(**event, segments=segments)
 
 
 class _PassageRecognizer:
@@ -27,17 +30,20 @@ class _PassageRecognizer:
         self, audio: AudioContent | AudioChunk | AudioFrame, *, language: str | None = None
     ) -> TranscriptionResult:
         _process.enter()
-        if isinstance(audio, AudioFrame) and audio.sample_width == 2:
-            encoding = "pcm_s16le"
-        elif isinstance(audio, AudioChunk):
-            encoding = audio.format
-        else:
-            raise ValueError("the recognizer expects a PCM audio chunk or a 16-bit audio frame")
         with failing_as_roomkit():
-            text, segments = await self._native.transcribe(
-                audio.data, audio.sample_rate, audio.channels, encoding, language
-            )
-        return TranscriptionResult(text=text, segments=[SpeakerSegment(*s) for s in segments])
+            if isinstance(audio, AudioFrame):
+                result = await self._native.transcribe_frame(
+                    audio.data, audio.sample_rate, audio.channels, audio.sample_width, language
+                )
+            elif isinstance(audio, AudioChunk):
+                result = await self._native.transcribe(
+                    audio.data, audio.sample_rate, audio.channels, audio.format, language
+                )
+            elif isinstance(audio, AudioContent):
+                result = await self._native.transcribe_content(audio.url, audio.mime_type, language)
+            else:
+                raise ValueError("expected an audio frame, a PCM chunk or an inline audio data URI")
+        return _result(json.loads(result))
 
 
 class Provider[C: Config](STTProvider):
@@ -168,6 +174,10 @@ class StreamingProvider[C: Config](Provider[C]):
         )
 
     @property
+    def name(self) -> str:
+        return getattr(self._config, "_service_name", None) or super().name
+
+    @property
     def supports_streaming(self) -> bool:
         return self._streaming
 
@@ -193,10 +203,15 @@ class StreamingProvider[C: Config](Provider[C]):
                     )
                     if not sent or chunk.is_final:
                         return
-                await source.send(b"", 16000, 1, "pcm_s16le", True)
-            except BaseException:
+            except asyncio.CancelledError:
                 output.close()
                 raise
+            except Exception:
+                # Flush audio already accepted by the recognizer. The iterator
+                # delivers its last final before re-raising the microphone error.
+                await source.send(b"", 16000, 1, "pcm_s16le", True)
+                raise
+            await source.send(b"", 16000, 1, "pcm_s16le", True)
 
         task = asyncio.create_task(upload())
         try:
@@ -206,8 +221,7 @@ class StreamingProvider[C: Config](Provider[C]):
                 if batch is None:
                     break
                 for event in json.loads(batch):
-                    segments = [SpeakerSegment(*s) for s in event.pop("segments")]
-                    yield TranscriptionResult(**event, segments=segments)
+                    yield _result(event)
         finally:
             output.close()
             task.cancel()
