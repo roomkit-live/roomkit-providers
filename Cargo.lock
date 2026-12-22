@@ -8122,12 +8122,14 @@ dependencies = [
 name = "roomkit-providers-redis"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "futures-util",
  "redis",
  "roomkit",
  "roomkit-ai",
  "serde",
  "serde_json",
  "tokio",
+ "tracing",
  "uuid",
 ]
 

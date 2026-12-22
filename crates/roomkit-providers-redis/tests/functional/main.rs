@@ -3,6 +3,7 @@
 //! skips itself, saying so, without it (`make redis-test`).
 #![expect(clippy::unwrap_used, reason = "a test fails on a broken fixture")]
 
+mod infrastructure;
 mod keys;
 mod ports;
 mod room_turn;

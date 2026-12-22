@@ -1,3 +1,7 @@
+//! Redis infrastructure for RoomKit. [`RedisDeliveryBackend`] handles
+//! durable delivery. [`RedisStatusBackend`] stores status history and
+//! [`RedisRealtimeBackend`] publishes ephemeral events.
+//!
 //! RoomKit's turn backend across processes, on Redis.
 //!
 //! RoomKit's core runs an agent's turn in another process than its room's
@@ -34,7 +38,16 @@
 //! ```
 
 mod backend;
+mod commands;
+mod delivery;
+mod pubsub;
+mod realtime;
+mod server;
 mod services;
+mod status;
 
 pub use backend::{RedisTurnBackend, RedisTurnBackendOptions};
+pub use delivery::{RedisDeliveryBackend, RedisDeliveryBackendOptions};
+pub use realtime::{RedisRealtimeBackend, RedisRealtimeBackendOptions};
 pub use services::{RedisTurnBroker, RedisTurnRegistry};
+pub use status::{RedisStatusBackend, RedisStatusBackendOptions};

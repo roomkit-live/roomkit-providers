@@ -45,6 +45,9 @@
   "roomkit_providers.classifiers.system_one": [
     "SystemOneClassifier"
   ],
+  "roomkit_providers.delivery": [
+    "RedisDeliveryBackend"
+  ],
   "roomkit_providers.discord": [
     "DiscordMessage",
     "MessageAttachment",
@@ -210,6 +213,9 @@
     "MessengerConfig",
     "parse_messenger_webhook"
   ],
+  "roomkit_providers.orchestration": [
+    "RedisStatusBackend"
+  ],
   "roomkit_providers.rcs.telnyx": [
     "TelnyxRCS",
     "TelnyxRCSConfig",
@@ -219,6 +225,9 @@
     "TwilioRCS",
     "TwilioRCSConfig",
     "parse_twilio_rcs_webhook"
+  ],
+  "roomkit_providers.realtime": [
+    "RedisRealtimeBackend"
   ],
   "roomkit_providers.realtime.bedrock": [
     "NovaSonicConfig",
@@ -328,6 +337,9 @@
   "roomkit_providers.tts.zonos": [
     "ZonosTTSConfig",
     "ZonosTTSProvider"
+  ],
+  "roomkit_providers.turns": [
+    "RedisTurnBackend"
   ],
   "roomkit_providers.vision": [
     "AppleVisionOCR",

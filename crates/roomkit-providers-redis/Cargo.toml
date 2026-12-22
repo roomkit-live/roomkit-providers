@@ -1,6 +1,6 @@
 [package]
 name = "roomkit-providers-redis"
-description = "RoomKit's turn backend across processes on Redis: the broker and the registry of the core's distributed backend, kept by one Redis server"
+description = "Distributed turns, delivery queues, status history and realtime events for RoomKit on Redis"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -22,8 +22,11 @@ redis = { workspace = true }
 # What the registry's scripts answer, read as JSON.
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-# The data connection, opened once and shared.
-tokio = { workspace = true, features = ["sync"] }
+# Subscription readers, delivery workers and their identifiers.
+tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
+futures-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
 # The echoing agent and the recording transport of the tests' rooms.
@@ -32,8 +35,6 @@ roomkit = { workspace = true }
 # model.
 roomkit-ai = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "time"] }
-# A key prefix of its own for each test, on a server the tests share.
-uuid = { workspace = true, features = ["v4"] }
 
 # The interop with RoomKit's Python on one Redis server: the test binary is
 # each language's peer in turn, started by its Python driver.

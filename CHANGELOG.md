@@ -4,6 +4,12 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Use `RedisTurnBackend`, `RedisDeliveryBackend`, `RedisStatusBackend` and
+  `RedisRealtimeBackend` from Python with a Redis URL. The SDK imports
+  still support shared Python clients. The Rust crate now implements
+  the delivery, status and realtime contracts alongside distributed turns.
+  After a response timeout the next command uses a fresh connection.
+
 - Coordinate PostgreSQL room locks across Python and Rust with
   `roomkit_providers.store.PostgresAdvisoryLockManager` and an SDK providing
   `roomkit.track_host_room_lock`. Index and search documents by room with

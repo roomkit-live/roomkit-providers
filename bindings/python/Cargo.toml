@@ -32,6 +32,7 @@ http = "1"
 reqwest = { version = "0.13", default-features = false, features = ["stream"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 roomkit-providers-postgres = { path = "../../crates/roomkit-providers-postgres" }
+roomkit-providers-redis = { path = "../../crates/roomkit-providers-redis" }
 roomkit-providers-sqlite = { path = "../../crates/roomkit-providers-sqlite" }
 roomkit-providers-soniox = { path = "../../crates/roomkit-providers-soniox" }
 roomkit-providers-elevenlabs = { path = "../../crates/roomkit-providers-elevenlabs" }

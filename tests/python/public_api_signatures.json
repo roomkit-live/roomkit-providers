@@ -87,6 +87,19 @@
     "classify": ["async def", "state", "questions"],
     "close": ["async def"]
   },
+  "roomkit_providers.delivery.RedisDeliveryBackend": {
+    "__bases__": ["bases", "roomkit.delivery.base.DeliveryBackend"],
+    "__init__": ["def", "url='redis://localhost:6379'", "*", "client=None", "stream_prefix='roomkit:delivery'", "group_name='roomkit-workers'", "max_dead_letter_size=10000", "claim_idle_seconds=60.0", "retry_delay=1.0", "max_retry_delay=60.0"],
+    "ack": ["async def", "item_id"],
+    "close": ["async def"],
+    "dead_letter": ["async def", "item_id", "error"],
+    "dequeue": ["async def", "worker_id", "batch_size=1", "timeout=5.0"],
+    "enqueue": ["async def", "item"],
+    "get_dead_letter_items": ["async def", "limit=50"],
+    "get_queue_depth": ["async def"],
+    "nack": ["async def", "item_id", "error=None"],
+    "start": ["async def", "kit"]
+  },
   "roomkit_providers.discord.DiscordMessage": {
     "__init__": ["def", "id", "content", "author", "channel", "guild", "attachments", "reference"]
   },
@@ -925,6 +938,15 @@
   "roomkit_providers.messenger.facebook.parse_messenger_webhook": {
     "__call__": ["def", "payload", "channel_id"]
   },
+  "roomkit_providers.orchestration.RedisStatusBackend": {
+    "__bases__": ["bases", "roomkit.orchestration.status_bus.StatusBackend"],
+    "__init__": ["def", "url='redis://localhost:6379'", "*", "client=None", "key_prefix='roomkit:status'", "max_entries=500"],
+    "close": ["async def"],
+    "publish": ["async def", "entry"],
+    "recent": ["async def", "n", "*", "agent_id=None", "status=None"],
+    "subscribe": ["async def", "callback"],
+    "unsubscribe": ["async def", "callback"]
+  },
   "roomkit_providers.rcs.telnyx.TelnyxRCS": {
     "__bases__": ["bases", "roomkit.providers.rcs.base.RCSProvider"],
     "__init__": ["def", "config", "public_key=None"],
@@ -962,6 +984,15 @@
   },
   "roomkit_providers.rcs.twilio.parse_twilio_rcs_webhook": {
     "__call__": ["def", "payload", "channel_id"]
+  },
+  "roomkit_providers.realtime.RedisRealtimeBackend": {
+    "__bases__": ["bases", "roomkit.realtime.base.RealtimeBackend"],
+    "__init__": ["def", "url='redis://localhost:6379'", "*", "client=None", "channel_prefix='roomkit:realtime'", "max_queue_size=100"],
+    "close": ["async def"],
+    "publish": ["async def", "channel", "event"],
+    "subscribe": ["async def", "channel", "callback"],
+    "subscription_count": ["property"],
+    "unsubscribe": ["async def", "subscription_id"]
   },
   "roomkit_providers.realtime.bedrock.NovaSonicConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
@@ -1611,6 +1642,10 @@
     "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],
     "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
     "warmup": ["async def"]
+  },
+  "roomkit_providers.turns.RedisTurnBackend": {
+    "__bases__": ["bases", "roomkit.turns.distributed.DistributedTurnBackend"],
+    "__init__": ["def", "url=None", "*", "client=None", "key_prefix='roomkit:turns'", "timeouts=None", "_loop_back=False"]
   },
   "roomkit_providers.vision.AppleVisionOCR": {
     "__bases__": ["bases", "roomkit.video.vision.base.VisionProvider"],

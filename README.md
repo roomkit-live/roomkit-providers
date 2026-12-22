@@ -493,6 +493,51 @@ twenty connections per process.
 | `roomkit.store.PostgresAdvisoryLockManager` | `roomkit_providers.store.PostgresAdvisoryLockManager` |
 | `roomkit.knowledge.PostgresKnowledgeSource` | `roomkit_providers.knowledge.PostgresKnowledgeSource` |
 
+## Redis infrastructure
+
+The native backends open their own connections. Install the Python wheel
+and pass a Redis URL to each backend. The default is
+`redis://localhost:6379`. Redis Streams delivery needs Redis 6.2 or later.
+
+| SDK import | Native import |
+| --- | --- |
+| `roomkit.RedisTurnBackend` | `roomkit_providers.turns.RedisTurnBackend` |
+| `roomkit.delivery.RedisDeliveryBackend` | `roomkit_providers.delivery.RedisDeliveryBackend` |
+| `roomkit.orchestration.RedisStatusBackend` | `roomkit_providers.orchestration.RedisStatusBackend` |
+| `roomkit.realtime.RedisRealtimeBackend` | `roomkit_providers.realtime.RedisRealtimeBackend` |
+
+```python
+import os
+
+from roomkit import RoomKit
+from roomkit.orchestration import StatusBus
+from roomkit_providers.delivery import RedisDeliveryBackend
+from roomkit_providers.orchestration import RedisStatusBackend
+from roomkit_providers.realtime import RedisRealtimeBackend
+
+url = os.environ["REDIS_URL"]
+kit = RoomKit(
+    delivery_backend=RedisDeliveryBackend(url),
+    status_bus=StatusBus(backend=RedisStatusBackend(url)),
+    realtime=RedisRealtimeBackend(url),
+)
+```
+
+Use the kit as an async context manager to stop workers and subscriptions.
+For distributed turns, pass `RedisTurnBackend(url)` as `turn_backend` and
+configure the same URL, namespace and timeouts on the executors.
+Processes sharing a namespace can publish work for each other. Restrict
+access to trusted peers.
+
+For an application that shares a `redis.asyncio` client, keep the SDK
+import and its Redis extra until you can give the backend its own
+connections. The new imports reject a non-null `client=` and identify
+the corresponding SDK import. The URL path needs no Python Redis driver.
+Keep your existing prefixes and consumer group during migration. Delivery
+is at least once. Live status and realtime subscriptions can miss updates
+during a disconnect. The shared status history remains available via
+`recent()`.
+
 ## Decision classifiers
 
 A classifier answers a batch of named questions about the same state. Use
@@ -663,7 +708,7 @@ The generic HTTP webhook provider (`WebhookHttp`): a room's message posted as JS
 | `crates/roomkit-providers-discord` | The Discord bot provider and gateway (`DiscordBot`, `DiscordGateway`): the bot's connection to Discord's gateway on twilight-gateway, each message read as RoomKit's `parse_discord_message` reads it and each reaction but the bot's own handed on, the guilds' channels kept; a room's message sent to a channel over Discord's REST API with discord.py's rate limits and tries, and the bot's reactions; held to cases captured on RoomKit's Python provider and source. |
 | `crates/roomkit-providers-buzz` | The Buzz provider and relay source (`Buzz`, `BuzzRelay`): the agent's connection to a Buzz relay (Nostr, NIP-42), its join, presence and owner's commands, each message read as RoomKit's `parse_buzz_event` reads it and each reaction handed on, every event checked before it is read; a room's message, a reaction and its retraction posted through the relay's HTTP bridge (NIP-98); the events built and signed by Block's `buzz-sdk`; held to cases captured on RoomKit's Python provider and source. |
 | `crates/roomkit-providers-twilio`, `crates/roomkit-providers-sinch`, `crates/roomkit-providers-telnyx`, `crates/roomkit-providers-voicemeup` | The SMS providers of Twilio (`TwilioSms`), Sinch (`SinchSms`), Telnyx (`TelnyxSms`) and VoiceMeUp (`VoiceMeUpSms`): a room's message sent through the vendor's API, its webhook's signature checked, its webhook read (`parse_<vendor>_webhook`, VoiceMeUp's `parse_inbound`, which joins a split MMS, and `extract_<vendor>_meta`), their configurations, and the cases captured on RoomKit's Python provider that each replays: what it sends and gives, what its signature check decides, and what its webhook readers make of a payload. The Twilio and Telnyx crates also hold their RCS providers (`TwilioRcs`, `TelnyxRcs`, Telnyx's with `check_capability`), their webhook's readers (`parse_<vendor>_rcs_webhook`) and the RCS cases each replays |
-| `crates/roomkit-providers-redis` | RoomKit's turn backend across processes, on Redis (`RedisTurnBackend`): the broker and the registry of the core's distributed backend (`RedisTurnBroker`, `RedisTurnRegistry`), with the keys, the scripts and the messages of RoomKit's Python backend. Rust only. Its functional tests, its interop with RoomKit's Python and its example of two processes run on a Redis server (`make redis-test`) |
+| `crates/roomkit-providers-redis` | Distributed turns, delivery queues, status history and realtime events in Rust and Python. Test against a local server with `make redis-test` |
 | `bindings/python` | The native extension of the Python package (PyO3), a workspace of its own: the Rust workspace builds without a Python interpreter. One class holds any provider of the contract, and the entries Python calls are written once for every vendor (`src/vendor.rs`); `src/vendors` holds each provider's own part, its configuration and how it is built; an image provider is held and crossed by `src/image.rs`, its entries written once in `src/image_vendor.rs`; an email provider by `src/email.rs`, its entries in `src/email_vendor.rs` |
 | `bindings/python-forms` | The JSON forms of RoomKit's Python models, read into and written from the types of RoomKit's Rust core: what crosses to Python, and what a recorded case holds. The conversion and nothing else |
 | `python/roomkit_providers` | The Python package, by kind then by vendor: `roomkit_providers.llm` holds what every provider of a language model shares, a RoomKit `AIProvider` over a provider of the contract and what every configuration does, `roomkit_providers.llm.openai` holds `OpenAI` and `OpenAIConfig`, `roomkit_providers.llm.anthropic` holds `Anthropic` and `AnthropicConfig`, `roomkit_providers.llm.gemini` holds `Gemini` and `GeminiConfig`, `roomkit_providers.llm.mistral` holds `Mistral` and `MistralConfig`, `roomkit_providers.llm.ollama` holds `Ollama` and `OllamaConfig`, `roomkit_providers.llm.polargrid` holds `PolarGrid` and `PolarGridConfig`, `roomkit_providers.llm.vertex` holds `GeminiVertex` and `GeminiVertexConfig`, `roomkit_providers.llm.deepseek`, `.kimi`, `.minimax`, `.xai`, `.cerebras`, `.qwen`, `.meta`, `.muse_inference`, `.openrouter`, `.litellm`, `.vercel`, `.bedrock`, `.azure` and `.vllm` hold `DeepSeek`, `Kimi`, `MiniMax`, `XAI`, `Cerebras`, `Qwen`, `Meta`, `MuseInference`, `OpenRouter`, `LiteLLM`, `AzureAI`, `VLLM` and their configurations, a class statement each; `roomkit_providers.image` holds what every image provider shares, a RoomKit `ImageProvider` over an image provider of the contract, and `roomkit_providers.image.openai` and `.gemini` hold `OpenAIImage`, `GeminiImage` and their configurations; `roomkit_providers.email` holds what every email provider shares, a RoomKit `EmailProvider` over an email provider of the contract, and `roomkit_providers.email.sendgrid` and `.elasticemail` hold `SendGrid`, `ElasticEmail` and their configurations; `roomkit_providers.sms` holds what every SMS provider shares, a RoomKit `SMSProvider` over an SMS provider of the contract, the makers of a webhook's readers and `extract_sms_meta`, and `roomkit_providers.sms.twilio`, `.sinch`, `.telnyx` and `.voicemeup` hold `TwilioSMS`, `SinchSMS`, `TelnyxSMS`, `VoiceMeUpSMS`, their configurations and their webhook's readers; `roomkit_providers.rcs` holds what every RCS provider shares, a RoomKit `RCSProvider` over an RCS provider of the contract and the maker of a webhook's reader, and `roomkit_providers.rcs.twilio` and `.telnyx` hold `TwilioRCS`, `TelnyxRCS`, their configurations and their webhook's readers; `roomkit_providers.messenger` holds what every Messenger provider shares, a RoomKit `MessengerProvider` over a Messenger provider of the contract and the maker of a webhook's reader, and `roomkit_providers.messenger.facebook` holds `FacebookMessenger`, `MessengerConfig` and `parse_messenger_webhook`; `roomkit_providers.telegram` holds what every Telegram provider shares, a RoomKit `TelegramProvider` over a Telegram provider of the contract with the platform's API, the API alone (`Api`), the makers of its readers and their dataclasses, and `roomkit_providers.telegram.botapi` holds `TelegramBot`, `TelegramBotAPI`, `TelegramConfig` and the readers; `roomkit_providers.teams.botframework` holds `BotFrameworkTeams`, `TeamsConfig` and the readers of an activity; `roomkit_providers.http` holds what every HTTP webhook provider shares, a RoomKit `HTTPProvider` over an HTTP provider of the contract that builds what it posts as RoomKit's does (`build_payload`, `build_headers`) and the maker of a webhook's reader, and `roomkit_providers.http.webhook` holds `WebhookHTTP`, `HTTPProviderConfig` and `parse_http_webhook` |

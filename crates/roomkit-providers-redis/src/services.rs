@@ -6,11 +6,11 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use redis::aio::{ConnectionManager, ConnectionManagerConfig, MultiplexedConnection};
+use crate::commands::{Commands, Connection};
+use redis::aio::{ConnectionManager, MultiplexedConnection};
 use redis::streams::{StreamId, StreamReadReply};
 use serde::Deserialize;
 use serde_json::Value;
-use tokio::sync::OnceCell;
 
 use roomkit::RoomKitError;
 use roomkit::turns::{
@@ -25,7 +25,7 @@ pub(crate) struct Connections {
     pub(crate) prefix: String,
     timeouts: TurnTimeouts,
     pub(crate) address: redis::Client,
-    pub(crate) data: OnceCell<ConnectionManager>,
+    pub(crate) data: Commands,
 }
 
 /// The messages of a distributed turn backend, carried by a Redis server:
@@ -67,24 +67,16 @@ impl Connections {
             prefix,
             timeouts,
             address,
-            data: OnceCell::new_with(client),
+            data: Commands::new(client),
         }
     }
 
-    pub(crate) async fn connection(&self) -> Result<ConnectionManager, RoomKitError> {
+    pub(crate) async fn connection(&self) -> Result<Connection, RoomKitError> {
         let bound = (self.timeouts.heartbeat_timeout / 2).max(Duration::from_millis(1));
         self.data
-            .get_or_try_init(|| async {
-                let config = ConnectionManagerConfig::new()
-                    .set_connection_timeout(Some(bound))
-                    .set_response_timeout(Some(bound))
-                    .set_number_of_retries(0);
-                ConnectionManager::new_with_config(self.address.clone(), config)
-                    .await
-                    .map_err(|error| redis_error(&error))
-            })
+            .open(&self.address, bound)
             .await
-            .cloned()
+            .map_err(|error| redis_error(&error))
     }
 
     pub(crate) fn key(&self, suffix: &str) -> String {
@@ -503,6 +495,9 @@ fn quoted(input: &str) -> String {
 }
 
 fn redis_error(error: &redis::RedisError) -> RoomKitError {
+    if error.is_timeout() {
+        return RoomKitError::Timeout;
+    }
     RoomKitError::Runtime(error.to_string())
 }
 
@@ -510,6 +505,13 @@ fn redis_error(error: &redis::RedisError) -> RoomKitError {
 mod tests {
     use super::*;
     use crate::{RedisTurnBackend, RedisTurnBackendOptions};
+    use redis::aio::ConnectionManagerConfig;
+
+    #[test]
+    fn driver_timeouts_remain_distinct_from_other_connection_errors() {
+        let error = redis::RedisError::from(std::io::Error::from(std::io::ErrorKind::TimedOut));
+        assert!(matches!(redis_error(&error), RoomKitError::Timeout));
+    }
 
     async fn connection_id(connection: &mut impl redis::aio::ConnectionLike) -> i64 {
         redis::cmd("CLIENT")
@@ -517,6 +519,28 @@ mod tests {
             .query_async(connection)
             .await
             .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_timed_out_owned_connection_is_replaced_before_the_next_command() {
+        let Ok(url) = std::env::var("REDIS_URL") else {
+            return;
+        };
+        let client = redis::Client::open(url).unwrap();
+        let data = Commands::default();
+        let bound = Duration::from_millis(150);
+        let mut old = data.open(&client, bound).await.unwrap();
+        let old_id = connection_id(&mut old).await;
+        let error = redis::cmd("BLPOP")
+            .arg(format!("test:{}", uuid::Uuid::new_v4()))
+            .arg(1)
+            .query_async::<redis::Value>(&mut old)
+            .await
+            .unwrap_err();
+        assert!(error.is_timeout());
+        assert!(data.get().is_none());
+        let mut fresh = data.open(&client, bound).await.unwrap();
+        assert_ne!(old_id, connection_id(&mut fresh).await);
     }
 
     /// The data connection belongs to the application; the inbox and the
