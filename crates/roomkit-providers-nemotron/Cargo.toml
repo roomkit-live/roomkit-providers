@@ -13,7 +13,7 @@ roomkit-providers-ort = { path = "../roomkit-providers-ort" }
 parakeet-rs.workspace = true
 # Share the CPU runtime used by the other local voice stages.
 ort-sys = { version = "=2.0.0-rc.15", default-features = false, features = ["disable-linking"] }
-sherpa-onnx-sys = "=2.0.3"
+sherpa-onnx-sys = "=2.0.4"
 roomkit.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
