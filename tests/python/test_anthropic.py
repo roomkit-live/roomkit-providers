@@ -101,6 +101,7 @@ from roomkit_providers.llm.anthropic import Anthropic, AnthropicConfig
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FORMS = ROOT / "crates/roomkit-providers-anthropic/tests/fixtures/python_config_forms.json"
+CATALOGUE = ROOT / "crates/roomkit-providers-anthropic/catalog/models.json"
 
 # Placeholders, a secret in each place a configuration or a request holds one.
 KEY = "placeholder-not-a-key"
@@ -434,6 +435,12 @@ class ConfigTests(unittest.TestCase):
         self.assertIn(HEADER, config.model_dump_json())
 
 
+def captured_models() -> list[ModelInfo]:
+    """The complete ordered catalogue captured from the SDK at the pinned commit."""
+    capture = json.loads(CATALOGUE.read_text(encoding="utf-8"))
+    return [ModelInfo.model_validate(model) for model in capture["models"]]
+
+
 class ProviderTests(unittest.TestCase):
     def refusal(self, config: Any) -> tuple[BaseException, str]:
         """What refuses `config`, and what its traceback writes: read while
@@ -474,10 +481,19 @@ class ProviderTests(unittest.TestCase):
                 self.assertEqual(said(own), said(roomkit_s))
                 self.assertEqual(own.catalog_entry(), roomkit_s.catalog_entry())
 
+    def test_the_sdk_catalogue_matches_the_capture_before_or_after_5_6(self) -> None:
+        # The minimum SDK predates these two entries. All its other entries
+        # must still agree in full, including order, capabilities and rates.
+        current = captured_models()
+        additions = ["claude-opus-5-6", "claude-sonnet-5-6"]
+        self.assertEqual([m.id for m in current if m.id in additions], additions)
+        previous = [m for m in current if m.id not in additions]
+        self.assertIn(RoomKitProvider.available_models(), (current, previous))
+
     def test_the_catalogue_is_roomkit_s_own_in_roomkit_s_models(self) -> None:
         listed = Anthropic.available_models()
         self.assertTrue(all(isinstance(model, ModelInfo) for model in listed))
-        self.assertEqual(listed, RoomKitProvider.available_models())
+        self.assertEqual(listed, captured_models())
         provider = Anthropic(AnthropicConfig(api_key=KEY, model=MODERN))
         entry = provider.catalog_entry()
         self.assertEqual(entry, next(model for model in listed if model.id == MODERN))
@@ -502,7 +518,7 @@ class ProviderTests(unittest.TestCase):
         # RoomKit's catalogue says which models hold a tool declared and
         # unseen. RoomKit's provider answers so on Anthropic's own endpoint,
         # and never behind another base URL.
-        catalogue = RoomKitProvider.available_models()
+        catalogue = captured_models()
         holding = {model.id for model in catalogue if "deferred_tools" in model.capabilities}
         self.assertIn(MODERN, holding)
         self.assertNotIn("claude-opus-4-1", holding)
