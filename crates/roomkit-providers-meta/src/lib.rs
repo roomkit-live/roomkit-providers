@@ -22,6 +22,7 @@ mod error;
 pub use error::MetaSttError;
 mod protocol;
 mod stream;
+use futures_util::TryStreamExt as _;
 use roomkit::{
     ChannelError,
     voice::{SttAudio, SttProvider, TranscriptionResult, VoiceFuture},
@@ -29,7 +30,8 @@ use roomkit::{
 use serde_json::{Value, json};
 use std::time::Duration;
 
-const LANGUAGES: &[&str] = &[
+/// Names accepted by the speech recognizer for language bias.
+pub const SUPPORTED_LANGUAGES: &[&str] = &[
     "Arabic",
     "Bengali",
     "Dutch",
@@ -171,7 +173,7 @@ impl MetaSttProvider {
         if config
             .language_bias
             .iter()
-            .any(|l| !LANGUAGES.contains(&l.as_str()))
+            .any(|l| !SUPPORTED_LANGUAGES.contains(&l.as_str()))
         {
             return Err(
                 "Meta language_bias requires a supported language name such as French".into(),
@@ -204,13 +206,20 @@ impl SttProvider for MetaSttProvider {
         audio: SttAudio,
         _language: Option<&'a str>,
     ) -> VoiceFuture<'a, TranscriptionResult> {
-        Box::pin(self.batch(audio))
+        Box::pin(async move {
+            self.batch(audio)
+                .await
+                .map_err(|e| MetaSttError::without_key(e, &self.config.api_key))
+        })
     }
     fn transcribe_stream<'a>(
         &'a self,
         audio: stream::Audio<'a>,
         _language: Option<&'a str>,
     ) -> stream::Results<'a> {
-        stream::recognize(self, audio)
+        Box::pin(
+            stream::recognize(self, audio)
+                .map_err(|e| MetaSttError::without_key(e, &self.config.api_key)),
+        )
     }
 }

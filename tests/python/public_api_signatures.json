@@ -1400,16 +1400,22 @@
     "update_verification_request": ["async def", "request"],
     "write_change_target": ["async def", "room_id", "target"]
   },
+  "roomkit_providers.stt.STTError": {
+    "__bases__": ["bases", "roomkit.providers.ai.base.ProviderError"],
+    "__init__": ["def", "message", "*", "provider='STT'", "code=None", "error_type=None", "retryable=False", "status_code=None"]
+  },
   "roomkit_providers.stt.deepgram.DeepgramSTTConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "api_key", "model", "language=None", "keyterm=<factory>", "eot_threshold=None", "eot_timeout_ms=None", "mip_opt_out=False"],
-    "model_post_init": ["def", "context", "/"]
+    "model_post_init": ["def", "context", "/"],
+    "supported_languages": ["classmethod"]
   },
   "roomkit_providers.stt.deepgram.DeepgramSTTProvider": {
     "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
     "__init__": ["def", "config"],
     "close": ["async def"],
     "keeps_stream_across_turns": ["property"],
+    "name": ["property"],
     "open_diarization_session": ["def"],
     "supports_batch_previews": ["property"],
     "supports_diarization": ["property"],
@@ -1424,13 +1430,15 @@
   "roomkit_providers.stt.inworld.InworldSTTConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "api_key", "model='inworld/inworld-stt-1.5'", "language=None", "prompts=<factory>", "end_of_turn_confidence_threshold=None"],
-    "model_post_init": ["def", "context", "/"]
+    "model_post_init": ["def", "context", "/"],
+    "supported_languages": ["classmethod"]
   },
   "roomkit_providers.stt.inworld.InworldSTTProvider": {
     "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
     "__init__": ["def", "config"],
     "close": ["async def"],
     "keeps_stream_across_turns": ["property"],
+    "name": ["property"],
     "open_diarization_session": ["def"],
     "supports_batch_previews": ["property"],
     "supports_diarization": ["property"],
@@ -1445,13 +1453,15 @@
   "roomkit_providers.stt.meta.MetaSttConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "api_key", "model='muse-voice-transcribe-1.0'", "mode='ENDPOINTING'", "keywords=<factory>", "language_bias=<factory>", "base_url='https://api.meta.ai/v1'", "realtime_url='wss://api.meta.ai/v1/asr/realtime'", "timeout_s=60", "handshake_timeout_s=10"],
-    "model_post_init": ["def", "context", "/"]
+    "model_post_init": ["def", "context", "/"],
+    "supported_languages": ["classmethod"]
   },
   "roomkit_providers.stt.meta.MetaSttProvider": {
     "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
     "__init__": ["def", "config"],
     "close": ["async def"],
     "keeps_stream_across_turns": ["property"],
+    "name": ["property"],
     "open_diarization_session": ["def"],
     "supports_batch_previews": ["property"],
     "supports_diarization": ["property"],

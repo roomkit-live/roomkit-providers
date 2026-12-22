@@ -51,7 +51,7 @@ async fn open<'a>(
             setup.insert("emitAudioProgress".into(), false.into());
             send(&mut socket, &Value::Object(setup)).await?;
             loop {
-                match socket.next().await.transpose()? {
+                match socket.next().await.transpose().map_err(socket_error)? {
                     Some(Message::Text(text)) => {
                         let ack: Value = serde_json::from_str(&text)?;
                         if ack.get("sessionId").is_some_and(Value::is_string)
@@ -69,6 +69,9 @@ async fn open<'a>(
                     Some(Message::Pong(_)) => {}
                     Some(Message::Close(Some(frame))) => {
                         return Err(super::MetaSttError::closed(u16::from(frame.code)));
+                    }
+                    None | Some(Message::Close(None)) => {
+                        return Err(super::MetaSttError::disconnected());
                     }
                     _ => return Err("Meta STT closed before acknowledging the handshake".into()),
                 }
@@ -119,7 +122,7 @@ impl Session<'_> {
                 )
                 .await?
             };
-            match frame.transpose()? {
+            match frame.transpose().map_err(socket_error)? {
                 Some(Message::Text(text)) => {
                     if let Some(r) = self
                         .turns
@@ -135,7 +138,7 @@ impl Session<'_> {
                     return Err(super::MetaSttError::closed(u16::from(close.code)));
                 }
                 Some(Message::Close(None)) | None => {
-                    return Err("Meta STT disconnected without a normal close".into());
+                    return Err(super::MetaSttError::disconnected());
                 }
                 Some(Message::Ping(_) | Message::Pong(_) | Message::Frame(_)) => {}
                 Some(Message::Binary(_)) => return Err("Meta STT expected a JSON event".into()),
@@ -168,7 +171,9 @@ async fn upload(
                 let micros = u64::try_from(part.len())? * 250_000 / u64::from(pcm.target);
                 due = due.max(Instant::now()) + Duration::from_micros(micros);
                 sleep_until(due - burst).await;
-                tx.send(Message::binary(part.to_vec())).await?;
+                tx.send(Message::binary(part.to_vec()))
+                    .await
+                    .map_err(socket_error)?;
             }
         }
         if final_ {
@@ -177,8 +182,25 @@ async fn upload(
     }
     let tail = pcm.flush();
     if !tail.is_empty() {
-        tx.send(Message::Binary(tail)).await?;
+        tx.send(Message::Binary(tail)).await.map_err(socket_error)?;
     }
-    tx.send(Message::text(r#"{"type":"endStream"}"#)).await?;
+    tx.send(Message::text(r#"{"type":"endStream"}"#))
+        .await
+        .map_err(socket_error)?;
     Ok(source_error)
+}
+
+fn socket_error(error: tokio_tungstenite::tungstenite::Error) -> ChannelError {
+    use tokio_tungstenite::tungstenite::{Error, error::ProtocolError};
+    if matches!(
+        error,
+        Error::ConnectionClosed
+            | Error::AlreadyClosed
+            | Error::Io(_)
+            | Error::Protocol(ProtocolError::ResetWithoutClosingHandshake)
+    ) {
+        super::MetaSttError::disconnected()
+    } else {
+        error.into()
+    }
 }

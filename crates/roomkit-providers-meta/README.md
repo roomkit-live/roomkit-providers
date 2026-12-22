@@ -212,6 +212,23 @@ Set `language_bias=["French"]` and choose `ENDPOINTING`, `PUSH_TO_TALK` or
 `DIARIZATION`. Pass an `AudioChunk` to `transcribe` or an asynchronous
 iterator of chunks to `transcribe_stream`. Call `await provider.close()` after use.
 
+In Python, construct `MetaSttConfig(api_key=key, mode="DIARIZATION")`.
+Use `MetaSttConfig.supported_languages()` to check language hints. Timeouts are positive
+whole seconds. A completed turn sets `is_speech_end`. The connection stays
+open for the next turn in endpointing and diarization modes. If the audio
+source raises, the stream drains accepted audio before reporting the source
+error. Cancelling the stream releases the microphone.
+
+For a saved clip, `transcribe` also accepts an `AudioFrame` containing
+integer PCM (8, 16 or 32 bits) or an `AudioContent` with an inline WAV data
+URI. The provider converts stereo to mono and resamples rates other than
+16 or 24 kHz to 24 kHz. It rejects remote audio URLs.
+
+Catch `STTError` from `roomkit_providers.stt` to inspect `status_code`, `code`,
+`error_type` and `retryable`. Service messages and oversized or malformed
+identifiers are omitted. For example, HTTP 429 allows a retry and HTTP 401
+requires new credentials.
+
 ## Try two speakers on one microphone
 
 Export `META_API_KEY`, then run the headset example from the repository root.

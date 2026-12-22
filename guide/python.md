@@ -948,6 +948,17 @@ and ends the session on Ctrl+C or after two minutes. Connected time includes
 silence. See the [Fish Audio guide](../crates/roomkit-providers-fish-audio/README.md)
 for credentials, audio formats, language options and turn detection.
 
+## Meta speech recognition
+
+Import `MetaSttConfig` and `MetaSttProvider` from `roomkit_providers.stt.meta`.
+The Rust client sends audio to Meta Muse Voice Transcribe. Use
+`MetaSttConfig(api_key=os.environ["META_API_KEY"], mode="DIARIZATION")`
+for a continuous stream with speaker labels. Use `PUSH_TO_TALK` when
+RoomKit already detects the end of each turn. Starting with 0.8.0, catch
+`roomkit_providers.stt.STTError` to inspect the HTTP status and retry policy.
+The [Meta guide](../crates/roomkit-providers-meta/README.md) covers the
+supported inputs and timeout settings.
+
 ## Local speech recognition
 
 Import `TranscribeCppSTTProvider` from `roomkit_providers.stt.transcribe_cpp`

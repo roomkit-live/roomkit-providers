@@ -21,15 +21,17 @@ use roomkit_providers_client::Secrets;
 /// quotes what it refuses, however long.
 const SAID_LIMIT: usize = 500;
 
+type ExceptionFactory = fn(Python<'_>, &ProviderError) -> PyResult<PyErr>;
+
 /// Why a call gave nothing, before it is a Python exception. It holds no
 /// Python reference: it is built on any thread, and made an exception
 /// under the interpreter's lock.
 #[derive(Debug)]
-pub(crate) struct Failure(ProviderError);
+pub(crate) struct Failure(ProviderError, ExceptionFactory);
 
 impl From<ProviderError> for Failure {
     fn from(error: ProviderError) -> Self {
-        Self(error)
+        Self(error, provider_error)
     }
 }
 
@@ -45,6 +47,10 @@ fn bounded(said: &str) -> String {
 }
 
 impl Failure {
+    pub(crate) fn translated(error: ProviderError, raise: ExceptionFactory) -> Self {
+        Self(error, raise)
+    }
+
     /// A final failure of the provider labelled `label`, which no new
     /// request gets past.
     fn last(said: String, label: &str, before_request: bool) -> Self {
@@ -53,7 +59,7 @@ impl Failure {
             before_request,
             ..ProviderErrorOptions::default()
         };
-        Self(ProviderError::new(said, options))
+        ProviderError::new(said, options).into()
     }
 
     /// The failure of a request the contract refuses, in its reader's words
@@ -105,10 +111,10 @@ impl Failure {
 
     /// The exception Python raises for it.
     pub(crate) fn raised(self, py: Python<'_>) -> PyErr {
-        let Self(error) = self;
+        let Self(error, raise) = self;
         // A package whose error class cannot be reached still says what
         // failed.
-        provider_error(py, &error).unwrap_or_else(|_| PyRuntimeError::new_err(error.to_string()))
+        raise(py, &error).unwrap_or_else(|_| PyRuntimeError::new_err(error.to_string()))
     }
 }
 

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import ClassVar, Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 
 from ._config import Config
 from ._provider import StreamingProvider
@@ -15,6 +15,7 @@ __all__ = ["MetaSttConfig", "MetaSttProvider"]
 class MetaSttConfig(Config, vendor="meta"):
     """Language hints use the service's full names, e.g. French."""
 
+    _service_name: ClassVar[str] = "MetaSTT"
     api_key: SecretStr = Field(repr=False, exclude=True)
     model: str = "muse-voice-transcribe-1.0"
     mode: Literal["ENDPOINTING", "PUSH_TO_TALK", "DIARIZATION"] = "ENDPOINTING"
@@ -24,6 +25,23 @@ class MetaSttConfig(Config, vendor="meta"):
     realtime_url: str = Field(default="wss://api.meta.ai/v1/asr/realtime", repr=False)
     timeout_s: int = Field(default=60, gt=0)
     handshake_timeout_s: int = Field(default=10, gt=0)
+
+    @field_validator("api_key")
+    @classmethod
+    def _header_key(cls, key: SecretStr) -> SecretStr:
+        raw = key.get_secret_value()
+        if not raw or not raw.isascii() or not raw.isprintable() or " " in raw:
+            raise ValueError(
+                "api_key must be nonempty and contain no spaces or non-ASCII characters"
+            )
+        return key
+
+    @field_validator("language_bias")
+    @classmethod
+    def _languages(cls, hints: list[str]) -> list[str]:
+        if not cls.supported_languages().issuperset(hints):
+            raise ValueError("language_bias takes supported language names such as English")
+        return hints
 
 
 class MetaSttProvider(StreamingProvider[MetaSttConfig], config=MetaSttConfig):

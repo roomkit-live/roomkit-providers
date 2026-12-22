@@ -9,6 +9,21 @@ User-visible changes in the Python package and Rust workspace.
   Neuphonic's `neutts` package and a model you download yourself. Both are
   under a license that limits commercial use, and neither is in the wheel.
 
+## 0.8.0 — 2026-12-22
+
+### Speech recognition
+
+- Python speech providers now preserve confidence, language, word timing,
+  speech boundaries and speaker segments in both batch and live results.
+- Meta accepts inline WAV clips and 8, 16 or 32-bit PCM frames in Python.
+  Resampling in both languages keeps the original clip duration, including
+  audio delivered in short chunks.
+- Catch `roomkit_providers.stt.STTError` to inspect HTTP status,
+  service codes and retryability. Service diagnostics omit private response
+  text and credentials. Check language hints with `MetaSttConfig.supported_languages()`.
+- If a microphone fails, the Python stream delivers any final transcription
+  of accepted audio before raising the original microphone error.
+
 ## 0.7.0 — 2026-12-22
 
 ### Storage, coordination and telemetry

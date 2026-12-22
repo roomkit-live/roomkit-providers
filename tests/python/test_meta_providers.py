@@ -38,6 +38,7 @@ async def http(*responses):
         if reply is None:
             writer.close()
             return
+        status, reply = reply if isinstance(reply, tuple) else (200, reply)
         if isinstance(reply, str):
             mime = "text/event-stream"
             reply = reply.encode()
@@ -48,7 +49,7 @@ async def http(*responses):
             mime = "application/json"
         writer.write(
             (
-                f"HTTP/1.1 200 OK\r\nContent-Length: {len(reply)}\r\n"
+                f"HTTP/1.1 {status} Response\r\nContent-Length: {len(reply)}\r\n"
                 f"Content-Type: {mime}\r\nConnection: close\r\n\r\n"
             ).encode()
             + reply
