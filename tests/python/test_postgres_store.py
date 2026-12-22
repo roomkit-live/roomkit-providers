@@ -10,9 +10,11 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+import roomkit.knowledge
 import roomkit.store
 from roomkit.models import ChannelType, EventSource, Room, RoomEvent, TextContent
-from roomkit_providers.store import PostgresSchemaError, PostgresStore
+from roomkit_providers.knowledge import PostgresKnowledgeSource
+from roomkit_providers.store import PostgresAdvisoryLockManager, PostgresSchemaError, PostgresStore
 
 _HAS_WRITTEN = hasattr(roomkit.store, "written")
 _DSN = os.environ.get("ROOMKIT_TEST_POSTGRES_DSN")
@@ -20,8 +22,37 @@ _DSN = os.environ.get("ROOMKIT_TEST_POSTGRES_DSN")
 
 class Construction(unittest.IsolatedAsyncioTestCase):
     def test_never_silently_open_a_second_pool(self) -> None:
-        with self.assertRaisesRegex(TypeError, "asyncpg pool"):
-            PostgresStore(pool=object())
+        for provider in (PostgresStore, PostgresKnowledgeSource, PostgresAdvisoryLockManager):
+            with self.subTest(provider=provider), self.assertRaisesRegex(TypeError, "asyncpg pool"):
+                provider(pool=object())
+
+    async def test_knowledge_rejects_invalid_configuration_and_use_before_init(self) -> None:
+        source = PostgresKnowledgeSource("invalid-private-url", source_name="index")
+        self.addAsyncCleanup(source.close)
+        self.assertEqual(source.name, "PostgresKnowledgeSource(index)")
+        with self.assertRaisesRegex(ValueError, "negative"):
+            await source.search("query", limit=-1)
+        with self.assertRaisesRegex(RuntimeError, "init"):
+            await source.search("query")
+        with self.assertRaisesRegex(RuntimeError, "init"):
+            await source.index("example")
+        with self.assertRaises(ValueError) as caught:
+            await source.init()
+        self.assertNotIn("private-url", str(caught.exception))
+
+    async def test_lock_requires_tracking_and_initialization(self) -> None:
+        if not hasattr(roomkit, "track_host_room_lock"):
+            with self.assertRaisesRegex(RuntimeError, "track_host_room_lock"):
+                PostgresAdvisoryLockManager()
+            return
+        locks = PostgresAdvisoryLockManager("invalid-private-url")
+        self.addAsyncCleanup(locks.close)
+        with self.assertRaisesRegex(RuntimeError, "init"):
+            async with locks.locked("room"):
+                self.fail("entered before initialization")
+        with self.assertRaises(ValueError) as caught:
+            await locks.init()
+        self.assertNotIn("private-url", str(caught.exception))
 
     @unittest.skipIf(_HAS_WRITTEN, "the SDK has write validation")
     def test_older_sdk_only_refuses_construction(self) -> None:
@@ -196,7 +227,9 @@ class Server(unittest.IsolatedAsyncioTestCase):
 
         async with self.schema() as dsn, PostgresStore(dsn) as store:
             telemetry = MockTelemetryProvider()
-            kit = RoomKit(store=store, telemetry=telemetry)
+            locks = PostgresAdvisoryLockManager(dsn)
+            await locks.init()
+            kit = RoomKit(store=store, lock_manager=locks, telemetry=telemetry)
             try:
                 room = Room(id="private-room")
                 await store.create_room(room)
@@ -223,3 +256,132 @@ class Server(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(await store.resolve_identity("sms", "private-address"))
             self.assertIn("i1", str(logs.output))
             self.assertNotIn("private-", str(logs.output))
+
+    async def test_cross_driver_lock_cancellation_and_reentry(self) -> None:
+        room = f"room\0{uuid4().hex}"
+        original = roomkit.store.PostgresAdvisoryLockManager(_DSN)
+        native = PostgresAdvisoryLockManager(_DSN, max_size=1)
+        self.addAsyncCleanup(original.close)
+        self.addAsyncCleanup(native.close)
+        await original.init()
+        await native.init()
+
+        async def enter() -> None:
+            async with native.locked(room):
+                pass
+
+        async with asyncio.timeout(5):
+            async with original.locked(room):
+                waiter = asyncio.create_task(enter())
+                try:
+                    while not await self.admin.fetchval(
+                        "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory' "
+                        "AND NOT granted AND database=(SELECT oid FROM pg_database "
+                        "WHERE datname=current_database()))"
+                    ):
+                        if waiter.done():
+                            await waiter
+                            self.fail("the original driver still owns the lock")
+                        await asyncio.sleep(0.01)
+                finally:
+                    waiter.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await waiter
+                # A cancelled wait must free the only connection, even before unlock.
+                async with native.locked("other"):
+                    pass
+            async with native.locked(room):
+                await enter()
+                await asyncio.create_task(enter())
+            async with original.locked(room):
+                pass
+
+    async def test_lock_close_waits_for_holder_and_can_reopen(self) -> None:
+        locks = PostgresAdvisoryLockManager(_DSN)
+        self.addAsyncCleanup(locks.close)
+        await locks.init()
+        async with asyncio.timeout(5):
+            async with locks.locked("room"):
+                closing = asyncio.create_task(locks.close())
+                await asyncio.sleep(0)
+                self.assertFalse(closing.done())
+                with self.assertRaisesRegex(RuntimeError, "closing"):
+                    async with locks.locked("other"):
+                        self.fail("entered during close")
+            await closing
+            await locks.close()
+            with self.assertRaisesRegex(RuntimeError, "init"):
+                async with locks.locked("room"):
+                    self.fail("entered a closed manager")
+            await locks.init()
+            async with locks.locked("room"):
+                pass
+
+    async def test_kit_shutdown_releases_a_lock_still_held(self) -> None:
+        from roomkit import RoomKit
+
+        locks = PostgresAdvisoryLockManager(_DSN)
+        other = roomkit.store.PostgresAdvisoryLockManager(_DSN)
+        self.addAsyncCleanup(locks.close)
+        self.addAsyncCleanup(other.close)
+        await locks.init()
+        await other.init()
+        kit = RoomKit(lock_manager=locks)
+        room = uuid4().hex
+        async with asyncio.timeout(5), locks.locked(room):
+            await kit.close()
+            async with other.locked(room):
+                pass
+
+    async def test_knowledge_cross_read_room_scope_and_reindex(self) -> None:
+        async with self.schema() as dsn, AsyncExitStack() as stack:
+            source = PostgresKnowledgeSource(dsn, source_name="desk")
+            original = roomkit.knowledge.PostgresKnowledgeSource(dsn)
+            for backend in (source, original):
+                stack.push_async_callback(backend.close)
+                await backend.init(1, 1)
+            metadata = {"id": "a", "room_id": "first", "tags": ["faq", "staff"]}
+            await source.index("Refunds take five days.", metadata)
+            await original.index("Refunds take ten days.", {"id": "b", "room_id": "second"})
+            await source.index("Refunds by mail.")
+            hits = await source.search("refund", room_id="first")
+            self.assertEqual(hits, await original.search("refund", room_id="first"))
+            self.assertEqual(len(hits), 1)
+            self.assertIsInstance(hits[0], roomkit.knowledge.KnowledgeResult)
+            self.assertEqual(hits[0].source, "desk")
+            self.assertEqual(hits[0].metadata, metadata)
+            self.assertGreater(hits[0].score, 0)
+            self.assertEqual(len(await source.search("refund")), 3)
+            self.assertEqual(len(await source.search("refund", limit=1)), 1)
+            self.assertEqual(await source.search("refund", limit=0), [])
+            other = await source.search("refund", room_id="second")
+            self.assertEqual([hit.content for hit in other], ["Refunds take ten days."])
+            await source.index("Shipping takes a week.", metadata)
+            self.assertEqual(await source.search("refund", room_id="first"), [])
+            self.assertEqual(len(await original.search("shipping", room_id="first")), 1)
+
+    async def test_knowledge_refusals_withhold_the_document(self) -> None:
+        async with self.schema() as dsn, AsyncExitStack() as stack:
+            unknown = PostgresKnowledgeSource(dsn, language="unknown_language")
+            stack.push_async_callback(unknown.close)
+            with self.assertRaisesRegex(ValueError, "text search configuration"):
+                await unknown.init()
+            source = PostgresKnowledgeSource(dsn)
+            stack.push_async_callback(source.close)
+            await source.init()
+            for value in ("private\x00value", "private\ud800value"):
+                with self.assertRaisesRegex(ValueError, r"22[A-Z0-9]{3}") as caught:
+                    await source.index("private content", {"note": value})
+                self.assertNotIn("private", str(caught.exception))
+                self.assertIsNone(caught.exception.__context__)
+                self.assertIsNone(caught.exception.__cause__)
+                with self.assertRaisesRegex(ValueError, r"22[A-Z0-9]{3}") as caught:
+                    await source.search(value)
+                self.assertNotIn("private", str(caught.exception))
+                self.assertIsNone(caught.exception.__context__)
+                self.assertIsNone(caught.exception.__cause__)
+            with self.assertRaisesRegex(ValueError, "22000"):
+                await source.search("private", limit=1 << 80)
+            with self.assertRaisesRegex(ValueError, "22000"):
+                await source.index("private content", {"id": 123})
+            self.assertEqual(await source.search("private"), [])

@@ -16,9 +16,13 @@ use crate::runtime;
 
 mod conversation;
 mod filters;
+mod knowledge;
+mod lock;
 mod postgres;
 mod warnings;
 
+pub(super) use knowledge::PythonKnowledge;
+pub(super) use lock::{PythonLock, PythonLocks};
 pub(super) use postgres::{Connection as PostgresConnection, PythonPostgres};
 
 type Reply = (&'static str, String);
@@ -154,7 +158,9 @@ fn refusal(error: &StoreError) -> (&'static str, String) {
             }
             if matches!(
                 message.as_str(),
-                "PostgresStore.init() must be called before use" | "SQLiteStore is closed"
+                "PostgresStore.init() must be called before use"
+                    | "PostgresKnowledgeSource.init() must be called before use"
+                    | "SQLiteStore is closed"
             ) {
                 return ("unavailable", message);
             }

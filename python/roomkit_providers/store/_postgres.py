@@ -15,6 +15,7 @@ from roomkit.models import RoomEvent
 from roomkit_providers import _native
 
 from ._errors import ERRORS
+from ._pool import check_sizes, owned_pool
 from ._store import _NONE, NativeStore, Store
 
 _REPORT = TypeAdapter(dict[str, Any])
@@ -85,11 +86,7 @@ class PostgresStore(Store):
     _native: _native._PostgresStore
 
     def __init__(self, dsn: str | None = None, pool: Any = None) -> None:
-        if pool is not None:
-            raise TypeError(
-                "PostgresStore owns its native pool. Pass a DSN or use PG* settings. "
-                "To reuse an asyncpg pool, use roomkit.store.PostgresStore."
-            )
+        owned_pool(pool, "store", "PostgresStore")
         if not hasattr(roomkit.store, "written"):
             raise RuntimeError("PostgresStore requires a RoomKit SDK with roomkit.store.written")
         super().__init__(_native._PostgresStore(dsn))
@@ -120,10 +117,7 @@ class PostgresStore(Store):
 
     async def init(self, min_size: int = 2, max_size: int = 10) -> None:
         """Open the pool and ensure the schema exists without dropping legacy tables."""
-        if min_size < 0:
-            raise ValueError("min_size is expected to be greater than or equal to zero")
-        if max_size <= 0:
-            raise ValueError("max_size is expected to be greater than zero")
+        check_sizes(min_size, max_size)
         await self._call("init", _NONE, min_size, max_size)
 
     async def migrate(self, *, dry_run: bool = True, confirm: bool = False) -> dict[str, Any]:

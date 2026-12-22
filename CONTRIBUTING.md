@@ -52,14 +52,16 @@ To reproduce the CI checks, install the same release.
 uv pip install --python .venv/bin/python roomkit==0.123.0
 ```
 
-## Testing the Python PostgreSQL store
+## Testing the Python PostgreSQL providers
 
-The offline suite checks construction and invalid options. For the live store
-contract, install the local provider wheel, a RoomKit SDK with
-`roomkit.store.written`, and asyncpg for the reference reads. Set
+The offline suite checks construction and invalid options. To run the live
+store contract, advisory lock and full-text search tests, install the local
+provider wheel, a RoomKit SDK with `roomkit.store.written` and
+`roomkit.track_host_room_lock`, and asyncpg for cross-driver checks. Set
 `ROOMKIT_TEST_POSTGRES_DSN` to a disposable test database on `127.0.0.1` or
-`::1`. The test user needs permission to create schemas. Each test writes to
-a new schema and drops it afterwards, including the v1 migration test.
+`::1`. The test user needs permission to create schemas. Tests that
+write data create a private schema and drop it afterwards. Lock tests check
+contention with the reference driver, cancellation and shutdown.
 
 ```sh
 python -m unittest discover -s tests/python -p test_postgres_store.py -v

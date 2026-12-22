@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Coordinate PostgreSQL room locks across Python and Rust with
+  `roomkit_providers.store.PostgresAdvisoryLockManager` and an SDK providing
+  `roomkit.track_host_room_lock`. Index and search documents by room with
+  `roomkit_providers.knowledge.PostgresKnowledgeSource`. Both providers own
+  their pools and accept a PostgreSQL URL or `PG*` settings.
 - Use `roomkit_providers.store.PostgresStore` from Python with a PostgreSQL
   URL or `PG*` settings and an SDK providing `roomkit.store.written`.
   Keep the SDK import when sharing an asyncpg pool.

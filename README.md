@@ -395,7 +395,7 @@ opens schema 14 and upgrades versions 12 and 13 on first use. Back up older
 files and migrate them with the SDK's Python store before switching drivers.
 Unsupported versions raise `SQLiteSchemaError`.
 
-## PostgreSQL conversation storage
+## PostgreSQL storage, locks and search
 
 Use `roomkit_providers.store.PostgresStore` with an SDK that exports
 `roomkit.store.written`. The native provider owns its connection pool.
@@ -430,15 +430,68 @@ default limits (2 to 10 connections) and closes it on exit. A
 `store.connection()` block holds one connection for sequential calls.
 Each write commits independently. Use `commit_event` for an atomic write.
 
-If you already pass a shared asyncpg pool, keep importing
-`roomkit.store.PostgresStore` until you can allocate a separate pool.
-The native provider rejects a non-null `pool=` argument. Budget for the
-combined connection limit if both drivers run in the same process.
-
 Opening a legacy v1 schema raises `PostgresSchemaError`. Inspect it with
 `await store.migrate()` on the same store. Back up the database before
 any destructive migration. Replacing the v1 tables requires both
 `dry_run=False` and `confirm=True`.
+
+### Room locks and full-text search
+
+Use `PostgresAdvisoryLockManager` with an SDK that exports
+`roomkit.track_host_room_lock`. It uses the same lock keys as the Python
+SDK, so both drivers serialize writes to the same room during migration.
+Pass the initialized manager to `RoomKit(lock_manager=locks, store=store)`.
+The manager needs its own pool so a held lock never takes the last
+connection available to a query. Size its pool for the number of rooms
+that can be active at once.
+
+`PostgresKnowledgeSource` ranks documents with PostgreSQL full-text search.
+Choose a text search configuration installed on your server. Use a unique
+document ID across rooms. Reusing an ID updates the original document.
+Pass `room_id` to search only that room. Omitting it searches every room.
+
+```python
+import asyncio
+import os
+
+from roomkit_providers.knowledge import PostgresKnowledgeSource
+from roomkit_providers.store import PostgresAdvisoryLockManager
+
+
+async def main() -> None:
+    url = os.environ["DATABASE_URL"]
+    locks = PostgresAdvisoryLockManager(url, max_size=2)
+    source = PostgresKnowledgeSource(url, source_name="support", language="english")
+    try:
+        await locks.init()
+        await source.init(min_size=1, max_size=3)
+        async with locks.locked("demo"):
+            await source.index(
+                "Refunds take five days.", {"id": "demo-refunds", "room_id": "demo"}
+            )
+            for hit in await source.search("refund", room_id="demo"):
+                print(hit.content, hit.score)
+    finally:
+        await source.close()
+        await locks.close()
+
+
+asyncio.run(main())
+```
+
+### Moving from asyncpg
+
+Each native provider accepts a URL or `PG*` settings and rejects a
+non-null `pool=`. If your application supplies an asyncpg pool, keep
+the corresponding SDK import until you can budget for a separate pool.
+For example, two pools capped at ten connections each can together use
+twenty connections per process.
+
+| Existing import | Native import |
+| --- | --- |
+| `roomkit.store.PostgresStore` | `roomkit_providers.store.PostgresStore` |
+| `roomkit.store.PostgresAdvisoryLockManager` | `roomkit_providers.store.PostgresAdvisoryLockManager` |
+| `roomkit.knowledge.PostgresKnowledgeSource` | `roomkit_providers.knowledge.PostgresKnowledgeSource` |
 
 ## Decision classifiers
 

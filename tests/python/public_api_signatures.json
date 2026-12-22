@@ -285,6 +285,15 @@
     "__init__": ["def", "*", "api_key", "base_url='https://api.x.ai/v1'", "model='grok-imagine-image-2.0'", "quality=None", "resolution=None", "timeout=120.0", "connect_timeout=5.0"],
     "model_post_init": ["def", "context", "/"]
   },
+  "roomkit_providers.knowledge.PostgresKnowledgeSource": {
+    "__bases__": ["bases", "roomkit.knowledge.base.KnowledgeSource"],
+    "__init__": ["def", "dsn=None", "pool=None", "*", "source_name='postgres'", "language='english'"],
+    "close": ["async def"],
+    "index": ["async def", "content", "metadata=None"],
+    "init": ["async def", "min_size=2", "max_size=10"],
+    "name": ["property"],
+    "search": ["async def", "query", "*", "room_id=None", "limit=5"]
+  },
   "roomkit_providers.llm.anthropic.Anthropic": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
     "__init__": ["def", "config"],
@@ -1195,6 +1204,13 @@
   },
   "roomkit_providers.sms.voicemeup.extract_voicemeup_meta": {
     "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.store.PostgresAdvisoryLockManager": {
+    "__bases__": ["bases", "roomkit.core.locks.RoomLockManager"],
+    "__init__": ["def", "dsn=None", "*", "pool=None", "min_size=1", "max_size=10"],
+    "close": ["async def"],
+    "init": ["async def"],
+    "locked": ["def", "room_id"]
   },
   "roomkit_providers.store.PostgresSchemaError": {},
   "roomkit_providers.store.PostgresStore": {
