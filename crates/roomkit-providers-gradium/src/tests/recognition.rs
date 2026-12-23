@@ -201,3 +201,60 @@ fn conversational_defaults_finish_moderate_predictions_after_speech_resumes() {
     assert!(result.is_final);
     assert_eq!(result.text, "could you repeat that");
 }
+
+#[tokio::test]
+async fn short_buffered_stream_keeps_every_sample_and_respects_the_final_marker() {
+    let (listener, addr) = listen().await;
+    let fake = tokio::spawn(async move {
+        let mut ws = accept(&listener, "asr").await;
+        let setup = read(&mut ws).await;
+        assert_eq!(setup["json_config"]["language"], "es");
+        assert_eq!(setup["json_config"]["custom"], true);
+        send(&mut ws, json!({"type":"ready"})).await;
+        assert_eq!(read(&mut ws).await["audio"], "AQIDBA==");
+        assert_eq!(read(&mut ws).await["type"], "end_of_stream");
+        send(&mut ws, json!({"type":"end_of_stream"})).await;
+    });
+    let mut cfg = GradiumSttConfig::new("fixture");
+    cfg.connect_buffer_ms = 300;
+    cfg.json_config = Some(serde_json::Map::from_iter([
+        ("language".into(), "en".into()),
+        ("custom".into(), true.into()),
+    ]));
+    let mut stt = GradiumSttProvider::new(cfg).unwrap();
+    stt.point_at(addr).unwrap();
+    let mut last = AudioChunk::new(Bytes::from_static(&[3, 4]));
+    last.is_final = true;
+    let audio = stream::iter([
+        Ok(AudioChunk::new(Bytes::from_static(&[1, 2]))),
+        Ok(last),
+        Err("read past final".into()),
+    ]);
+    let words = stt
+        .transcribe_stream(audio.boxed(), Some("es"))
+        .try_collect::<Vec<_>>()
+        .await
+        .unwrap();
+    assert_eq!(words.len(), 0);
+    fake.await.unwrap();
+}
+
+#[tokio::test]
+async fn never_opens_a_socket_if_the_format_changes_during_buffering() {
+    let (listener, addr) = listen().await;
+    let mut cfg = GradiumSttConfig::new("fixture");
+    cfg.connect_buffer_ms = 100;
+    let mut stt = GradiumSttProvider::new(cfg).unwrap();
+    stt.point_at(addr).unwrap();
+    let a = AudioChunk::new(Bytes::from_static(&[1, 2]));
+    let mut b = a.clone();
+    b.sample_rate = 8_000;
+    let audio = stream::iter([Ok(a), Ok(b)]);
+    let failure = stt
+        .transcribe_stream(audio.boxed(), None)
+        .try_next()
+        .await
+        .unwrap_err();
+    assert!(failure.to_string().contains("PCM16"));
+    drop(listener);
+}

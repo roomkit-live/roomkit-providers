@@ -8,6 +8,7 @@ mod turn;
 mod wire;
 
 pub use config::{GradiumSttConfig, GradiumTtsConfig};
+pub use pcm::GradiumInputError;
 pub use stt::GradiumSttProvider;
 pub use tts::{GradiumDialogueEvent, GradiumTtsProvider};
 

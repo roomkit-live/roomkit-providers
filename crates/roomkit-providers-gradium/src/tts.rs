@@ -68,7 +68,8 @@ impl GradiumTtsProvider {
     }
 
     async fn connect(&self, setup: &Value) -> Result<Socket, ChannelError> {
-        let (socket, ready) = wire::open(&self.url, &self.config.api_key, setup).await?;
+        let (socket, ready) =
+            wire::open(&self.url, &self.config.api_key, setup, wire::IO_TIMEOUT).await?;
         if let Some(rate) = ready.get("sample_rate")
             && rate.as_u64() != Some(u64::from(self.rate))
         {

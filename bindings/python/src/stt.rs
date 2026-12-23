@@ -367,3 +367,17 @@ impl RecognitionFailure {
         ))
     }
 }
+
+#[cfg(feature = "testing")]
+pub(crate) fn test_settings(
+    config: &str,
+) -> Result<(String, Option<std::net::SocketAddr>), String> {
+    let mut settings: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(config).map_err(|_| "invalid STT test settings")?;
+    let peer = settings
+        .remove("test_peer")
+        .map(serde_json::from_value)
+        .transpose()
+        .map_err(|_| "invalid test address")?;
+    Ok((serde_json::Value::Object(settings).to_string(), peer))
+}

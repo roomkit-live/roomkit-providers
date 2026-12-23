@@ -16,7 +16,7 @@ use roomkit::{
 };
 use roomkit_providers_client::realtime::Socket;
 use serde_json::{Value, json};
-use tokio::time::{Instant, sleep_until};
+use tokio::time::{Duration, Instant, sleep_until};
 
 pub(super) type Audio<'a> = BoxStream<'a, Result<AudioChunk, ChannelError>>;
 type Results<'a> = BoxStream<'a, Result<TranscriptionResult, ChannelError>>;
@@ -26,6 +26,7 @@ type Results<'a> = BoxStream<'a, Result<TranscriptionResult, ChannelError>>;
 pub struct GradiumSttProvider {
     config: GradiumSttConfig,
     url: String,
+    timeout: Duration,
 }
 impl GradiumSttProvider {
     /// Direct this provider at a local peer for offline integration tests.
@@ -42,15 +43,39 @@ impl GradiumSttProvider {
     ///
     /// # Errors
     /// Returns an error for an invalid region, delay or VAD setting.
-    pub fn new(config: GradiumSttConfig) -> Result<Self, ChannelError> {
+    pub fn new(mut config: GradiumSttConfig) -> Result<Self, ChannelError> {
+        if config.input_format != "pcm" {
+            return Err("Gradium STT requires decoded PCM16".into());
+        }
+        if config.api_key.is_empty() || !config.api_key.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err("invalid Gradium API key".into());
+        }
+        let timeout = Duration::try_from_secs_f64(config.timeout_s)
+            .ok()
+            .filter(|d| !d.is_zero() && Instant::now().checked_add(*d).is_some())
+            .ok_or("invalid Gradium timeout")?;
         if config.vad_steps == 0 || !(0.0..=1.0).contains(&config.vad_threshold) {
             return Err("Gradium needs a VAD threshold in 0..=1 and at least one step".into());
+        }
+        if let Some(options) = &mut config.json_config {
+            if let Some(delay) = options.remove("delay_in_frames") {
+                config.delay_in_frames =
+                    serde_json::from_value(delay).map_err(|_| "invalid Gradium delay_in_frames")?;
+            }
+            if let Some(language) = options.remove("language") {
+                config.language =
+                    serde_json::from_value(language).map_err(|_| "invalid Gradium language")?;
+            }
         }
         if config.delay_in_frames < 7 {
             return Err("Gradium delay_in_frames must be at least 7".into());
         }
         let url = wire::endpoint(&config.region, "asr")?;
-        Ok(Self { config, url })
+        Ok(Self {
+            config,
+            url,
+            timeout,
+        })
     }
 
     async fn start<'a>(
@@ -58,26 +83,19 @@ impl GradiumSttProvider {
         mut audio: Audio<'a>,
         language: Option<&str>,
     ) -> Result<Results<'a>, ChannelError> {
-        let first = loop {
-            match audio.try_next().await? {
-                Some(c) if !c.data.is_empty() => break c,
-                Some(c) if !c.is_final => {}
-                _ => return Ok(stream::empty().boxed()),
-            }
+        let Some(first) = pcm::first_audio(&mut audio, self.config.connect_buffer_ms).await? else {
+            return Ok(stream::empty().boxed());
         };
-        pcm::validate(&first, first.sample_rate)?;
         let rate = first.sample_rate;
-        let mut options = serde_json::Map::from_iter([(
-            "delay_in_frames".into(),
-            self.config.delay_in_frames.into(),
-        )]);
+        let mut options = self.config.json_config.clone().unwrap_or_default();
+        options.insert("delay_in_frames".into(), self.config.delay_in_frames.into());
         if let Some(lang) = language.or(self.config.language.as_deref()) {
             options.insert("language".into(), lang.into());
         }
         let setup = json!({"type":"setup","model_name":self.config.model_name,
             "input_format":format!("pcm_{rate}"), "json_config":options});
         let start = Instant::now();
-        let (socket, _) = wire::open(&self.url, &self.config.api_key, &setup).await?;
+        let (socket, _) = wire::open(&self.url, &self.config.api_key, &setup, self.timeout).await?;
         tracing::debug!(target: wire::LATENCY, input_rate_hz = rate, connect_to_ready_ms = start.elapsed().as_millis(), "Gradium STT ready");
         let state = Session {
             socket,
@@ -87,7 +105,8 @@ impl GradiumSttProvider {
             trace: InputTrace::enabled(rate),
             input: Input::Open,
             done: false,
-            deadline: Instant::now(),
+            timeout: self.timeout,
+            deadline: None,
         };
         Ok(stream::try_unfold(state, Session::next).boxed())
     }
@@ -108,7 +127,8 @@ struct Session<'a> {
     trace: Option<InputTrace>,
     input: Input,
     done: bool,
-    deadline: Instant,
+    timeout: Duration,
+    deadline: Option<Instant>,
 }
 
 impl Session<'_> {
@@ -119,6 +139,9 @@ impl Session<'_> {
                 &json!({"type":"audio","audio":STANDARD.encode(&data)}),
             )
             .await?;
+            // A busy microphone must not extend a silent server's deadline.
+            self.deadline
+                .get_or_insert_with(|| Instant::now() + self.timeout);
             if let Some(trace) = &mut self.trace {
                 trace.written(&data);
             }
@@ -133,7 +156,7 @@ impl Session<'_> {
     async fn close_input(&mut self) -> Result<(), ChannelError> {
         wire::write(&mut self.socket, &json!({"type":"end_of_stream"})).await?;
         self.input = Input::Closed;
-        self.deadline = Instant::now() + wire::IO_TIMEOUT;
+        self.deadline = Some(Instant::now() + self.timeout);
         Ok(())
     }
 
@@ -148,8 +171,10 @@ impl Session<'_> {
                 input = self.audio.try_next(), if self.input == Input::Open => {
                     self.feed(input?).await?;
                 }
-                () = sleep_until(self.deadline), if self.input == Input::Closed || self.turn.pending() => {
-                    return Err("timed out waiting for Gradium to finish transcription".into());
+                () = sleep_until(self.deadline.unwrap_or_else(Instant::now)), if self.deadline.is_some() => {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::TimedOut, "timed out waiting for Gradium STT"
+                    ).into());
                 }
             }
         }
@@ -164,13 +189,15 @@ impl Session<'_> {
             self.done = true;
             return Ok(self.turn.finish());
         }
-        if self.input == Input::Closed
+        if !self.turn.pending()
             && matches!(
                 msg["type"].as_str(),
                 Some("text" | "end_text" | "step" | "vad")
             )
         {
-            self.deadline = Instant::now() + wire::IO_TIMEOUT;
+            // A live stream with no more input can stay idle between turns.
+            // Once the input ends, keep waiting for the final server message.
+            self.deadline = (self.input == Input::Closed).then(|| Instant::now() + self.timeout);
         }
         if let Some(trace) = &mut self.trace
             && matches!(msg["type"].as_str(), Some("step" | "vad"))
@@ -183,10 +210,15 @@ impl Session<'_> {
         }
         match action {
             Action::None => Ok(None),
-            Action::Words(result) => Ok(Some(result)),
+            Action::Words(result) => {
+                if result.is_final && self.input == Input::Open {
+                    self.deadline = None;
+                }
+                Ok(Some(result))
+            }
             Action::Flush(id) => {
                 wire::write(&mut self.socket, &json!({"type":"flush","flush_id":id})).await?;
-                self.deadline = Instant::now() + wire::IO_TIMEOUT;
+                self.deadline = Some(Instant::now() + self.timeout);
                 Ok(None)
             }
         }
@@ -229,7 +261,7 @@ impl SttProvider for GradiumSttProvider {
                     c
                 }
                 SttAudio::Frame(_) | SttAudio::Content(_) => {
-                    return Err("Gradium STT expects decoded PCM16 audio".into());
+                    return Err(pcm::GradiumInputError.into());
                 }
             };
             chunk.is_final = true;

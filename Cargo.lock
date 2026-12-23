@@ -7858,6 +7858,7 @@ dependencies = [
  "roomkit",
  "roomkit-providers-client",
  "roomkit-providers-speech",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-tungstenite 0.30.0",

@@ -37,6 +37,18 @@ below the threshold restarts the count. The provider requests a flush, collects 
 text, and emits one final transcript when the matching acknowledgement arrives.
 The socket then serves the next turn. [Gradium turn-taking guide](https://docs.gradium.ai/guides/recipes/turn-taking)
 
+Set `connect_buffer_ms` to collect a minimum duration of audio before
+opening the socket. Zero opens it on the first nonempty chunk. A shorter
+recording still drains, and the original sample rate is preserved. Set
+`input_format` to `pcm`. Decode WAV or Opus before passing audio to the client.
+
+`json_config` extends the setup message. Its `language` and `delay_in_frames`
+override the corresponding configuration fields. An explicit language on a
+transcription call has the highest priority. `timeout_s` limits the wait for
+the handshake, a response to live audio, the matching flush and final output.
+The [Python example](../../guide/python.md#gradium-speech-recognition)
+uses the same recognizer.
+
 ## Streaming synthesis
 
 Give `synthesize_stream_input` the model's incremental text. It keeps split

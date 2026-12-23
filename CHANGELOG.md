@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Python can use [Gradium STT](guide/python.md#gradium-speech-recognition)
+  through the Rust client for recorded PCM and live conversations. Both
+  languages support an input buffer, extra setup options and a timeout.
+  Rust code that constructs `GradiumSttConfig` with a struct literal can
+  use `..GradiumSttConfig::new(key)` to initialize the new fields.
 - Anthropic accepts a limit of one tool call per answer, request by request,
   through `set_single_tool_call` in Rust.
 

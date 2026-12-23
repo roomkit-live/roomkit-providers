@@ -292,6 +292,10 @@
     "DeepgramSTTConfig",
     "DeepgramSTTProvider"
   ],
+  "roomkit_providers.stt.gradium": [
+    "GradiumSTTConfig",
+    "GradiumSTTProvider"
+  ],
   "roomkit_providers.stt.inworld": [
     "InworldSTTConfig",
     "InworldSTTProvider"

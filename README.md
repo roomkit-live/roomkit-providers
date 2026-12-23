@@ -330,6 +330,11 @@ package and model, whose license limits commercial use.
 To use voices from a running [ZONOS3 Mini server](crates/roomkit-providers-zonos/README.md),
 import `ZonosTTSProvider` and `ZonosTTSConfig` from `roomkit_providers.tts.zonos`.
 
+For hosted [Gradium speech recognition](guide/python.md#gradium-speech-recognition),
+import `GradiumSTTConfig` and `GradiumSTTProvider` from
+`roomkit_providers.stt.gradium`. The native client can keep a single
+connection across multiple turns.
+
 For embedded speech recognition in Rust and Python, use
 [transcribe.cpp](crates/roomkit-providers-transcribe-cpp/README.md) with a
 local Cohere Transcribe 2 or Nano GGUF. Import `TranscribeCppSTTProvider`

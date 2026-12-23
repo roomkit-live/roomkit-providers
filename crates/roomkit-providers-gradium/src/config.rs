@@ -2,9 +2,11 @@
 use std::fmt;
 
 /// Options for the Gradium speech recognizer.
-#[derive(Clone)]
+#[derive(Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GradiumSttConfig {
     /// Gradium credential, excluded from debug output.
+    #[serde(skip)]
     pub api_key: String,
     /// Gradium hosting region, `us` or `eu`.
     pub region: String,
@@ -12,12 +14,20 @@ pub struct GradiumSttConfig {
     pub model_name: String,
     /// Optional recognition language.
     pub language: Option<String>,
+    /// The voice contract accepts decoded mono PCM16.
+    pub input_format: String,
+    /// Additional setup options. A per-call language takes precedence.
+    pub json_config: Option<serde_json::Map<String, serde_json::Value>>,
+    /// Real audio to collect before opening a stream, in milliseconds.
+    pub connect_buffer_ms: u32,
     /// Amount of model lookahead in 80 ms frames.
     pub delay_in_frames: u32,
     /// Minimum predicted probability of inactivity over the next two seconds.
     pub vad_threshold: f64,
     /// Consecutive predictions above the threshold required to end a turn.
     pub vad_steps: u32,
+    /// Maximum seconds to wait for setup, a response to audio, a flush or final output.
+    pub timeout_s: f64,
 }
 
 impl GradiumSttConfig {
@@ -28,9 +38,13 @@ impl GradiumSttConfig {
             region: "us".into(),
             model_name: "default".into(),
             language: None,
+            input_format: "pcm".into(),
+            json_config: None,
+            connect_buffer_ms: 0,
             delay_in_frames: 7,
             vad_threshold: 0.5,
             vad_steps: 3,
+            timeout_s: crate::wire::IO_TIMEOUT.as_secs_f64(),
         }
     }
 }

@@ -983,6 +983,52 @@ to tune turn detection. Close the provider with `await stt.close()`.
 See the [Deepgram guide](../crates/roomkit-providers-deepgram/README.md)
 for supported models and turn events.
 
+## Gradium speech recognition
+
+The Rust client runs inside Python and sends mono PCM16 to Gradium over
+a WebSocket. Use the input sample rate, with no conversion to 24 kHz.
+For live conversations, keep the stream open between turns.
+
+```python
+import os
+
+from roomkit_providers.stt.gradium import GradiumSTTConfig, GradiumSTTProvider
+
+
+async def transcribe(microphone):
+    stt = GradiumSTTProvider(
+        GradiumSTTConfig(
+            api_key=os.environ["GRADIUM_API_KEY"],
+            language="en",
+            connect_buffer_ms=0,
+            vad_threshold=0.5,
+            vad_steps=3,
+        )
+    )
+    try:
+        async for result in stt.transcribe_stream(microphone):
+            if result.is_final:
+                print(result.text)
+    finally:
+        await stt.close()
+```
+
+`microphone` yields RoomKit `AudioChunk` objects. For a recording, use
+`await stt.transcribe(chunk)` or pass an `AudioFrame`. Decode file containers
+and compressed audio first. URL input is unsupported. Pass `language=`
+to either method to override the configured language for one request.
+
+Set `connect_buffer_ms` to collect audio before connecting. A short recording
+still sends its last samples. The client sends real audio from the first block
+and leaves model lookahead to Gradium. For explicit endpointing, the example
+uses three consecutive inactivity predictions above 0.5. A matching flush
+acknowledgement confirms the final, including any late words.
+
+Catch `roomkit_providers.stt.STTError` for connection and transcription
+failures. The HTTP status of a refused WebSocket handshake is available
+as `status_code`. See the [Gradium guide](../crates/roomkit-providers-gradium/README.md)
+for the supported rates and turn settings.
+
 ## Meta speech recognition
 
 Import `MetaSttConfig` and `MetaSttProvider` from `roomkit_providers.stt.meta`.

@@ -49,6 +49,7 @@ mod gemini_classifiers;
 mod gemini_image;
 mod gemini_realtime;
 mod gemini_vision;
+mod gradium_stt;
 mod inworld_stt;
 mod jev_classifiers;
 mod kimi;
@@ -190,6 +191,7 @@ pub(crate) static MEDIA_VENDORS: &[super::media::Entry] =
 pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
     super::stt::SttEntry::of::<meta_stt::Meta>(),
     super::stt::SttEntry::of::<deepgram_stt::Deepgram>(),
+    super::stt::SttEntry::of::<gradium_stt::Gradium>(),
     super::stt::SttEntry::of::<inworld_stt::Inworld>(),
     super::stt::SttEntry::of::<mlx_audio_stt::MlxAudio>(),
     super::stt::SttEntry::of::<parakeet_stt::Parakeet>(),

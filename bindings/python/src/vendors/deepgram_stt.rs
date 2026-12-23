@@ -44,7 +44,7 @@ impl SttVendor for Deepgram {
 
 fn build(config: &str, key: Option<String>) -> Result<Arc<dyn SttProvider>, String> {
     #[cfg(feature = "testing")]
-    let (settings, peer) = test_settings(config)?;
+    let (settings, peer) = crate::stt::test_settings(config)?;
     #[cfg(feature = "testing")]
     let config = settings.as_str();
     let mut cfg: DeepgramConfig =
@@ -63,16 +63,4 @@ fn build(config: &str, key: Option<String>) -> Result<Arc<dyn SttProvider>, Stri
         return Ok(Arc::new(provider));
     }
     Ok(Arc::new(provider))
-}
-
-#[cfg(feature = "testing")]
-fn test_settings(config: &str) -> Result<(String, Option<std::net::SocketAddr>), String> {
-    let mut settings: serde_json::Map<String, serde_json::Value> =
-        serde_json::from_str(config).map_err(|_| "invalid Deepgram STT settings")?;
-    let peer = settings
-        .remove("test_peer")
-        .map(serde_json::from_value)
-        .transpose()
-        .map_err(|_| "invalid test address")?;
-    Ok((serde_json::Value::Object(settings).to_string(), peer))
 }

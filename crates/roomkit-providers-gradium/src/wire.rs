@@ -34,8 +34,9 @@ pub(crate) async fn open(
     url: &str,
     key: &str,
     setup: &Value,
+    wait: Duration,
 ) -> Result<(Socket, Value), ChannelError> {
-    timeout(IO_TIMEOUT, async {
+    timeout(wait, async {
         let mut socket = dial(url, "x-api-key", key, "Gradium").await?;
         send(&mut socket, setup).await?;
         let ready = receive(&mut socket).await?;
@@ -45,7 +46,12 @@ pub(crate) async fn open(
         Ok((socket, ready))
     })
     .await
-    .map_err(|_| "timed out opening Gradium speech stream")?
+    .map_err(|_| {
+        std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            "timed out opening Gradium speech stream",
+        )
+    })?
 }
 
 pub(crate) async fn write(socket: &mut Socket, message: &Value) -> Result<(), ChannelError> {
