@@ -80,6 +80,7 @@ mod polargrid;
 mod qwen;
 mod relay_buzz;
 mod sendgrid_email;
+mod sherpa_onnx_stt;
 mod sinch_sms;
 mod soniox_realtime;
 mod system_one_classifiers;
@@ -192,6 +193,7 @@ pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
     super::stt::SttEntry::of::<meta_stt::Meta>(),
     super::stt::SttEntry::of::<deepgram_stt::Deepgram>(),
     super::stt::SttEntry::of::<gradium_stt::Gradium>(),
+    super::stt::SttEntry::of::<sherpa_onnx_stt::SherpaOnnx>(),
     super::stt::SttEntry::of::<inworld_stt::Inworld>(),
     super::stt::SttEntry::of::<mlx_audio_stt::MlxAudio>(),
     super::stt::SttEntry::of::<parakeet_stt::Parakeet>(),

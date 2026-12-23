@@ -983,6 +983,57 @@ to tune turn detection. Close the provider with `await stt.close()`.
 See the [Deepgram guide](../crates/roomkit-providers-deepgram/README.md)
 for supported models and turn events.
 
+## Sherpa-ONNX speech recognition
+
+The native recognizer runs in the Python process. Install the CPU runtime
+and download one model before going offline.
+
+```sh
+python -m pip install 'roomkit-providers[sherpa-onnx]'
+python -m roomkit.local_models download zipformer-en-kroko-2025-08-06
+```
+
+```python
+from roomkit.voice import AudioChunk
+from roomkit_providers.stt.sherpa_onnx import SherpaOnnxSTTConfig, SherpaOnnxSTTProvider
+
+
+async def recognize(pcm: bytes) -> str:
+    settings = SherpaOnnxSTTConfig.from_local_model("zipformer-en-kroko-2025-08-06")
+    stt = SherpaOnnxSTTProvider(settings)
+    try:
+        await stt.warmup()
+        result = await stt.transcribe(AudioChunk(data=pcm, sample_rate=16000))
+        return result.text
+    finally:
+        await stt.close()
+```
+
+Pass mono signed little-endian PCM16, without a WAV header. To use a
+different export, provide the trusted local paths `tokens`, `encoder`,
+`decoder` and, for transducers, `joiner` by keyword. Check the license of
+the chosen weights. Only load compatible models from trusted sources.
+Native code can terminate the process on incompatible graphs.
+
+- Streaming transducers yield partial and final results from
+  `transcribe_stream(chunks)`. For a multilingual transducer, set
+  `stream_language="auto"` or a language code. A call can override that
+  prompt with `language=`. Each stream has its own decoder.
+- A transducer with `model_type="nemo_transducer"` (Parakeet TDT),
+  `mode="whisper"` and `mode="moonshine"` (v2, merged decoder) take
+  complete passages and support batch previews. Whisper also accepts
+  `task="translate"` to translate speech to English.
+
+The CPU extra installs `sherpa-onnx-core==2.0.3`. For CUDA, install the base
+package and the [upstream CUDA wheel](https://k2-fsa.github.io/sherpa/onnx/cuda.html)
+for sherpa-onnx 2.0.3 in a separate environment. That wheel includes
+the native runtime in the same directory as the CPU package. Avoid
+installing both. Set `provider="cuda"` and verify GPU use during a
+transcription. If the local CUDA or cuDNN libraries are incompatible,
+Sherpa can report a fallback to CPU. For a missing `cudaLibraryGetKernel`
+symbol, check which `libcudart.so.12` the process loads. The CUDA 12 build
+was tested with CUDA Runtime 12.9.79 and cuDNN 9.
+
 ## Gradium speech recognition
 
 The Rust client runs inside Python and sends mono PCM16 to Gradium over

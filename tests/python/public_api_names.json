@@ -310,6 +310,10 @@
   "roomkit_providers.stt.parakeet": [
     "ParakeetMultitalkerSTTProvider"
   ],
+  "roomkit_providers.stt.sherpa_onnx": [
+    "SherpaOnnxSTTConfig",
+    "SherpaOnnxSTTProvider"
+  ],
   "roomkit_providers.stt.transcribe_cpp": [
     "TranscribeCppSTTProvider"
   ],

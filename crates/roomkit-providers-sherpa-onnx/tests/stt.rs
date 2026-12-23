@@ -80,3 +80,71 @@ async fn partials_endpoints_tail_and_close() -> Result<(), ChannelError> {
     assert!(stt.transcribe(SttAudio::Chunk(chunk), None).await.is_err());
     Ok(())
 }
+
+#[tokio::test]
+async fn offline_recognizers_refuse_streaming_without_opening_graphs() -> Result<(), ChannelError> {
+    use roomkit_providers_sherpa_onnx::SherpaOnnxSttOptions;
+    for config in [
+        r#"{"mode":"whisper"}"#,
+        r#"{"mode":"moonshine"}"#,
+        r#"{"model_type":"nemo_transducer"}"#,
+    ] {
+        let options: SherpaOnnxSttOptions = serde_json::from_str(config)?;
+        let stt = SherpaOnnxSttProvider::from_options(options)?;
+        assert!(!stt.supports_streaming());
+        assert!(!stt.keeps_stream_across_turns());
+        assert!(stt.supports_batch_previews());
+        let result = stt
+            .transcribe_stream(stream::empty().boxed(), None)
+            .try_next()
+            .await
+            .unwrap_err();
+        assert!(result.to_string().contains("transcribe()"));
+        assert!(
+            stt.warmup()
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("encoder")
+        );
+        stt.close().await?;
+        assert!(
+            stt.warmup()
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("closed")
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn online_settings_control_stream_lifetime_and_preserve_defaults() -> Result<(), ChannelError> {
+    use roomkit_providers_sherpa_onnx::SherpaOnnxSttOptions;
+    let options: SherpaOnnxSttOptions =
+        serde_json::from_str(r#"{"stream_language":"auto","enable_endpoint_detection":false}"#)?;
+    let serialized = serde_json::to_value(&options)?;
+    assert_eq!(serialized.get("num_threads"), Some(&serde_json::json!(2)));
+    assert_eq!(
+        serialized.get("tail_padding_s"),
+        Some(&serde_json::json!(0.66))
+    );
+    let stt = SherpaOnnxSttProvider::from_options(options)?;
+    assert!(stt.supports_streaming());
+    assert!(stt.supports_language_override());
+    assert!(!stt.supports_speech_end());
+    assert!(!stt.keeps_stream_across_turns());
+    assert!(!stt.supports_batch_previews());
+    assert!(
+        SherpaOnnxSttProvider::from_options(SherpaOnnxSttOptions {
+            tail_padding_s: f64::NAN,
+            ..Default::default()
+        })
+        .is_err()
+    );
+    assert!(
+        SherpaOnnxSttProvider::with_runtime(SherpaOnnxSttOptions::default(), "lib.so").is_err()
+    );
+    Ok(())
+}

@@ -1520,6 +1520,29 @@
     "transcribe": ["async def", "audio", "*", "language=None"],
     "warmup": ["async def"]
   },
+  "roomkit_providers.stt.sherpa_onnx.SherpaOnnxSTTConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel", "roomkit.local_models._config.FromLocalModel"],
+    "__init__": ["def", "*", "mode='transducer'", "tokens=''", "encoder=''", "decoder=''", "joiner=''", "model_type=''", "language='en'", "stream_language=''", "task='transcribe'", "sample_rate=16000", "num_threads=2", "provider='cpu'", "enable_endpoint_detection=True", "rule1_min_trailing_silence=2.4", "rule2_min_trailing_silence=1.2", "rule3_min_utterance_length=20.0", "tail_padding_s=0.66"],
+    "model_post_init": ["def", "context", "/"],
+    "supported_languages": ["classmethod"]
+  },
+  "roomkit_providers.stt.sherpa_onnx.SherpaOnnxSTTProvider": {
+    "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "keeps_stream_across_turns": ["property"],
+    "name": ["property"],
+    "open_diarization_session": ["def"],
+    "supports_batch_previews": ["property"],
+    "supports_diarization": ["property"],
+    "supports_language_override": ["property"],
+    "supports_segmented_diarization": ["property"],
+    "supports_speech_end": ["property"],
+    "supports_streaming": ["property"],
+    "transcribe": ["async def", "audio", "*", "language=None"],
+    "transcribe_stream": ["async gen def", "audio_stream", "*", "language=None"],
+    "warmup": ["async def"]
+  },
   "roomkit_providers.stt.transcribe_cpp.TranscribeCppSTTProvider": {
     "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
     "__init__": ["def", "model_path", "*", "backend='auto'", "language='auto'", "transcript_mode='clean'"],

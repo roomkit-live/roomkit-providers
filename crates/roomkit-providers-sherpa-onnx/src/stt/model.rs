@@ -2,9 +2,7 @@
 use super::config::SherpaOnnxSttConfig;
 use roomkit::ChannelError;
 use serde::Deserialize;
-use sherpa_onnx::{
-    OnlineModelConfig, OnlineRecognizer, OnlineRecognizerConfig, OnlineTransducerModelConfig,
-};
+use sherpa_onnx::{OnlineModelConfig, OnlineTransducerModelConfig};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Deserialize)]
@@ -15,7 +13,7 @@ pub(super) struct ModelFile {
 }
 
 impl ModelFile {
-    fn verified(&self, dir: &Path) -> Result<String, ChannelError> {
+    pub(super) fn verified(&self, dir: &Path) -> Result<String, ChannelError> {
         crate::model_file::verified(&dir.join(&self.path), &self.sha256)
     }
 }
@@ -35,23 +33,6 @@ pub(crate) fn transducer(
         num_threads: 2,
         ..Default::default()
     })
-}
-
-pub(super) fn load(
-    dir: &Path,
-    config: &SherpaOnnxSttConfig,
-) -> Result<OnlineRecognizer, ChannelError> {
-    let recognizer = OnlineRecognizerConfig {
-        model_config: transducer(dir, config)?,
-        decoding_method: Some("greedy_search".into()),
-        enable_endpoint: true,
-        rule1_min_trailing_silence: 2.4,
-        rule2_min_trailing_silence: 1.2,
-        rule3_min_utterance_length: 20.0,
-        ..Default::default()
-    };
-    OnlineRecognizer::create(&recognizer)
-        .ok_or_else(|| format!("cannot open {} STT", config.name()).into())
 }
 
 #[cfg(test)]

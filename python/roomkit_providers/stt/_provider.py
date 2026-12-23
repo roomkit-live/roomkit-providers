@@ -163,12 +163,15 @@ class EmbeddedProvider[C: Config](Provider[C]):
 
 
 class StreamingProvider[C: Config](Provider[C]):
-    """A recognizer with an authenticated, duplex audio stream."""
+    """A recognizer with a duplex audio stream."""
 
     def __init__(self, config: C) -> None:
         if not isinstance(config, self._config):
             raise TypeError("expected this recognizer's configuration")
-        self._configure(config, getattr(config, config._key).get_secret_value())
+        self._configure_stream(config, getattr(config, config._key).get_secret_value())
+
+    def _configure_stream(self, config: C, installation_or_key: str) -> None:
+        self._configure(config, installation_or_key)
         self._streaming, self._speech_end, self._continuous = (
             self._recognizer().streaming_capabilities()
         )

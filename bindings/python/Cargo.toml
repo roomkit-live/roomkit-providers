@@ -46,6 +46,7 @@ roomkit-providers-audio-telemetry = { path = "../../crates/roomkit-providers-aud
 roomkit-providers-mlx-audio = { path = "../../crates/roomkit-providers-mlx-audio" }
 roomkit-providers-transcribe-cpp = { path = "../../crates/roomkit-providers-transcribe-cpp" }
 roomkit-providers-phonon = { path = "../../crates/roomkit-providers-phonon" }
+roomkit-providers-sherpa-onnx = { path = "../../crates/roomkit-providers-sherpa-onnx", default-features = false }
 roomkit-providers-neutts = { path = "../../crates/roomkit-providers-neutts" }
 roomkit-providers-zonos = { path = "../../crates/roomkit-providers-zonos" }
 roomkit-providers-nemotron = { path = "../../crates/roomkit-providers-nemotron", optional = true }

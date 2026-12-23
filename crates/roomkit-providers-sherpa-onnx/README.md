@@ -1,6 +1,6 @@
 # roomkit-providers-sherpa-onnx
 
-Local speech processing with the native sherpa-onnx Rust library. It supports streaming transducer speech recognition and runs streaming DPDFNet2 noise suppression or VoxLock speaker isolation on mono 16 kHz PCM16. Each microphone has its own recurrent state. The provider returns one frame of the original length per call, with approximately 50 ms of algorithmic delay for DPDFNet2 on 20 ms microphone frames.
+Local speech processing with the native sherpa-onnx Rust library. It supports streaming and offline speech recognition and runs streaming DPDFNet2 noise suppression or VoxLock speaker isolation on mono 16 kHz PCM16. Each microphone has its own recurrent state. The provider returns one frame of the original length per call, with approximately 50 ms of algorithmic delay for DPDFNet2 on 20 ms microphone frames.
 
 The first build obtains the native library for the target. For an offline build, set `SHERPA_ONNX_ARCHIVE_DIR` to a directory containing the official archive for that target, or set `SHERPA_ONNX_LIB_DIR` to the extracted library directory.
 
@@ -63,6 +63,21 @@ three seconds of detected speech. Switch back to `saved` to reuse the WAV.
 Set `VOXLOCK_MODEL_DIR` to use weights outside the default cache.
 Use `DEBUG_TAPS_DIR` to compare the input with the isolated voice in the
 same take. [Upstream model and enrollment behavior](https://k2-fsa.github.io/sherpa/onnx/c-api/html/structSherpaOnnxOfflineSpeechDenoiserVoxLockModelConfig.html).
+
+## Local speech recognition
+
+`SherpaOnnxSttProvider::new` still checks the four SHA-256 digests in a
+streaming export before opening it. For trusted local paths, use
+`SherpaOnnxSttProvider::from_options` with `SherpaOnnxSttOptions`.
+Set `mode` to `Whisper` or `Moonshine` for offline recognition. For
+Parakeet TDT, keep `Transducer` and set `model_type` to
+`"nemo_transducer"`. These recognizers load the model on warmup or
+first use. Never let a remote request select model or library files.
+
+The default `linked` feature provides the linked runtime and other speech
+stages. The Python package builds only the STT interface, opens the
+installed 2.0.3 C library with `with_runtime` and shares the same decoder.
+See the [CPU and CUDA installation guide](../../guide/python.md#sherpa-onnx-speech-recognition).
 
 ## French speech recognition
 

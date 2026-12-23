@@ -6675,6 +6675,7 @@ dependencies = [
  "roomkit-providers-python-forms",
  "roomkit-providers-redis",
  "roomkit-providers-sendgrid",
+ "roomkit-providers-sherpa-onnx",
  "roomkit-providers-sinch",
  "roomkit-providers-soniox",
  "roomkit-providers-sqlite",
@@ -6736,6 +6737,21 @@ dependencies = [
  "roomkit-providers-http",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "roomkit-providers-sherpa-onnx"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "futures-util",
+ "libloading",
+ "roomkit",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sherpa-onnx-sys",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

@@ -8332,6 +8332,7 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "bytes",
  "futures-util",
+ "libloading",
  "num2words",
  "piper-plus-g2p",
  "roomkit",
@@ -8340,6 +8341,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "sherpa-onnx",
+ "sherpa-onnx-sys",
  "tempfile",
  "tokio",
  "tracing",

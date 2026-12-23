@@ -8,23 +8,74 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+default = ["linked"]
+linked = ["dep:num2words", "dep:piper-plus-g2p", "dep:sherpa-onnx", "dep:tempfile", "dep:roomkit-providers-speech", "dep:bytes"]
+
 [dependencies]
-bytes.workspace = true
-roomkit-providers-speech = { path = "../roomkit-providers-speech" }
-num2words = "1.2"
-piper-plus-g2p = { version = "=0.5.4", default-features = false, features = ["french"] }
+libloading = "0.8.9"
+sherpa-onnx-sys = "=2.0.3"
+bytes = { workspace = true, optional = true }
+roomkit-providers-speech = { path = "../roomkit-providers-speech", optional = true }
+num2words = { version = "1.2", optional = true }
+piper-plus-g2p = { version = "=0.5.4", default-features = false, features = ["french"], optional = true }
 futures-util.workspace = true
 roomkit.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
-sherpa-onnx = "=2.0.3"
-tempfile = "3"
+sherpa-onnx = { version = "=2.0.3", optional = true }
+tempfile = { version = "3", optional = true }
 tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt"] }
 
-[lints]
-workspace = true
+# The workspace's lints, except that `unsafe_code` is denied instead of
+# forbidden: a C library can only be called from unsafe code. `src/stt/ffi.rs`
+# is the one module that lifts it.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unused_qualifications = "warn"
+unused_lifetimes = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+let_underscore_drop = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Module paths already name the domain, and `#[must_use]` is put where
+# ignoring a value is a bug rather than on every pure function.
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+# Library code never panics on input: no unwrap, expect, panic, indexing or
+# string slicing outside tests (clippy.toml allows them in tests).
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+indexing_slicing = "warn"
+string_slice = "warn"
+todo = "warn"
+unimplemented = "warn"
+# Output goes through the host's logging; examples opt out explicitly.
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+# A silenced lint states why, and `expect` fails once the reason is gone.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+# Adding a variant to a closed enumeration must force every match to decide.
+wildcard_enum_match_arm = "warn"
+clone_on_ref_ptr = "warn"
+
+[lints.rustdoc]
+broken_intra_doc_links = "warn"
+private_intra_doc_links = "warn"
+missing_crate_level_docs = "warn"
+bare_urls = "warn"

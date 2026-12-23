@@ -330,6 +330,12 @@ package and model, whose license limits commercial use.
 To use voices from a running [ZONOS3 Mini server](crates/roomkit-providers-zonos/README.md),
 import `ZonosTTSProvider` and `ZonosTTSConfig` from `roomkit_providers.tts.zonos`.
 
+For [local speech recognition](guide/python.md#sherpa-onnx-speech-recognition),
+install `roomkit-providers[sherpa-onnx]` and import `SherpaOnnxSTTConfig`
+and `SherpaOnnxSTTProvider` from `roomkit_providers.stt.sherpa_onnx`.
+One recognizer supports streaming transducers or offline Parakeet TDT,
+Whisper and Moonshine v2, depending on the selected export.
+
 For hosted [Gradium speech recognition](guide/python.md#gradium-speech-recognition),
 import `GradiumSTTConfig` and `GradiumSTTProvider` from
 `roomkit_providers.stt.gradium`. The native client can keep a single
@@ -717,7 +723,7 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-phonon`](crates/roomkit-providers-phonon/README.md) | Local Phonon speech synthesis with automatic sentence delivery and 24 kHz audio in Rust and Python |
 | [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming recognition with semantic VAD, interruptible synthesis and two- or three-speaker dialogue |
 | [`crates/roomkit-providers-local-models`](crates/roomkit-providers-local-models/README.md) | Find and download the local models the speech providers run, from a program or a terminal (`roomkit-local-models`), in the directory RoomKit's Python uses |
-| [`crates/roomkit-providers-sherpa-onnx`](crates/roomkit-providers-sherpa-onnx/README.md) | Configurable local streaming STT with sherpa-onnx transducers and 16 kHz DPDFNet2 noise suppression or VoxLock speaker isolation |
+| [`crates/roomkit-providers-sherpa-onnx`](crates/roomkit-providers-sherpa-onnx/README.md) | Local streaming and offline STT with sherpa-onnx and 16 kHz DPDFNet2 noise suppression or VoxLock speaker isolation |
 | `crates/roomkit-providers-sendgrid` | The SendGrid email provider (`SendGrid`): a room's message sent through the v3 Mail Send API, its configuration (`SendGridConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-elasticemail` | The Elastic Email provider (`ElasticEmail`): a room's message sent as the form of the v2 API, its configuration (`ElasticEmailConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-messenger` | The Facebook Messenger provider (`FacebookMessenger`): a room's message sent through the Send API, its webhook's signature checked, its webhook read (`parse_messenger_webhook`), its configuration, and the cases captured on RoomKit's Python provider that it replays: what it sends and gives, what its signature check decides, and what its webhook reader makes of a payload |

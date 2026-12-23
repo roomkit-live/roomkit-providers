@@ -1,17 +1,21 @@
 //! A decoder belongs to one stream. Only the model weights are shared.
-use super::SherpaOnnxSttConfig;
+use super::{
+    SherpaOnnxSttOptions,
+    ffi::{Model, Stream},
+};
 use roomkit::{
     ChannelError,
     voice::{AudioChunk, TranscriptionResult},
 };
-use sherpa_onnx::{OnlineRecognizer, OnlineStream};
+
 use std::{collections::VecDeque, sync::Arc};
 
-const RATE: i32 = 16_000;
 const LATENCY: &str = "roomkit_providers_sherpa_onnx::latency";
 pub(super) struct Decoder {
-    stream: OnlineStream,
-    model: Arc<OnlineRecognizer>,
+    stream: Stream,
+    rate: i32,
+    tail_seconds: f64,
+    endpoints: bool,
     last_partial: String,
     label: String,
     language: Option<String>,
@@ -21,23 +25,24 @@ pub(super) struct Decoder {
 
 impl Decoder {
     pub(super) fn new(
-        model: Arc<OnlineRecognizer>,
-        config: &SherpaOnnxSttConfig,
-        language: &str,
-    ) -> Self {
-        let stream = model.create_stream();
-        if config.language.per_stream() {
-            stream.set_option("language", language);
-        }
-        Self {
-            stream,
-            label: config.name().to_owned(),
-            language: config.result_language(),
-            remaining_tail: usize::from(config.tail_padding_ms) * 16,
-            model,
+        model: Arc<Model>,
+        config: &SherpaOnnxSttOptions,
+        label: &str,
+        prompt: Option<&str>,
+        language: Option<String>,
+        endpoints: bool,
+    ) -> Result<Self, ChannelError> {
+        Ok(Self {
+            stream: Stream::new(model, prompt)?,
+            label: label.to_owned(),
+            language,
+            rate: config.sample_rate,
+            tail_seconds: config.tail_padding_s,
+            endpoints: endpoints && config.enable_endpoint_detection,
+            remaining_tail: 0,
             last_partial: String::new(),
             received_audio: false,
-        }
+        })
     }
 
     pub(super) fn feed(
@@ -49,20 +54,13 @@ impl Decoder {
             return Ok(());
         }
         self.received_audio = true;
-        let samples: Vec<_> = chunk
-            .data
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|s| f32::from(i16::from_le_bytes(*s)) / 32768.0)
-            .collect();
-        self.stream.accept_waveform(RATE, &samples);
-        while self.model.is_ready(&self.stream) {
-            self.model.decode(&self.stream);
-            let endpoint = self.model.is_endpoint(&self.stream);
+        self.rate = i32::try_from(chunk.sample_rate)?;
+        self.stream.feed(self.rate, &samples(chunk))?;
+        while self.stream.decode_one() {
+            let endpoint = self.endpoints && self.stream.endpoint();
             self.observe(endpoint, out)?;
             if endpoint {
-                self.model.reset(&self.stream);
+                self.stream.reset();
             }
         }
         Ok(())
@@ -77,19 +75,25 @@ impl Decoder {
         if !self.received_audio {
             return Ok(true);
         }
+        if self.remaining_tail == 0 {
+            self.remaining_tail = std::time::Duration::try_from_secs_f64(self.tail_seconds)?
+                .as_nanos()
+                .checked_mul(u128::try_from(self.rate)?)
+                .ok_or("invalid tail length")?
+                .div_euclid(1_000_000_000)
+                .try_into()?;
+        }
         let count = self.remaining_tail.min(SILENCE.len());
         if count > 0 {
             self.stream
-                .accept_waveform(RATE, SILENCE.get(..count).ok_or("invalid tail block")?);
+                .feed(self.rate, SILENCE.get(..count).ok_or("invalid tail block")?)?;
             self.remaining_tail -= count;
         }
         let done = self.remaining_tail == 0;
         if done {
-            self.stream.input_finished();
+            self.stream.finish();
         }
-        while self.model.is_ready(&self.stream) {
-            self.model.decode(&self.stream);
-        }
+        while self.stream.decode_one() {}
         if done {
             self.observe(true, out)?;
         }
@@ -101,11 +105,8 @@ impl Decoder {
         end: bool,
         out: &mut VecDeque<TranscriptionResult>,
     ) -> Result<(), ChannelError> {
-        let result = self
-            .model
-            .get_result(&self.stream)
-            .ok_or("cannot read sherpa-onnx transcription")?;
-        let text = result.text.trim();
+        let result = self.stream.text()?;
+        let text = result.trim();
         if !text.is_empty() && (end || text != self.last_partial) {
             if end {
                 tracing::debug!(target: LATENCY, model = %self.label, "Sherpa-ONNX final transcript");
@@ -125,4 +126,14 @@ impl Decoder {
         }
         Ok(())
     }
+}
+
+pub(super) fn samples(chunk: &AudioChunk) -> Vec<f32> {
+    chunk
+        .data
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|s| f32::from(i16::from_le_bytes(*s)) / 32768.0)
+        .collect()
 }

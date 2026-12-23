@@ -1,11 +1,20 @@
-//! Local streaming speech recognition.
+//! Local streaming and offline speech recognition.
+#[cfg(feature = "linked")]
 mod config;
+#[cfg(feature = "linked")]
 pub use config::SherpaOnnxSttConfig;
 mod decoder;
+mod ffi;
+mod options;
+pub use options::{SherpaOnnxSttMode, SherpaOnnxSttOptions};
+#[cfg(feature = "linked")]
 mod model;
+#[cfg(feature = "linked")]
 pub(crate) use model::transducer;
 
+mod session;
 use decoder::Decoder;
+use ffi::{Api, Model};
 use futures_util::{
     StreamExt, TryStreamExt,
     stream::{self, BoxStream},
@@ -14,13 +23,9 @@ use roomkit::{
     ChannelError,
     voice::{AudioChunk, SttAudio, SttProvider, TranscriptionResult, VoiceFuture},
 };
-use sherpa_onnx::OnlineRecognizer;
-use std::{
-    collections::VecDeque,
-    fmt,
-    path::Path,
-    sync::{Arc, Mutex, PoisonError},
-};
+use session::{Session, validate};
+use std::{fmt, path::Path, sync::Arc};
+use tokio::sync::Mutex;
 
 const BLOCK_BYTES: usize = 3200;
 
@@ -29,8 +34,16 @@ type Results<'a> = BoxStream<'a, Result<TranscriptionResult, ChannelError>>;
 
 /// Local speech recognition with one independent decoder per input stream.
 pub struct SherpaOnnxSttProvider {
-    model: Mutex<Option<Arc<OnlineRecognizer>>>,
-    config: SherpaOnnxSttConfig,
+    state: Mutex<State>,
+    options: Arc<SherpaOnnxSttOptions>,
+    #[cfg(feature = "linked")]
+    verified: Option<SherpaOnnxSttConfig>,
+}
+
+enum State {
+    Cold(Arc<Api>),
+    Loaded(Arc<Model>),
+    Closed,
 }
 
 impl fmt::Debug for SherpaOnnxSttProvider {
@@ -42,10 +55,11 @@ impl fmt::Debug for SherpaOnnxSttProvider {
 
 impl SherpaOnnxSttProvider {
     /// Load the French Kroko Zipformer from its extracted catalog directory.
-    /// The model expects 16 kHz mono PCM16 and runs on CPU.
+    /// The model expects mono PCM16 and runs on CPU.
     ///
     /// # Errors
     /// Returns an error if any required file is missing or incompatible.
+    #[cfg(feature = "linked")]
     pub fn kroko_fr(directory: impl AsRef<Path>) -> Result<Self, ChannelError> {
         Self::new(SherpaOnnxSttConfig::kroko_fr()?, directory)
     }
@@ -57,116 +71,122 @@ impl SherpaOnnxSttProvider {
     /// reported by the native constructor. An incompatible graph with a matching digest can
     /// terminate the process inside sherpa-onnx. Validate new export definitions in a separate
     /// process before loading them into a service.
+    #[cfg(feature = "linked")]
     pub fn new(
         config: SherpaOnnxSttConfig,
         directory: impl AsRef<Path>,
     ) -> Result<Self, ChannelError> {
         config.resolve(None)?;
-        let model = model::load(directory.as_ref(), &config)?;
+        let options = SherpaOnnxSttOptions::verified(&config, directory.as_ref())?;
+        let model = Model::load(Arc::new(Api::linked()), &options)?;
         Ok(Self {
-            model: Mutex::new(Some(Arc::new(model))),
-            config,
+            state: Mutex::new(State::Loaded(Arc::new(model))),
+            options: Arc::new(options),
+            verified: Some(config),
         })
     }
 
-    fn session<'a>(
+    /// Use trusted local model files with the linked runtime. Loading is lazy.
+    ///
+    /// # Errors
+    /// Returns an error for invalid recognition settings.
+    #[cfg(feature = "linked")]
+    pub fn from_options(options: SherpaOnnxSttOptions) -> Result<Self, ChannelError> {
+        Self::lazy(options, Api::linked())
+    }
+
+    /// Use an installed sherpa-onnx 2.0.3 C library and trusted local models.
+    /// The absolute library path must come from the application installation.
+    /// Never accept a library or model from an untrusted request.
+    ///
+    /// # Errors
+    /// Returns an error for invalid settings, missing symbols or an incompatible runtime.
+    pub fn with_runtime(
+        options: SherpaOnnxSttOptions,
+        library: impl AsRef<Path>,
+    ) -> Result<Self, ChannelError> {
+        Self::lazy(options, Api::installed(library.as_ref())?)
+    }
+
+    fn lazy(options: SherpaOnnxSttOptions, api: Api) -> Result<Self, ChannelError> {
+        options.validate()?;
+        Ok(Self {
+            state: Mutex::new(State::Cold(Arc::new(api))),
+            options: Arc::new(options),
+            #[cfg(feature = "linked")]
+            verified: None,
+        })
+    }
+
+    async fn model(&self) -> Result<Arc<Model>, ChannelError> {
+        let mut state = self.state.lock().await;
+        match &*state {
+            State::Closed => Err("SherpaOnnxSTT is closed".into()),
+            State::Loaded(model) => Ok(Arc::clone(model)),
+            State::Cold(api) => {
+                let api = Arc::clone(api);
+                let options = Arc::clone(&self.options);
+                let model = Arc::new(
+                    tokio::task::spawn_blocking(move || Model::load(api, &options)).await??,
+                );
+                *state = State::Loaded(Arc::clone(&model));
+                Ok(model)
+            }
+        }
+    }
+
+    fn result_language(&self) -> Option<String> {
+        #[cfg(feature = "linked")]
+        if let Some(config) = &self.verified {
+            return config.result_language();
+        }
+        None
+    }
+
+    fn verified_export(&self) -> bool {
+        #[cfg(feature = "linked")]
+        return self.verified.is_some();
+        #[cfg(not(feature = "linked"))]
+        false
+    }
+
+    async fn session<'a>(
         &self,
         audio: Audio<'a>,
         language: Option<&str>,
+        streaming: bool,
     ) -> Result<Session<'a>, ChannelError> {
-        let language = self.config.resolve(language)?;
-        let model = self
-            .model
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_ref()
-            .map(Arc::clone)
-            .ok_or("SherpaOnnxSTT is closed")?;
-        Ok(Session {
-            audio,
-            decoder: Decoder::new(model, &self.config, language),
-            remainder: None,
-            pending: VecDeque::new(),
-            eof: false,
-            done: false,
-        })
-    }
-}
-struct Session<'a> {
-    audio: Audio<'a>,
-    decoder: Decoder,
-    remainder: Option<AudioChunk>,
-    pending: VecDeque<TranscriptionResult>,
-    eof: bool,
-    done: bool,
-}
-
-fn validate(chunk: &AudioChunk) -> Result<(), ChannelError> {
-    if chunk.data.is_empty() {
-        return Ok(());
-    }
-    if chunk.sample_rate != 16_000
-        || chunk.channels != 1
-        || !matches!(chunk.format.as_str(), "pcm_s16le" | "pcm")
-        || !chunk.data.len().is_multiple_of(2)
-    {
-        return Err("Sherpa-ONNX STT expects 16 kHz mono signed little-endian PCM16".into());
-    }
-    Ok(())
-}
-
-impl Session<'_> {
-    async fn read_block(&mut self) -> Result<Option<AudioChunk>, ChannelError> {
-        let mut chunk = if let Some(remaining) = self.remainder.take() {
-            remaining
+        if !self.supports_streaming() {
+            return Err(input_error(
+                "offline Sherpa-ONNX models require transcribe()",
+            ));
+        }
+        #[cfg(feature = "linked")]
+        let language = if let Some(config) = &self.verified {
+            Some(config.resolve(language)?)
         } else {
-            let Some(incoming) = self.audio.try_next().await? else {
-                return Ok(None);
-            };
-            validate(&incoming)?;
-            incoming
+            language
         };
-        // Bound the work that can outlive cancellation even for a whole recording in one chunk.
-        if chunk.data.len() > BLOCK_BYTES {
-            let data = chunk.data.split_to(BLOCK_BYTES);
-            let block = AudioChunk {
-                data,
-                is_final: false,
-                ..chunk.clone()
-            };
-            self.remainder = Some(chunk);
-            return Ok(Some(block));
-        }
-        Ok(Some(chunk))
-    }
-
-    async fn next(mut self) -> Result<Option<(TranscriptionResult, Self)>, ChannelError> {
-        loop {
-            if let Some(result) = self.pending.pop_front() {
-                return Ok(Some((result, self)));
-            }
-            if self.done {
-                return Ok(None);
-            }
-            let chunk = if self.eof {
-                None
-            } else {
-                self.read_block().await?
-            };
-            self.eof = chunk.as_ref().is_none_or(|c| c.is_final);
-            let eof = self.eof;
-            let mut decoder = self.decoder;
-            let mut pending = self.pending;
-            (self.decoder, self.pending, self.done) =
-                tokio::task::spawn_blocking(move || -> Result<_, ChannelError> {
-                    if let Some(chunk) = chunk {
-                        decoder.feed(&chunk, &mut pending)?;
-                    }
-                    let done = eof && decoder.finish_block(&mut pending)?;
-                    Ok((decoder, pending, done))
-                })
-                .await??;
-        }
+        let prompt = self.supports_language_override().then(|| {
+            language
+                .filter(|s| !s.is_empty())
+                .unwrap_or(&self.options.stream_language)
+        });
+        let label = "Sherpa-ONNX";
+        #[cfg(feature = "linked")]
+        let label = self
+            .verified
+            .as_ref()
+            .map_or(label, SherpaOnnxSttConfig::name);
+        let decoder = Decoder::new(
+            self.model().await?,
+            &self.options,
+            label,
+            prompt,
+            self.result_language(),
+            streaming || self.verified_export(),
+        )?;
+        Ok(Session::new(audio, decoder, self.verified_export()))
     }
 }
 
@@ -175,31 +195,36 @@ impl SttProvider for SherpaOnnxSttProvider {
         "SherpaOnnxSTT"
     }
     fn supports_streaming(&self) -> bool {
-        true
+        self.options.online()
     }
     fn supports_language_override(&self) -> bool {
-        self.config.language.per_stream()
+        self.options.online() && !self.options.stream_language.is_empty()
     }
     fn supports_speech_end(&self) -> bool {
-        true
+        self.options.online() && self.options.enable_endpoint_detection
     }
     fn keeps_stream_across_turns(&self) -> bool {
-        true
+        self.supports_speech_end()
+    }
+    fn supports_batch_previews(&self) -> bool {
+        !self.options.online()
+    }
+
+    fn warmup(&self) -> VoiceFuture<'_> {
+        Box::pin(async { self.model().await.map(drop) })
     }
 
     fn close(&self) -> VoiceFuture<'_> {
         Box::pin(async {
-            self.model
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .take();
+            *self.state.lock().await = State::Closed;
             Ok(())
         })
     }
 
     fn transcribe_stream<'a>(&'a self, audio: Audio<'a>, language: Option<&'a str>) -> Results<'a> {
         stream::once(async move {
-            self.session(audio, language)
+            self.session(audio, language, true)
+                .await
                 .map(|s| stream::try_unfold(s, Session::next))
         })
         .try_flatten()
@@ -221,10 +246,25 @@ impl SttProvider for SherpaOnnxSttProvider {
                     chunk
                 }
                 SttAudio::Frame(_) | SttAudio::Content(_) => {
-                    return Err("Sherpa-ONNX STT expects decoded PCM16 audio".into());
+                    return Err(input_error("Sherpa-ONNX STT expects decoded PCM16 audio"));
                 }
             };
-            let mut results = self.transcribe_stream(stream::iter([Ok(chunk)]).boxed(), language);
+            validate(&chunk, self.verified_export())?;
+            if !self.options.online() {
+                let model = self.model().await?;
+                if chunk.data.is_empty() {
+                    return Ok(TranscriptionResult::new(""));
+                }
+                let text = tokio::task::spawn_blocking(move || {
+                    model.transcribe(i32::try_from(chunk.sample_rate)?, &decoder::samples(&chunk))
+                })
+                .await??;
+                return Ok(TranscriptionResult::new(text.trim()));
+            }
+            let session = self
+                .session(stream::iter([Ok(chunk)]).boxed(), language, false)
+                .await?;
+            let mut results = stream::try_unfold(session, Session::next).boxed();
             let mut turns = Vec::new();
             while let Some(result) = results.try_next().await? {
                 if result.is_final {
@@ -232,27 +272,13 @@ impl SttProvider for SherpaOnnxSttProvider {
                 }
             }
             Ok(TranscriptionResult {
-                language: self.config.result_language(),
+                language: self.result_language(),
                 ..TranscriptionResult::new(turns.join(" "))
             })
         })
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn validates_the_entire_chunk_before_native_decoding() {
-        let mut chunk = AudioChunk::new(vec![0; BLOCK_BYTES + 1].into());
-        assert!(validate(&chunk).is_err());
-        chunk.data = vec![0; BLOCK_BYTES].into();
-        assert!(validate(&chunk).is_ok());
-        chunk.format = "opus".into();
-        assert!(validate(&chunk).is_err());
-        chunk.format = "pcm_s16le".into();
-        chunk.sample_rate = 8000;
-        assert!(validate(&chunk).is_err());
-    }
+fn input_error(message: &'static str) -> ChannelError {
+    std::io::Error::new(std::io::ErrorKind::InvalidInput, message).into()
 }
