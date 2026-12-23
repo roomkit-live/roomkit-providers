@@ -4,6 +4,18 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.11.0 — 2026-12-23
+
+### Speech recognition
+
+- Python can use [Sherpa-ONNX STT](guide/python.md#sherpa-onnx-speech-recognition)
+  through the Rust provider. Install `roomkit-providers[sherpa-onnx]` for
+  CPU recognition or use the upstream 2.0.3 CUDA wheel with the base package.
+- Rust and Python support local streaming transducers, Parakeet TDT,
+  Whisper and Moonshine v2. Select trusted local files or use
+  `SherpaOnnxSTTConfig.from_local_model` in Python. The existing Rust
+  streaming constructor continues to verify SHA-256 digests.
+
 ## 0.10.0 — 2026-12-22
 
 ### Speech recognition
