@@ -317,6 +317,11 @@
   "roomkit_providers.stt.transcribe_cpp": [
     "TranscribeCppSTTProvider"
   ],
+  "roomkit_providers.stt.voxtral": [
+    "VoxtralSTTConfig",
+    "VoxtralSTTProvider",
+    "VoxtralTurnDetection"
+  ],
   "roomkit_providers.teams.botframework": [
     "BotFrameworkTeams",
     "TeamsConfig",

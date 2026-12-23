@@ -4,6 +4,14 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+### Speech recognition
+
+- [Voxtral STT](guide/python.md#voxtral-speech-recognition) defaults to Mini 3.1
+  for files and realtime audio in Rust and Python. Live sessions can handle
+  multiple turns, flush late words and label speakers. Both endpoints accept
+  voice references and candidate languages. To keep 3.0, set both model IDs
+  explicitly with the `-3-0` suffix. The `-3` aliases can change.
+
 ### Local models
 
 - [Qwen3-ASR](crates/roomkit-providers-sherpa-onnx/README.md#qwen3-asr)

@@ -336,6 +336,10 @@ and `SherpaOnnxSTTProvider` from `roomkit_providers.stt.sherpa_onnx`.
 One recognizer supports streaming transducers or offline Parakeet TDT,
 Whisper and Moonshine v2, depending on the selected export.
 
+For hosted [Voxtral speech recognition](guide/python.md#voxtral-speech-recognition),
+import `VoxtralSTTConfig` and `VoxtralSTTProvider` from
+`roomkit_providers.stt.voxtral`. Use the same provider for live audio and files.
+
 For hosted [Gradium speech recognition](guide/python.md#gradium-speech-recognition),
 import `GradiumSTTConfig` and `GradiumSTTProvider` from
 `roomkit_providers.stt.gradium`. The native client can keep a single

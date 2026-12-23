@@ -26,6 +26,7 @@ roomkit-providers-speech = { path = "../roomkit-providers-speech", features = ["
 futures-util.workspace = true
 base64.workspace = true
 tokio-tungstenite.workspace = true
+tokio = { workspace = true, features = ["macros", "time"] }
 
 # RoomKit's core: what a provider is, the request it is given and what it
 # answers; and how a text from outside is fenced and a name written.

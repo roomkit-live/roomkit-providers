@@ -347,6 +347,11 @@ its own: what a provider sends and reads stays in the provider crates.
   configuration with keyword arguments. Optional session operations belong
   to a shared subclass such as `InteractiveProvider`. The vendor selects
   that subclass and inherits the guarded session methods.
+- Speech configurations may use frozen, strict Pydantic models for nested
+  settings. Keep derived properties read-only. Use private JSON serializers
+  for binary values. The shared provider handles all native calls, including
+  audio transfer. The structural tests check these boundaries and reject
+  imports of transport clients in vendor modules.
 - A standalone client such as the Fish turn detector or ElevenLabs media
   client has no corresponding RoomKit provider factory. Pair its Python
   module with its native entry in `STANDALONE_CLIENTS` in

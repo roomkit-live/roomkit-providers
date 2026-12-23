@@ -93,11 +93,16 @@ that header on a wire.
 
 ## Voxtral speech
 
-`VoxtralSTTConfig::new(key)` selects the Mini file and realtime transcription
-aliases. Set `model` to `voxtral-small-transcribe-3` to use Small for files.
-Set `realtime_model` independently. `VoxtralSTTProvider` accepts mono PCM16
-for files and live audio. Each realtime stream covers one utterance. Finish
-its input to flush the last text and receive `transcription.done`.
+`VoxtralSTTConfig::new(key)` selects Mini 3.1 for files and realtime audio.
+Set `model` to `voxtral-small-transcribe-3-1` for Small. The separate
+`realtime_model` setting controls microphone streams. Mini Realtime 3.1
+requests a flush at each detected turn end. The provider waits at most
+`final_wait_ms` for late words while the microphone stays connected.
+
+For speaker labels, set `turn_detection = None` and `diarize = true`.
+Optionally put named clips in `speaker_references`. In a file, adjacent
+segments from the same speaker merge. Live, a change of speaker or a
+pause of `diarized_pause_ms` commits the previous speaker's words.
 
 `VoxtralTTSProvider::new(VoxtralTTSConfig::new(key))` produces 24 kHz
 PCM16 from Mini TTS events and WAV from complete requests. Override

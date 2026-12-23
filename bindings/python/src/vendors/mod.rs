@@ -94,6 +94,7 @@ mod vercel;
 mod vertex;
 mod vllm;
 mod voicemeup_sms;
+mod voxtral_stt;
 mod webhook_http;
 mod xai;
 mod xai_image;
@@ -193,6 +194,7 @@ pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
     super::stt::SttEntry::of::<meta_stt::Meta>(),
     super::stt::SttEntry::of::<deepgram_stt::Deepgram>(),
     super::stt::SttEntry::of::<gradium_stt::Gradium>(),
+    super::stt::SttEntry::of::<voxtral_stt::Voxtral>(),
     super::stt::SttEntry::of::<sherpa_onnx_stt::SherpaOnnx>(),
     super::stt::SttEntry::of::<inworld_stt::Inworld>(),
     super::stt::SttEntry::of::<mlx_audio_stt::MlxAudio>(),

@@ -122,20 +122,20 @@ of an agent. Audio still goes through STT and TTS.
 
 ## Voxtral in Rust
 
-[Four 3.1 releases](https://legal.mistral.ai/ai-governance/models/voxtral-3/)
-are listed by Mistral. The provider uses the [documented model aliases](https://docs.mistral.ai/models).
-A family alias alone does not prove which patch revision handled a request.
+[Mistral released Voxtral 3.1](https://docs.mistral.ai/resources/release-notes/2026-12-21-voxtral-3-1-audio-family/)
+on December 21, 2026. The speech recognizer pins 3.1 by default. Select
+3.0 explicitly to reproduce a previous transcription setup.
 
-| Operation | Field | Model ID |
-| --- | --- | --- |
-| File transcription | `VoxtralSTTConfig.model` | `voxtral-mini-transcribe-3` or `voxtral-small-transcribe-3` |
-| Realtime utterance | `VoxtralSTTConfig.realtime_model` | `voxtral-mini-transcribe-realtime-3` |
-| Speech synthesis | `VoxtralTTSConfig.model` | `voxtral-mini-tts-3` |
+| Operation | Field | Default | Alternative |
+| --- | --- | --- | --- |
+| File transcription | `VoxtralSTTConfig.model` | `voxtral-mini-transcribe-3-1` | `voxtral-small-transcribe-3-1` |
+| Live transcription | `VoxtralSTTConfig.realtime_model` | `voxtral-mini-transcribe-realtime-3-1` | `voxtral-mini-transcribe-realtime-3-0` |
+| Speech synthesis | `VoxtralTTSConfig.model` | `voxtral-mini-tts-3` | `voxtral-mini-tts-3-1` |
 
-Set the exact ID your account exposes before creating the
-[Voxtral provider](../crates/roomkit-providers-mistral/README.md#voxtral-speech).
-A realtime stream covers one utterance. The Python RoomKit SDK also has
-its own Voxtral providers.
+The [Rust recognizer](../crates/roomkit-providers-mistral/README.md#voxtral-speech)
+also powers [Python STT](python.md#voxtral-speech-recognition). One connection
+can carry consecutive turns. The recognizer requests immediate results only
+for the explicit Mini Realtime 3.1 ID.
 
 ## ElevenLabs
 

@@ -24,6 +24,7 @@ pub type Results<'a> = BoxStream<'a, Result<TranscriptionResult>>;
 /// Reusable authenticated HTTP requests. Keep secrets out of errors and redirects.
 pub struct Http {
     auth: reqwest::header::HeaderValue,
+    connect_timeout: Option<Duration>,
     client: OnceCell<reqwest::Client>,
 }
 impl std::fmt::Debug for Http {
@@ -43,9 +44,17 @@ impl Http {
         auth.set_sensitive(true);
         Ok(Self {
             auth,
+            connect_timeout: None,
             client: OnceCell::new(),
         })
     }
+    /// Set the connection budget before the first request.
+    #[must_use]
+    pub fn with_connect_timeout(mut self, timeout: Duration) -> Self {
+        self.connect_timeout = Some(timeout);
+        self
+    }
+
     /// # Errors
     /// Fails if the system TLS configuration is unavailable.
     pub async fn post(&self, url: &str) -> Result<reqwest::RequestBuilder> {
@@ -53,8 +62,14 @@ impl Http {
             .client
             .get_or_try_init(|| async {
                 let tls = tokio::task::spawn_blocking(roomkit_providers_http::tls_config).await??;
+                let builder = reqwest::Client::builder();
+                let builder = if let Some(timeout) = self.connect_timeout {
+                    builder.connect_timeout(timeout)
+                } else {
+                    builder
+                };
                 Ok::<_, ChannelError>(
-                    reqwest::Client::builder()
+                    builder
                         .tls_backend_preconfigured(tls)
                         .redirect(reqwest::redirect::Policy::none())
                         .timeout(Duration::from_secs(90))

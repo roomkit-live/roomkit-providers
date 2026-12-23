@@ -43,4 +43,7 @@ pub use provider::Mistral;
 pub use provider::ReplayWaits;
 
 mod voxtral;
-pub use voxtral::{VoxtralSTTConfig, VoxtralSTTProvider, VoxtralTTSConfig, VoxtralTTSProvider};
+pub use voxtral::{
+    VoxtralSTTConfig, VoxtralSTTError, VoxtralSTTProvider, VoxtralTTSConfig, VoxtralTTSProvider,
+    VoxtralTurnDetection,
+};

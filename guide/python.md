@@ -1072,6 +1072,41 @@ once and use the independent [Phonon provider](../crates/roomkit-providers-phono
 uvx --from huggingface-hub hf download gradium/phonon-31m-en config.json tokenizer.json model.q8.gguf default-voice.safetensors
 ```
 
+## Voxtral speech recognition
+
+The Rust client sends audio to Mistral. Use one recognizer for
+[recordings](https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-files)
+and [live audio](https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-in-realtime).
+
+```python
+import os
+from roomkit_providers.stt.voxtral import VoxtralSTTConfig, VoxtralSTTProvider
+
+config = VoxtralSTTConfig(
+    api_key=os.environ["MISTRAL_API_KEY"],
+    languages=["fr", "en"],
+    diarize=True,
+    turn_detection=None,
+)
+stt = VoxtralSTTProvider(config)
+```
+
+Use `language="fr"` for one language or `languages` for two to five
+candidates. A per-call hint replaces either setting. To name speakers,
+supply `speaker_references` as a mapping of names to clip bytes. Both
+endpoints send these clips to Mistral. Use up to eight recordings of
+3 to 15 seconds each and protect the configuration like the source audio.
+
+Leave out `diarize` and `turn_detection` for continuous model-driven turns.
+Mini Realtime 3.1 requests the last words on `turn.end` and commits the
+turn on `transcription.flush_done`. The default fallback wait is the
+streaming delay plus 100 ms. With a local VAD, set `turn_detection=None`
+and leave diarization off to get one final per utterance.
+
+Catch `roomkit_providers.stt.STTError` for recognition failures. Inspect
+`status_code`, `retryable`, `code` and `error_type`. If capture fails, the
+iterator delivers any pending final before propagating the capture error.
+
 ## Gradium speech recognition
 
 The Rust client runs inside Python and sends mono PCM16 to Gradium over

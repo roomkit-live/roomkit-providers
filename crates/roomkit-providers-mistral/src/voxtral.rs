@@ -5,7 +5,7 @@
 )]
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::{StreamExt, TryStreamExt, stream};
-use reqwest::multipart::{Form, Part};
+
 use roomkit::{
     ChannelError,
     model::AudioContent,
@@ -14,229 +14,26 @@ use roomkit::{
         VoiceFuture,
     },
 };
-use roomkit_providers_client::realtime::{Socket, dial, send};
+
 use roomkit_providers_speech::{
-    Audio, collect_wav_bounded, finish_audio, pcm_wav,
-    remote::{self, Http, Results, Wire},
+    Audio, collect_wav_bounded, finish_audio,
+    remote::{Http, Results},
 };
 use serde_json::{Value, json};
-use tokio_tungstenite::tungstenite::Message;
 
 type Result<T> = std::result::Result<T, ChannelError>;
 const API: &str = "https://api.mistral.ai/v1/audio";
-const REALTIME: &str = "wss://api.mistral.ai/v1/audio/transcriptions/realtime";
+mod audio;
+mod config;
+mod failure;
+mod live;
+mod recognition;
+mod transcript;
+mod turns;
 
-/// File and streaming transcription settings. Aliases follow Mistral's 3.x release.
-#[derive(Clone)]
-pub struct VoxtralSTTConfig {
-    key: String,
-    /// File model, e.g. `voxtral-small-transcribe-3`.
-    pub model: String,
-    /// Streaming model, independently selectable.
-    pub realtime_model: String,
-    /// Optional BCP-47 language hint.
-    pub language: Option<String>,
-    /// Vocabulary hints for both endpoints.
-    pub context_bias: Vec<String>,
-    /// Target delay in milliseconds, 80 through 1200 or 2400.
-    pub streaming_delay_ms: u32,
-}
-impl VoxtralSTTConfig {
-    /// Use the Mini models for files and live audio.
-    pub fn new(api_key: impl Into<String>) -> Self {
-        Self {
-            key: api_key.into(),
-            model: "voxtral-mini-transcribe-3".into(),
-            realtime_model: "voxtral-mini-transcribe-realtime-3".into(),
-            language: None,
-            context_bias: vec![],
-            streaming_delay_ms: 480,
-        }
-    }
-    fn language<'a>(&'a self, language: Option<&'a str>) -> Option<&'a str> {
-        language
-            .or(self.language.as_deref())?
-            .split('-')
-            .next()
-            .filter(|s| !s.is_empty())
-    }
-}
-impl std::fmt::Debug for VoxtralSTTConfig {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("VoxtralSTTConfig")
-            .field("model", &self.model)
-            .field("realtime_model", &self.realtime_model)
-            .finish_non_exhaustive()
-    }
-}
-/// Voxtral file recognition and realtime transcription of one utterance per stream.
-#[derive(Debug)]
-pub struct VoxtralSTTProvider {
-    config: VoxtralSTTConfig,
-    http: Http,
-    rest: String,
-    ws: String,
-}
-impl VoxtralSTTProvider {
-    /// # Errors
-    /// Rejects empty model IDs, unsupported delay and invalid credentials.
-    pub fn new(config: VoxtralSTTConfig) -> Result<Self> {
-        if config.model.trim().is_empty()
-            || config.realtime_model.trim().is_empty()
-            || !matches!(config.streaming_delay_ms, 80..=1200 | 2400)
-        {
-            return Err("invalid Voxtral transcription settings".into());
-        }
-        Ok(Self {
-            http: Http::new("Bearer", &config.key)?,
-            config,
-            rest: format!("{API}/transcriptions"),
-            ws: REALTIME.into(),
-        })
-    }
-}
-impl SttProvider for VoxtralSTTProvider {
-    fn name(&self) -> &'static str {
-        "VoxtralSTT"
-    }
-    fn supports_streaming(&self) -> bool {
-        true
-    }
-    fn supports_language_override(&self) -> bool {
-        true
-    }
-    fn transcribe<'a>(
-        &'a self,
-        audio: SttAudio,
-        language: Option<&'a str>,
-    ) -> VoiceFuture<'a, TranscriptionResult> {
-        Box::pin(async move {
-            let c = remote::samples(audio)?;
-            let file = Part::bytes(pcm_wav(&c.data, c.sample_rate)?)
-                .file_name("audio.wav")
-                .mime_str("audio/wav")?;
-            let mut form = Form::new()
-                .text("model", self.config.model.clone())
-                .part("file", file);
-            if let Some(lang) = self.config.language(language) {
-                form = form.text("language", lang.to_owned());
-            }
-            for term in &self.config.context_bias {
-                form = form.text("context_bias", term.clone());
-            }
-            let reply: Value = self
-                .http
-                .post(&self.rest)
-                .await?
-                .multipart(form)
-                .send()
-                .await?
-                .error_for_status()?
-                .json()
-                .await?;
-            let mut result = TranscriptionResult::new(
-                reply["text"].as_str().ok_or("missing Voxtral transcript")?,
-            );
-            result.is_final = true;
-            Ok(result)
-        })
-    }
-    fn transcribe_stream<'a>(&'a self, audio: Audio<'a>, language: Option<&'a str>) -> Results<'a> {
-        remote::recognize(
-            audio,
-            Session {
-                provider: self,
-                language: self.config.language(language),
-                text: String::new(),
-            },
-        )
-    }
-}
-struct Session<'a> {
-    provider: &'a VoxtralSTTProvider,
-    language: Option<&'a str>,
-    text: String,
-}
-async fn expect_session(socket: &mut Socket, kind: &str) -> Result<()> {
-    while let Some(frame) = socket.try_next().await? {
-        match frame {
-            Message::Text(raw) => {
-                let v: Value = serde_json::from_str(&raw)?;
-                if v["type"] == kind {
-                    return Ok(());
-                }
-                if v["type"] == "error" {
-                    break;
-                }
-            }
-            Message::Close(_) => break,
-            Message::Binary(_) | Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => {}
-        }
-    }
-    Err("Voxtral session negotiation failed".into())
-}
-impl Wire for Session<'_> {
-    async fn open(&self, rate: u32) -> Result<Socket> {
-        if !matches!(rate, 8000 | 16000 | 22050 | 24000 | 44100 | 48000) {
-            return Err("unsupported Voxtral sample rate".into());
-        }
-        let cfg = &self.provider.config;
-        let mut url = reqwest::Url::parse(&self.provider.ws)?;
-        url.query_pairs_mut()
-            .append_pair("model", &cfg.realtime_model);
-        let mut ws = dial(
-            url.as_str(),
-            "authorization",
-            &format!("Bearer {}", cfg.key),
-            "Voxtral",
-        )
-        .await?;
-        expect_session(&mut ws, "session.created").await?;
-        let mut settings = json!({"audio_format":{"encoding":"pcm_s16le","sample_rate":rate},"target_streaming_delay_ms":cfg.streaming_delay_ms});
-        if let Some(lang) = self.language {
-            settings["language"] = json!(lang);
-        }
-        if !cfg.context_bias.is_empty() {
-            settings["context_bias"] = json!(cfg.context_bias);
-        }
-        send(
-            &mut ws,
-            &json!({"type":"session.update","session":settings}),
-        )
-        .await?;
-        expect_session(&mut ws, "session.updated").await?;
-        Ok(ws)
-    }
-    fn audio(&self, c: AudioChunk) -> Message {
-        Message::text(
-            json!({"type":"input_audio.append","audio":STANDARD.encode(c.data)}).to_string(),
-        )
-    }
-    fn finish(&self) -> Value {
-        json!({"type":"input_audio.end"})
-    }
-    fn receive(&mut self, msg: &Value) -> Result<(Option<TranscriptionResult>, bool)> {
-        let done = match msg["type"].as_str() {
-            Some("transcription.text.delta") => {
-                self.text
-                    .push_str(msg["text"].as_str().ok_or("invalid Voxtral delta")?);
-                false
-            }
-            Some("transcription.done") => {
-                if let Some(text) = msg["text"].as_str().filter(|t| !t.is_empty()) {
-                    text.clone_into(&mut self.text);
-                }
-                true
-            }
-            Some("error") => return Err("Voxtral realtime transcription failed".into()),
-            _ => return Ok((None, false)),
-        };
-        let mut r = TranscriptionResult::new(self.text.clone());
-        r.is_final = done;
-        r.is_speech_end = done;
-        Ok((Some(r), done))
-    }
-}
+pub use config::{VoxtralSTTConfig, VoxtralTurnDetection};
+pub use failure::VoxtralSTTError;
+pub use recognition::VoxtralSTTProvider;
 
 /// Speech generation settings.
 #[derive(Clone)]

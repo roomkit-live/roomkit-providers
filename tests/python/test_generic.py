@@ -27,6 +27,8 @@ overrides nothing shared and changes nothing shared as it is imported:
 - beside them, an SMS, an RCS or a Messenger vendor's module assigns its
   webhook's readers, each a call of a shared maker of literal arguments, the first
   its vendor's name;
+- speech settings may include frozen submodels, JSON field serializers
+  and read-only derived values. Only data conversion helpers are imported;
 - no member and no rule has a name the shared class defines;
 - a vendor's module of the binding reads no environment.
 
@@ -530,7 +532,18 @@ def _is_preset(node: ast.AST) -> bool:
     )
 
 
-def imported_beyond_the_list(tree: ast.AST, *, classifiers: bool = False) -> list[str]:
+# Speech configuration deals with binary reference clips, speaker labels
+# and the public URL of the negotiated stream. No transport imports.
+SPEECH_DATA = {
+    "base64": {"b64encode"},
+    "roomkit.voice": {"speaker_label"},
+    "urllib.parse": {"parse_qsl", "urlencode", "urlsplit", "urlunsplit"},
+}
+
+
+def imported_beyond_the_list(
+    tree: ast.AST, *, classifiers: bool = False, speech: bool = False
+) -> list[str]:
     """What `tree`, a vendor's module, imports that it may not, wherever
     the import is written. A module imported whole is a handle on all it
     holds, so every import is of names, from the short list."""
@@ -545,6 +558,8 @@ def imported_beyond_the_list(tree: ast.AST, *, classifiers: bool = False) -> lis
             if node.level:
                 shared = SHARED_CLASSES.get(alias.name) or SHARED_READERS.get(alias.name)
                 allowed = node.level == 1 and shared == module
+            elif speech and alias.name in SPEECH_DATA.get(module, ()):
+                allowed = alias.asname is None
             elif module.split(".")[0] == ROOMKIT:
                 allowed = alias.name.endswith(A_CONFIGURATION) or (
                     classifiers
@@ -557,6 +572,55 @@ def imported_beyond_the_list(tree: ast.AST, *, classifiers: bool = False) -> lis
             if not allowed:
                 beyond.append(f"from {'.' * node.level}{module} import {alias.name}")
     return beyond
+
+
+def _conversion_call(call: ast.Call) -> bool:
+    func = call.func
+    if isinstance(func, ast.Name):
+        return func.id == "min" or func.id in SPEECH_DATA["urllib.parse"]
+    return isinstance(func, ast.Attribute) and (
+        (isinstance(func.value, ast.Dict) and func.attr == "get")
+        or (isinstance(func.value, ast.Attribute) and func.attr == "rstrip")
+    )
+
+
+def _speech_setting(node: ast.AST) -> bool:
+    """Only derived values and private JSON serializers of declared fields."""
+    if not isinstance(node, ast.FunctionDef) or len(node.decorator_list) != 1:
+        return False
+    decorator = node.decorator_list[0]
+    if isinstance(decorator, ast.Name) and decorator.id == "property":
+        return (
+            not node.name.startswith("_")
+            and ast.unparse(node.args) == "self"
+            and all(_conversion_call(item) for item in ast.walk(node) if isinstance(item, ast.Call))
+            and not any(
+                isinstance(item, (ast.Attribute, ast.Subscript))
+                and isinstance(item.ctx, (ast.Store, ast.Del))
+                for item in ast.walk(node)
+            )
+        )
+    return (
+        node.name.startswith("_")
+        and not node.name.startswith("__")
+        and isinstance(decorator, ast.Call)
+        and ast.unparse(decorator.func) == "field_serializer"
+        and len(decorator.args) == 1
+        and isinstance(decorator.args[0], ast.Constant)
+        and len(decorator.keywords) == 1
+        and ast.unparse(decorator.keywords[0]) == "when_used='json'"
+    )
+
+
+def _frozen_setting(node: ast.ClassDef, fields: set[str]) -> bool:
+    """A nested value must be referenced by a configuration field."""
+    return (
+        node.name in fields
+        and not node.decorator_list
+        and len(node.bases) == 1
+        and ast.unparse(node.bases[0]) == "BaseModel"
+        and {ast.unparse(kw) for kw in node.keywords} == {"extra='forbid'", "frozen=True"}
+    )
 
 
 def kind_of(node: ast.ClassDef) -> str | None:
@@ -944,7 +1008,11 @@ class GenericTests(unittest.TestCase):
                 readers = {f"{SHARED_READERS[name]}.{name}" for name in makers}
                 self.assertEqual(shared - readers, expected)
                 self.assertEqual(
-                    imported_beyond_the_list(tree, classifiers=module.parent.name == "classifiers"),
+                    imported_beyond_the_list(
+                        tree,
+                        classifiers=module.parent.name == "classifiers",
+                        speech=module.parent.name == "stt",
+                    ),
                     [],
                 )
 
@@ -955,7 +1023,21 @@ class GenericTests(unittest.TestCase):
         for vendor, module in sorted(package_modules().items()):
             tree = ast.parse(module.read_text(encoding="utf-8"))
             classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
-            kinds_held = sorted(str(kind_of(node)) for node in classes)
+            speech = module.parent.name == "stt"
+            fields = {
+                name.id
+                for config in classes
+                if kind_of(config) == "configuration"
+                for field in config.body
+                if isinstance(field, ast.AnnAssign)
+                for name in ast.walk(field.annotation)
+                if isinstance(name, ast.Name)
+            }
+            kinds_held = sorted(
+                str(kind_of(node))
+                for node in classes
+                if not (speech and _frozen_setting(node, fields))
+            )
             # A Telegram vendor states its API alone beside its provider, a
             # Discord vendor its gateway, a Buzz vendor its relay.
             api = any(
@@ -987,6 +1069,7 @@ class GenericTests(unittest.TestCase):
                                 isinstance(part, ast.AnnAssign)
                                 or _is_a_member_s_rule(part)
                                 or _is_preset(part)
+                                or (speech and _speech_setting(part))
                             )
                         ]
                         self.assertEqual(others, [])
@@ -1132,6 +1215,20 @@ class ChecksBiteTests(unittest.TestCase):
             with self.subTest(found=found, inside="a rule"):
                 tree = self.written(RULE, f"{RULE}        {found}\n")
                 self.assertEqual(imported_beyond_the_list(tree), [found])
+
+    def test_speech_settings_are_only_data(self) -> None:
+        for name in ("urllib.request import urlopen", "base64 import *", "socket import socket"):
+            tree = ast.parse(f"from {name}")
+            self.assertEqual(imported_beyond_the_list(tree, speech=True), [f"from {name}"])
+        for body in ("self.write()", "self.url = 'new'", "self.__dict__['host'] = 'new'"):
+            self.assertFalse(
+                _speech_setting(ast.parse(f"@property\ndef url(self): {body}").body[0])
+            )
+        nested = ast.parse('class Item(BaseModel, extra="forbid", frozen=True): pass').body[0]
+        self.assertTrue(_frozen_setting(nested, {"Item"}))
+        self.assertFalse(_frozen_setting(nested, set()))
+        mutable = ast.parse('class Item(BaseModel, extra="forbid"): pass').body[0]
+        self.assertFalse(_frozen_setting(mutable, {"Item"}))
 
     def test_presets_only_build_the_same_configuration(self) -> None:
         for expression in ("Other(key=key)", "cls(**values)", "cls(key=read())", "cls(key)"):
