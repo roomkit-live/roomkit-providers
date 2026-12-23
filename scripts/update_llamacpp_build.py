@@ -33,6 +33,10 @@ VARIANTS: dict[str, tuple[str, bool]] = {
     "windows-arm64-cpu": (r"win-cpu-arm64\.zip", False),
 }
 
+# Upstream shipped its last Intel Mac archive in b13171. A held variant keeps the
+# archive and the build tag already recorded in the manifest.
+HELD = {"macos-x64"}
+
 
 def _get(url: str) -> dict:
     request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
@@ -72,8 +76,8 @@ def _pick(assets: dict[str, str], variant: str, pattern: str) -> tuple[str, str]
     return names[0], assets[names[0]]
 
 
-def manifest(build: dict) -> dict:
-    """Require exactly one archive per variant and a matching CUDA runtime."""
+def manifest(build: dict, previous: dict) -> dict:
+    """Require one archive per variant and its CUDA runtime. Carry held variants over."""
     tag = build["tag_name"]
     assets = {}
     for item in build["assets"]:
@@ -82,7 +86,12 @@ def manifest(build: dict) -> dict:
             raise SystemExit(f"{tag}: duplicate archive {name}")
         assets[name] = item.get("digest") or ""
     variants = {}
+    held = {}
     for variant, (pattern, cuda) in VARIANTS.items():
+        if variant in HELD:
+            variants[variant] = previous["variants"][variant]
+            held[variant] = previous.get("held", {}).get(variant, previous["build"])
+            continue
         prefix = f"llama-{tag}-bin-"
         archive = _pick(assets, f"{tag} {variant}", re.escape(prefix) + pattern)
         selected = [archive]
@@ -97,13 +106,14 @@ def manifest(build: dict) -> dict:
                 raise SystemExit(f"{tag}: invalid SHA-256 for {name}")
             rows.append([name, digest.removeprefix("sha256:").lower()])
         variants[variant] = rows
-    return {"build": tag, "variants": variants}
+    return {"build": tag, "variants": variants, "held": held}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tag", nargs="?", help="release or build tag (default: latest stable)")
-    pins = manifest(release(parser.parse_args().tag))
+    previous = json.loads(TARGET.read_text(encoding="utf-8"))
+    pins = manifest(release(parser.parse_args().tag), previous)
     with TemporaryDirectory(dir=TARGET.parent) as directory:
         staged = Path(directory) / TARGET.name
         staged.write_text(json.dumps(pins, indent=2) + "\n", encoding="utf-8")

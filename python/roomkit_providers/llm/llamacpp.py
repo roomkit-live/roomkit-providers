@@ -22,7 +22,7 @@ class LlamaCppConfig(
     model: str
     context_size: int = Field(default=8192, gt=0)
     gpu_layers: int | None = Field(default=None, ge=0)
-    max_tokens: int = Field(default=1024, gt=0)
+    max_tokens: int = Field(default=4096, gt=0)
     enable_thinking: bool | None = None
     binary: str | None = None
     variant: str | None = None

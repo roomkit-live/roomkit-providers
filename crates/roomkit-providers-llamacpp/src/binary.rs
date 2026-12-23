@@ -17,11 +17,19 @@ use crate::{LlamaCppConfig, child_env::child_command, error, install};
 
 #[derive(Deserialize)]
 pub(crate) struct Release {
-    pub(crate) build: String,
+    build: String,
     variants: BTreeMap<String, Vec<(String, String)>>,
+    /// Variants that newer releases no longer ship, and the last build that did.
+    #[serde(default)]
+    held: BTreeMap<String, String>,
 }
 
 impl Release {
+    /// The release tag that carries the archives of `variant`.
+    pub(crate) fn build(&self, variant: &str) -> &str {
+        self.held.get(variant).unwrap_or(&self.build)
+    }
+
     pub(crate) fn assets(&self, variant: &str) -> Result<&[(String, String)], ProviderError> {
         self.variants
             .get(variant)
@@ -33,8 +41,8 @@ impl Release {
 pub(crate) fn release(model: &str) -> Result<&'static Release, ProviderError> {
     static RELEASE: LazyLock<Result<Release, serde_json::Error>> =
         LazyLock::new(|| serde_json::from_str(include_str!("builds.json")));
-    // b12359 rejects Glimmer 1.5's inkling2 pre-tokenizer. SHA-256 digests
-    // from https://github.com/ggml-org/llama.cpp/releases/tag/b13489.
+    // Glimmer 1.5 needs image support and tool-call parsing that landed after
+    // the stable release in builds.json.
     static GLIMMER: LazyLock<Result<Release, serde_json::Error>> =
         LazyLock::new(|| serde_json::from_str(include_str!("glimmer_builds.json")));
     let selected = if roomkit_providers_openai::is_glimmer_15(model) {
@@ -92,7 +100,7 @@ pub(crate) async fn resolve(config: &LlamaCppConfig) -> Result<Binary, ProviderE
     } else {
         default_cache()?
     };
-    let target = root.join(&release.build).join(&variant);
+    let target = root.join(release.build(&variant)).join(&variant);
     if !target.join(".complete").is_file() {
         install::build(release, &variant, &target).await?;
     }
@@ -215,11 +223,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn glimmer_uses_a_build_with_the_inkling2_tokenizer() {
+    fn intel_macs_stay_on_the_last_build_that_ships_their_archive() {
+        let pins = release("other.gguf").unwrap();
+        let held = pins.build("macos-x64");
+        assert_ne!(held, pins.build("macos-arm64"));
+        for variant in pins.variants.keys() {
+            let (name, _) = pins.assets(variant).unwrap().first().unwrap();
+            assert!(name.contains(pins.build(variant)), "{variant}: {name}");
+        }
+    }
+
+    #[test]
+    fn glimmer_uses_a_build_with_its_tool_call_parser() {
         use roomkit_ai::AiProvider;
         let glimmer = release("meta-models/Muse-Glimmer-1.5-30B-GGUF:Q4_K").unwrap();
-        assert_eq!(glimmer.build, "b13489");
+        assert_eq!(glimmer.build("macos-arm64"), "b13656");
         assert!(glimmer.assets("macos-arm64").is_ok());
+        assert!(glimmer.assets("macos-x64").is_err());
         assert_ne!(release("other.gguf").unwrap().build, glimmer.build);
         let config = LlamaCppConfig::new("Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf");
         assert!(

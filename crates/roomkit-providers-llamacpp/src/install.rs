@@ -32,7 +32,7 @@ pub(crate) async fn build(
         .map_err(|_| error("cannot build the release download client"))?;
     let base = format!(
         "https://github.com/ggml-org/llama.cpp/releases/download/{}",
-        release.build
+        release.build(variant)
     );
     install_from(&http, &base, release, variant, target).await
 }
@@ -73,7 +73,7 @@ async fn install_from(
     }
     fs::write(
         stage.join(".complete"),
-        format!("{} {variant}\n", release.build),
+        format!("{} {variant}\n", release.build(variant)),
     )
     .map_err(io_error)?;
     match fs::rename(stage, target) {

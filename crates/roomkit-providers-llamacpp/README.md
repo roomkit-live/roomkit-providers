@@ -24,6 +24,7 @@ ai.close().await;
 Clones share one child. Closing it releases its model; a later request can
 start it again. Inference, model listing and streamed tool calls use Chat
 Completions. Size the context for messages, tool declarations and results.
+`max_tokens` limits a reply to 4096 tokens by default, reasoning included.
 The local model's reasoning switch and effort go to its chat template.
 The server and GPU probe inherit selected runtime settings such as library paths,
 GPU selection, model cache locations and network proxies. Application credentials

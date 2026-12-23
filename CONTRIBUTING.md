@@ -302,12 +302,14 @@ must not be left to the next.
 ## Maintaining the llama.cpp build
 
 Run `make update-llamacpp` for the latest stable release or
-`make update-llamacpp BUILD=b12359` for a numbered build. A stable release
+`make update-llamacpp BUILD=b13368` for a numbered build. A stable release
 tag such as `BUILD=v1.1.1` resolves through its `nightly-tag.txt`. Review
 `crates/roomkit-providers-llamacpp/src/builds.json` and test the new build
 before committing. If the release lacks an archive for a supported platform,
 the command leaves the manifest unchanged. Pick a build with all the
-required archives. The Glimmer build stays pinned independently.
+required archives. Upstream shipped its last Intel Mac archive in b13171, so
+`macos-x64` stays on the build listed under `held` in the manifest.
+The Glimmer build stays pinned independently.
 `make test-llamacpp-build` checks archive selection and digest validation
 offline.
 

@@ -17,7 +17,7 @@ pub struct LlamaCppConfig {
     pub context_size: u32,
     /// Layers to offload to the GPU. Zero selects the CPU.
     pub gpu_layers: Option<u32>,
-    /// Default reply token limit.
+    /// Default reply token limit, reasoning included.
     pub max_tokens: u32,
     /// The template's default thinking switch.
     pub enable_thinking: Option<bool>,
@@ -52,7 +52,7 @@ impl LlamaCppConfig {
             model: model.into(),
             context_size: 8192,
             gpu_layers: None,
-            max_tokens: 1024,
+            max_tokens: 4096,
             enable_thinking: None,
             binary: None,
             variant: None,

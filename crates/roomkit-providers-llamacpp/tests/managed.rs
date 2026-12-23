@@ -32,9 +32,14 @@ async fn main() -> Result<()> {
 
 async fn requests(fixture: &Value, dir: &Path) -> Result<()> {
     let config = LlamaCppConfig::new("example/model:Q4_K_M");
-    assert_eq!(serde_json::to_value(&config)?, fixture["defaults"]);
+    // Reasoning spends the reply limit too, so the default is above the reference's.
+    let mut defaults = fixture["defaults"].clone();
+    let limit = defaults.get_mut("max_tokens").ok_or("no reply limit")?;
+    let reference = std::mem::replace(limit, json!(4096));
+    assert_eq!(serde_json::to_value(&config)?, defaults);
     let record = dir.join("requests");
     let mut config = config;
+    config.max_tokens = serde_json::from_value(reference)?;
     config.binary = Some(env::current_exe()?);
     config.enable_thinking = Some(false);
     config.extra_args = vec!["--record".into(), record.display().to_string()];

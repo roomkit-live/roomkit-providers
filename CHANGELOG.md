@@ -4,6 +4,15 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+### Local models
+
+- [Managed llama.cpp](crates/roomkit-providers-llamacpp/README.md) installs v1.2.0
+  (build b13368) and loads newer architectures such as Qwen4-35B-A3B. Glimmer 1.5
+  uses b13656 for its updated tool-call parser. Upstream no longer ships Intel Mac
+  archives, so `macos-x64` stays on b12359. Set `binary` to use another build there.
+- `LlamaCppConfig.max_tokens` defaults to 4096 in Rust and Python, up from 1024.
+  Reasoning counts against the limit and could use it all before the answer.
+
 ## 0.11.0 — 2026-12-23
 
 ### Speech recognition

@@ -65,10 +65,19 @@ unsupported. [Meta's settings](https://dev.meta.ai/docs/muse-glimmer/settings)
 recommend temperature 1.0. The caller controls temperature.
 
 For the [official GGUF](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF),
-the managed llama.cpp provider selects [b13489](https://github.com/ggml-org/llama.cpp/releases/tag/b13489)
+the managed llama.cpp provider selects [b13656](https://github.com/ggml-org/llama.cpp/releases/tag/b13656)
 when the repository or filename contains `Glimmer-1.5`. Pass `--mmproj` and the
 matching projector path in `extra_args` for vision. An explicit `binary` takes
 precedence. For Intel Macs this release needs a user-supplied build.
+
+Glimmer always reasons, and a low `max_tokens` can run out before the answer
+starts. Keep the default of 4096 or raise it. Keep offering tools for as long as
+the conversation may need them: b13656 answers HTTP 500 when the model
+calls a tool that the request no longer declares
+([llama.cpp #35191](https://github.com/ggml-org/llama.cpp/pull/35191)). A tool
+argument typed `["string", "null"]` can arrive as the text `"null"`
+([#35590](https://github.com/ggml-org/llama.cpp/pull/35590)), so prefer an
+optional argument.
 
 ## Video jobs and multimodal Responses
 

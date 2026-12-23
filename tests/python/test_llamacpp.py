@@ -101,12 +101,15 @@ class ManagedTests(unittest.IsolatedAsyncioTestCase):
         for field, number in [("context_size", 2**32), ("timeout", 1e-12)]:
             values = {"model": "local", field: number}
             self.assertEqual(
-                LlamaCppConfig(**values).model_dump(), ReferenceConfig(**values).model_dump()
+                LlamaCppConfig(**values).model_dump(),
+                ReferenceConfig(**values, max_tokens=4096).model_dump(),
             )
 
     def test_configuration_matches_the_reference(self) -> None:
+        # Reasoning spends the reply limit too, so the default is above the SDK's 1024.
         self.assertEqual(
-            LlamaCppConfig(model="local").model_dump(), ReferenceConfig(model="local").model_dump()
+            LlamaCppConfig(model="local").model_dump(),
+            ReferenceConfig(model="local", max_tokens=4096).model_dump(),
         )
         for values in ({"model": " "}, {"model": "local", "variant": "missing"}):
             with self.assertRaises(ValueError):

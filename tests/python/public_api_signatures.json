@@ -531,7 +531,7 @@
   },
   "roomkit_providers.llm.llamacpp.LlamaCppConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "model", "context_size=8192", "gpu_layers=None", "max_tokens=1024", "enable_thinking=None", "binary=None", "variant=None", "cache_dir=None", "port=None", "startup_timeout=1800.0", "timeout=120.0", "extra_args=<factory>"],
+    "__init__": ["def", "*", "model", "context_size=8192", "gpu_layers=None", "max_tokens=4096", "enable_thinking=None", "binary=None", "variant=None", "cache_dir=None", "port=None", "startup_timeout=1800.0", "timeout=120.0", "extra_args=<factory>"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.llm.meta.Meta": {
