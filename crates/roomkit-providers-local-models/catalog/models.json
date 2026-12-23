@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_local_models_catalogue.py",
- "roomkit_version": "0.120.0.dev0",
- "roomkit_commit": "7cd33e607e72945876fa448bd6a3d26ed822adf9",
+ "roomkit_version": "0.127.0.dev0",
+ "roomkit_commit": "08d141a2b37dca95bd9805041d047a1c9b7834d6",
  "roomkit_dirty": false,
  "pins_file": "scripts/http_capture_requirements.txt",
  "pins": {
@@ -167,11 +167,11 @@
    "name": "parakeet-tdt-0.6b-v3-int8",
    "kind": "sherpa-onnx-stt",
    "description": "Offline STT, 25 European languages (EN, FR, DE, ES, IT...), Parakeet TDT v3",
-   "size_mb": 487,
+   "size_mb": 488,
    "files": [
     {
      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
-     "sha256": "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf"
+     "sha256": "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1"
     }
    ],
    "paths": {
@@ -291,6 +291,29 @@
    "voices": []
   },
   {
+   "name": "qwen3-asr-0.6b-int8",
+   "kind": "sherpa-onnx-stt",
+   "description": "Offline STT, multilingual, Qwen3-ASR 0.6B (int8)",
+   "size_mb": 879,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2",
+     "sha256": "393f8a14e2f5fb96746aaab342997a40641001fbd5bf9592a080a8329178ee96"
+    }
+   ],
+   "paths": {
+    "conv_frontend": "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/conv_frontend.onnx",
+    "encoder": "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/encoder.int8.onnx",
+    "decoder": "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/decoder.int8.onnx",
+    "tokenizer": "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/tokenizer"
+   },
+   "settings": {
+    "mode": "qwen3_asr",
+    "language": ""
+   },
+   "voices": []
+  },
+  {
    "name": "kokoro-int8-multi-lang-v1_0",
    "kind": "sherpa-onnx-tts",
    "description": "TTS, Kokoro v1.0 (int8), 54 voices: EN, ES, FR, HI, IT, JA, PT, ZH",
@@ -298,7 +321,7 @@
    "files": [
     {
      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2",
-     "sha256": "4c3052abaa60943a341f193888cf6abd68787dae6ab8ae5c925a706caa247e4e"
+     "sha256": "72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653"
     }
    ],
    "paths": {
