@@ -1,5 +1,5 @@
 //! Deepgram's turn-based v2 streaming protocol.
-use super::{DeepgramConfig, audio::Pcm};
+use super::{DeepgramConfig, DeepgramInputError, audio::Pcm};
 use roomkit::{ChannelError, voice::TranscriptionResult};
 use serde_json::Value;
 use url::Url;
@@ -30,9 +30,10 @@ pub(super) fn stream_url(
     pcm: Pcm,
 ) -> Result<Url, ChannelError> {
     if pcm.channels != 1 || !matches!(pcm.rate, 8000 | 16000 | 24000 | 44100 | 48000) {
-        return Err(
-            "Deepgram Flux requires mono PCM at 8000, 16000, 24000, 44100 or 48000 Hz".into(),
-        );
+        return Err(DeepgramInputError(
+            "Deepgram Flux requires mono PCM at 8000, 16000, 24000, 44100 or 48000 Hz",
+        )
+        .into());
     }
     let mut url = base.clone();
     let mut pairs = url.query_pairs_mut();

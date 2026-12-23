@@ -5,6 +5,7 @@ mod flux;
 mod streaming;
 mod timing;
 mod transcript;
+pub use audio::DeepgramInputError;
 pub use config::{DeepgramConfig, Endpointing};
 
 use futures_util::stream::BoxStream;
@@ -66,13 +67,24 @@ impl DeepgramSttProvider {
         Ok(())
     }
 
+    /// Direct both recognition modes at the same offline test peer.
+    ///
+    /// # Errors
+    /// Refuses addresses outside loopback.
+    #[doc(hidden)]
+    pub fn point_at(&mut self, peer: std::net::SocketAddr) -> Result<(), ChannelError> {
+        self.point_stream_at(peer)?;
+        self.batch_url = Url::parse(&format!("http://{peer}{}", self.batch_url.path()))?;
+        Ok(())
+    }
+
     async fn recognize(
         &self,
         audio: SttAudio,
         language: Option<&str>,
     ) -> Result<TranscriptionResult, ChannelError> {
         if self.config.is_flux() {
-            return Err("Deepgram Flux requires transcribe_stream".into());
+            return Err(DeepgramInputError("Deepgram Flux requires transcribe_stream").into());
         }
         let mut url = self.config.url(&self.batch_url, language);
         // A batch exposes one transcript. Ask the service to mix all input channels into it.
@@ -103,9 +115,10 @@ impl DeepgramSttProvider {
         let response = request
             .header(reqwest::header::AUTHORIZATION, auth)
             .send()
-            .await?
-            .error_for_status()?;
-        let message: Value = response.json().await?;
+            .await
+            .and_then(reqwest::Response::error_for_status)
+            .map_err(reqwest::Error::without_url)?;
+        let message: Value = response.json().await.map_err(reqwest::Error::without_url)?;
         let channel = message
             .pointer("/results/channels/0")
             .unwrap_or(&Value::Null);

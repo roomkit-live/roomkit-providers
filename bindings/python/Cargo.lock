@@ -6250,6 +6250,7 @@ dependencies = [
  "roomkit",
  "roomkit-providers-client",
  "roomkit-providers-http",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-tungstenite",

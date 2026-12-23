@@ -2,7 +2,8 @@
 use url::Url;
 
 /// The endpointing delay in milliseconds, or Deepgram's explicit boolean switch.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(untagged)]
 pub enum Endpointing {
     /// Enable or disable endpointing.
     Enabled(bool),
@@ -11,17 +12,20 @@ pub enum Endpointing {
 }
 
 /// Speech recognition options, with the same defaults as RoomKit's Python provider.
-#[derive(Clone)]
+#[derive(Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "mirror the independent Deepgram options of the Python API"
 )]
 pub struct DeepgramConfig {
     /// Deepgram credential, excluded from diagnostic output.
+    #[serde(skip)]
     pub api_key: String,
     /// Recognition model.
     pub model: String,
     /// Default recognition language.
+    #[serde(deserialize_with = "nullable")]
     pub language: String,
     /// Optional model version.
     pub version: Option<String>,
@@ -36,8 +40,10 @@ pub struct DeepgramConfig {
     /// Filter profanity.
     pub profanity_filter: bool,
     /// Requested redactions.
+    #[serde(deserialize_with = "nullable")]
     pub redact: Vec<String>,
     /// Requested replacements.
+    #[serde(deserialize_with = "nullable")]
     pub replace: Vec<String>,
     /// Detect entities.
     pub detect_entities: bool,
@@ -217,4 +223,14 @@ impl DeepgramConfig {
 
 fn flag(value: bool) -> &'static str {
     if value { "true" } else { "false" }
+}
+
+// Python accepts None for optional lists and for Flux without a language hint.
+fn nullable<'de, D, T>(de: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + serde::Deserialize<'de>,
+{
+    use serde::Deserialize as _;
+    Option::<T>::deserialize(de).map(Option::unwrap_or_default)
 }

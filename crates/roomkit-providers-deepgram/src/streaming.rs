@@ -1,5 +1,7 @@
 //! Feed audio and read hypotheses concurrently until Deepgram drains `CloseStream`.
-use super::{DeepgramSttProvider, audio::Pcm, flux, timing::StreamTiming, transcript};
+use super::{
+    DeepgramInputError, DeepgramSttProvider, audio::Pcm, flux, timing::StreamTiming, transcript,
+};
 use futures_util::{
     SinkExt, StreamExt, TryStreamExt,
     stream::{self, BoxStream},
@@ -132,7 +134,7 @@ impl Session<'_> {
                     match next.transpose()? {
                         Some(chunk) => {
                             if !chunk.data.is_empty() && Pcm::chunk(&chunk)? != self.pcm {
-                                return Err("Deepgram STT requires a fixed sample format per stream".into());
+                                return Err(DeepgramInputError("Deepgram STT requires a fixed sample format per stream").into());
                             }
                             self.ended = chunk.is_final;
                             send_audio(&mut self.socket, chunk, &mut self.timing).await?;

@@ -25,6 +25,7 @@ pub(crate) trait SttVendor {
     const LABEL: &'static str;
     const BUILD: Option<Builder>;
     const INLINE_AUDIO: bool = false;
+    const REMOTE_AUDIO: bool = false;
     const LANGUAGES: &'static [&'static str] = &[];
 
     fn failure(error: &roomkit::ChannelError) -> Failure {
@@ -37,6 +38,7 @@ pub(crate) struct SttEntry {
     label: &'static str,
     build: Option<Builder>,
     inline_audio: bool,
+    remote_audio: bool,
     languages: &'static [&'static str],
     failure: fn(&roomkit::ChannelError) -> Failure,
 }
@@ -48,6 +50,7 @@ impl SttEntry {
             label: V::LABEL,
             build: V::BUILD,
             inline_audio: V::INLINE_AUDIO,
+            remote_audio: V::REMOTE_AUDIO,
             languages: V::LANGUAGES,
             failure: V::failure,
         }
@@ -218,10 +221,15 @@ impl SttRecognizer {
         mime_type: String,
         language: Option<String>,
     ) -> PyResult<Bound<'py, PyAny>> {
-        if !self.1.inline_audio || !url.starts_with("data:") {
-            return Err(PyValueError::new_err(
-                "expected an inline audio clip supported by the recognizer",
-            ));
+        let inline = self.1.inline_audio && url.starts_with("data:");
+        let remote =
+            self.1.remote_audio && (url.starts_with("https://") || url.starts_with("http://"));
+        if !inline && !remote {
+            return Err(PyValueError::new_err(if self.1.remote_audio {
+                "expected a remote HTTP or HTTPS recording URL"
+            } else {
+                "expected an inline audio clip supported by the recognizer"
+            }));
         }
         let mut audio =
             AudioContent::new(url).map_err(|_| PyValueError::new_err("invalid audio URL"))?;
@@ -328,6 +336,14 @@ impl std::fmt::Display for RecognitionFailure {
 impl std::error::Error for RecognitionFailure {}
 
 impl RecognitionFailure {
+    pub(crate) fn invalid_input(error: &dyn std::fmt::Display) -> Failure {
+        let failure = ProviderError::new(
+            error.to_string(),
+            roomkit_ai::ProviderErrorOptions::default(),
+        );
+        Failure::translated(failure, |_, e| Ok(PyValueError::new_err(e.to_string())))
+    }
+
     pub(crate) fn translate(
         error: ProviderError,
         code: Option<String>,

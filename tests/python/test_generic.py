@@ -577,6 +577,14 @@ def kind_of(node: ast.ClassDef) -> str | None:
         return None
     (base,) = bases
     if not managed and isinstance(base, ast.Name) and base.id == "Config":
+        # A strict configuration can reject misspelled options. Never allow
+        # a class to accept arbitrary extras or compute the policy at runtime.
+        if any(
+            kw.arg == "extra" and kw.value.value == "forbid"
+            for kw in node.keywords
+            if isinstance(kw.value, ast.Constant)
+        ):
+            keywords.discard("extra")
         stated = "vendor" in keywords and keywords <= OF_A_CONFIGURATION
         return "configuration" if stated else None
     # A Telegram vendor's class of its API alone, beside its provider.
@@ -1125,6 +1133,14 @@ class ChecksBiteTests(unittest.TestCase):
                 self.assertFalse(_is_preset(function.body[0]))
         preset = ast.parse("@classmethod\ndef demo(cls, key): return cls(key=SecretStr(key))")
         self.assertTrue(_is_preset(preset.body[0]))
+
+    def test_only_the_strict_extra_policy_is_accepted(self) -> None:
+        for policy, expected in (('"forbid"', "configuration"), ('"allow"', None), ("other", None)):
+            with self.subTest(policy=policy):
+                statement = f'class C(Config, vendor="sample", extra={policy}): pass'
+                node = ast.parse(statement).body[0]
+                self.assertIsInstance(node, ast.ClassDef)
+                self.assertEqual(kind_of(node), expected)
 
     def test_a_class_of_another_shape_is_found(self) -> None:
         others = {

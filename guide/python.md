@@ -948,6 +948,41 @@ and ends the session on Ctrl+C or after two minutes. Connected time includes
 silence. See the [Fish Audio guide](../crates/roomkit-providers-fish-audio/README.md)
 for credentials, audio formats, language options and turn detection.
 
+## Deepgram speech recognition
+
+Starting with 0.9.0, the Python configuration defaults to Nova-2, English
+and 300 ms of silence. Pass all settings by name. For a continuous stream
+with a segment per speaker, use the following configuration.
+
+```python
+import os
+
+from roomkit_providers.stt.deepgram import DeepgramSTTConfig, DeepgramSTTProvider
+
+stt = DeepgramSTTProvider(
+    DeepgramSTTConfig(
+        api_key=os.environ["DEEPGRAM_API_KEY"],
+        model="nova-3",
+        language="multi",
+        diarize_model="latest",
+        endpointing=100,
+    )
+)
+```
+
+Use `await stt.transcribe(clip)` for decoded PCM16 or a remote
+`AudioContent`. Deepgram fetches the HTTP or HTTPS URL. Iterate
+`stt.transcribe_stream(chunks)` for live speech. Use `diarize=True`
+alone for word labels or `diarize_model` alone for speaker segments.
+Keep the stream open across turns when requesting segments.
+`endpointing=False` disables silence endpointing.
+
+Flux uses `transcribe_stream` with mono PCM. Choose `model="flux-general-multi"`
+for an optional language hint and set `eot_threshold` or `eot_timeout_ms`
+to tune turn detection. Close the provider with `await stt.close()`.
+See the [Deepgram guide](../crates/roomkit-providers-deepgram/README.md)
+for supported models and turn events.
+
 ## Meta speech recognition
 
 Import `MetaSttConfig` and `MetaSttProvider` from `roomkit_providers.stt.meta`.
