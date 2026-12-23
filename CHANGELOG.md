@@ -4,6 +4,20 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.9.0 — 2026-12-22
+
+### Speech recognition
+
+- [Deepgram STT](guide/python.md#deepgram-speech-recognition) accepts the
+  RoomKit Nova settings in Python, including Nova-2 by default, endpointing,
+  privacy options and speaker segments. Existing Nova-3 and Flux model pins
+  continue to work. Unknown configuration keywords now raise a validation error.
+- Nova accepts remote HTTP and HTTPS recordings as well as PCM16. Deepgram
+  fetches remote recordings. HTTP and WebSocket refusals preserve status and
+  retryability in `STTError` without exposing the request URL or response body.
+
+### Speech synthesis
+
 - [NeuTTS Mini](crates/roomkit-providers-neutts/README.md) speaks nine
   languages on this machine from Rust and Python. It opens the library of
   Neuphonic's `neutts` package and a model you download yourself. Both are
