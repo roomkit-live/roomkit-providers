@@ -69,7 +69,9 @@ SDK writes them: `max_tokens`, `messages`, `model`, `output_config`,
   cannot close ([What is not Anthropic's wire](#what-is-not-anthropics-wire)).
 - **Tools.** A tool held unseen (`defer_loading`) is declared so, unless
   every tool is. On Anthropic's own endpoint a name the vendor refuses fails
-  before anything is sent.
+  before anything is sent. The model may ask for several calls in one answer.
+  `set_single_tool_call(&mut context, true)` limits the answer to that request
+  to one call at most (`tool_choice.disable_parallel_tool_use`).
 - **Reasoning.** A turn that thinks asks for adaptive thinking or for its
   budget, as the configuration says, and sends no temperature. A turn that
   states thinking off is sent the block the catalogue declares for its

@@ -13,6 +13,17 @@ use crate::config::AnthropicConfig;
 use crate::names;
 use crate::reasoning;
 
+const SINGLE_TOOL_CALL: &str = "anthropic.messages.single_tool_call";
+
+/// Have this request answered with one tool call at most, for a caller that
+/// runs one action and looks at its effect before the next. The model may
+/// still answer in text alone. By default it may ask for several calls in
+/// one answer.
+pub fn set_single_tool_call(request: &mut AiContext, single: bool) {
+    let metadata = &mut request.metadata;
+    metadata.insert(SINGLE_TOOL_CALL.into(), single.into());
+}
+
 /// What a request is written for: the configuration, and what the provider
 /// knows of the model and of the endpoint.
 pub(crate) struct Asked<'p> {
@@ -68,6 +79,12 @@ impl Asked<'_> {
         }
         if let Some(tools) = tools {
             body.insert("tools".to_owned(), tools.into());
+            // The API refuses a choice of tool on a request without tools.
+            let single = request.metadata.get(SINGLE_TOOL_CALL);
+            if single.and_then(Value::as_bool).unwrap_or(false) {
+                let choice = json!({"type": "auto", "disable_parallel_tool_use": true});
+                body.insert("tool_choice".to_owned(), choice);
+            }
         }
         if let Some(thinking) = sampling.thinking {
             body.insert("thinking".to_owned(), thinking);

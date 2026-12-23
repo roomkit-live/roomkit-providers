@@ -4,6 +4,9 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Anthropic accepts a limit of one tool call per answer, request by request,
+  through `set_single_tool_call` in Rust.
+
 ## 0.9.0 — 2026-12-22
 
 ### Speech recognition

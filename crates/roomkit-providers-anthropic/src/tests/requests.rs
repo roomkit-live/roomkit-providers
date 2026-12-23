@@ -8,7 +8,7 @@ use roomkit_ai::{
 use serde_json::{Value, json};
 
 use super::support::{KEY, body_of, hello, official, tool};
-use crate::AnthropicConfig;
+use crate::{AnthropicConfig, set_single_tool_call};
 
 /// The configuration for `model` on Anthropic's own endpoint, without the
 /// cache marks.
@@ -430,4 +430,23 @@ fn deferred_tools_and_fragments_match_python_defaults() {
     assert_eq!((delta.index, delta.arguments_delta.as_str()), (0, ""));
     // The key is the placeholder every test configures.
     assert_eq!(official("claude-opus-5-5").api_key, KEY);
+}
+
+#[test]
+fn a_single_tool_call_is_asked_per_request_and_only_beside_tools() {
+    let render = |request: &AiContext| body_of(unmarked("claude-haiku-5-5"), request);
+    let mut request = hello();
+    set_single_tool_call(&mut request, true);
+    assert!(render(&request).get("tool_choice").is_none());
+    request.tools = vec![tool("lookup")];
+    let body = render(&request);
+    assert_eq!(
+        body["tool_choice"],
+        json!({"type": "auto", "disable_parallel_tool_use": true})
+    );
+    assert!(body.get("metadata").is_none());
+    set_single_tool_call(&mut request, false);
+    assert!(render(&request).get("tool_choice").is_none());
+    request.metadata.clear();
+    assert!(render(&request).get("tool_choice").is_none());
 }

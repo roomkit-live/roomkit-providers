@@ -7,6 +7,8 @@
 //! - [`AnthropicConfig`]: what the provider is configured with, the
 //!   `AnthropicConfig` of `RoomKit`'s Python implementation: the same names,
 //!   the same defaults and the same JSON form.
+//! - [`set_single_tool_call`]: asks for one tool call at most in the answer
+//!   to a request.
 //!
 //! Every generation is asked as a stream, a whole answer too. A stream is
 //! pulled: nothing is sent before it is polled, and dropping it stops the
@@ -48,3 +50,4 @@ pub use provider::Anthropic;
 #[cfg(feature = "replay")]
 #[doc(hidden)]
 pub use provider::ReplayWaits;
+pub use request::set_single_tool_call;
