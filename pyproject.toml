@@ -36,7 +36,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-sherpa-onnx = ["sherpa-onnx-core==2.0.3"]
+sherpa-onnx = ["sherpa-onnx-core==2.0.4"]
 opentelemetry = ["opentelemetry-api>=1.20", "opentelemetry-sdk>=1.20"]
 pyroscope = ["pyroscope-io>=1.0"]
 

@@ -1024,15 +1024,25 @@ Native code can terminate the process on incompatible graphs.
   complete passages and support batch previews. Whisper also accepts
   `task="translate"` to translate speech to English.
 
-The CPU extra installs `sherpa-onnx-core==2.0.3`. For CUDA, install the base
+The CPU extra installs `sherpa-onnx-core==2.0.4`. For CUDA, install the base
 package and the [upstream CUDA wheel](https://k2-fsa.github.io/sherpa/onnx/cuda.html)
-for sherpa-onnx 2.0.3 in a separate environment. That wheel includes
+for sherpa-onnx 2.0.4 in a separate environment. That wheel includes
 the native runtime in the same directory as the CPU package. Avoid
 installing both. Set `provider="cuda"` and verify GPU use during a
 transcription. If the local CUDA or cuDNN libraries are incompatible,
 Sherpa can report a fallback to CPU. For a missing `cudaLibraryGetKernel`
 symbol, check which `libcudart.so.12` the process loads. The CUDA 12 build
 was tested with CUDA Runtime 12.9.79 and cuDNN 9.
+
+Keep all Sherpa stages in a process on 2.0.4. Sherpa 2
+[removed its built-in eSpeak frontend](https://github.com/k2-fsa/sherpa-onnx/pull/4055).
+Older Piper exports that expect this frontend can return empty audio.
+For local English synthesis alongside the recognizer, cache the 31M checkpoint
+once and use the independent [Phonon provider](../crates/roomkit-providers-phonon/README.md#python).
+
+```sh
+uvx --from huggingface-hub hf download gradium/phonon-31m-en config.json tokenizer.json model.q8.gguf default-voice.safetensors
+```
 
 ## Gradium speech recognition
 

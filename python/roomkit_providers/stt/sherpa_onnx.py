@@ -16,7 +16,7 @@ class SherpaOnnxSTTConfig(LocalConfig, vendor="sherpa_onnx", extra="forbid"):
     """Use from_local_model or supply paths to a trusted local export."""
 
     local_model_kind: ClassVar[str] = "sherpa-onnx-stt"
-    _runtime_version: ClassVar[str] = "2.0.3"
+    _runtime_version: ClassVar[str] = "2.0.4"
     _service_name: ClassVar[str] = "SherpaOnnxSTT"
     mode: Literal["transducer", "whisper", "moonshine"] = "transducer"
     tokens: str = ""

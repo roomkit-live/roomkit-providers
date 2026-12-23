@@ -76,7 +76,7 @@ first use. Never let a remote request select model or library files.
 
 The default `linked` feature provides the linked runtime and other speech
 stages. The Python package builds only the STT interface, opens the
-installed 2.0.3 C library with `with_runtime` and shares the same decoder.
+installed 2.0.4 C library with `with_runtime` and shares the same decoder.
 See the [CPU and CUDA installation guide](../../guide/python.md#sherpa-onnx-speech-recognition).
 
 ## French speech recognition

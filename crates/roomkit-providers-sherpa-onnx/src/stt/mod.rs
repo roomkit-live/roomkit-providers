@@ -95,7 +95,7 @@ impl SherpaOnnxSttProvider {
         Self::lazy(options, Api::linked())
     }
 
-    /// Use an installed sherpa-onnx 2.0.3 C library and trusted local models.
+    /// Use an installed sherpa-onnx 2.0.4 C library and trusted local models.
     /// The absolute library path must come from the application installation.
     /// Never accept a library or model from an untrusted request.
     ///

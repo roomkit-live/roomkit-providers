@@ -49,7 +49,7 @@ class Configuration(unittest.TestCase):
                 SherpaOnnxSTTProvider(SherpaOnnxSTTConfig(provider="cuda"))
         with patch.object(_provider, "distribution") as installed:
             installed.return_value.version = "1.0.0"
-            with self.assertRaisesRegex(ImportError, "2.0.3"):
+            with self.assertRaisesRegex(ImportError, "2.0.4"):
                 SherpaOnnxSTTProvider(SherpaOnnxSTTConfig())
 
 

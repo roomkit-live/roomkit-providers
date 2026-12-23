@@ -1,4 +1,4 @@
-//! The only unsafe module. Both installations use the pinned 2.0.3 C ABI.
+//! The only unsafe module. Both installations use the pinned 2.0.4 C ABI.
 //! Each stream owns its recognizer, which in turn keeps the library loaded.
 #![expect(unsafe_code, reason = "Calls to the sherpa-onnx C API")]
 use super::{SherpaOnnxSttMode as Mode, SherpaOnnxSttOptions as Options};
@@ -37,8 +37,8 @@ macro_rules! api {
                 // settings. Check its stable version function before using any structs.
                 let library = unsafe { Library::new(path)? };
                 let version = unsafe { library.get::<unsafe extern "C" fn() -> Text>(b"SherpaOnnxGetVersionStr\0")?() };
-                if version.is_null() || unsafe { CStr::from_ptr(version) } != c"2.0.3" {
-                    return Err("Sherpa-ONNX STT requires the 2.0.3 runtime".into());
+                if version.is_null() || unsafe { CStr::from_ptr(version) } != c"2.0.4" {
+                    return Err("Sherpa-ONNX STT requires the 2.0.4 runtime".into());
                 }
                 // SAFETY: symbols match the checked ABI and never outlive the handle.
                 Ok(Self { $($name: unsafe { *library.get(concat!(stringify!($symbol), "\0").as_bytes())? },)+

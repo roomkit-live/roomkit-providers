@@ -13,7 +13,7 @@ roomkit-providers-ort = { path = "../roomkit-providers-ort" }
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "api-20"] }
 # Reuse Sherpa's native CPU runtime in applications that also run VAD, STT or TTS.
 ort-sys = { version = "=2.0.0-rc.15", default-features = false, features = ["disable-linking"] }
-sherpa-onnx-sys = "=2.0.3"
+sherpa-onnx-sys = "=2.0.4"
 image.workspace = true
 roomkit.workspace = true
 serde_json.workspace = true
