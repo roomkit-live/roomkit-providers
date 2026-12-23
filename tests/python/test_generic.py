@@ -250,6 +250,7 @@ SPECIALIZED_PROVIDERS = {
     "WorkerProvider": "stt",
     "EmbeddedProvider": "stt",
     "StreamingProvider": "stt",
+    "LocalStreamingProvider": "stt",
     "InteractiveProvider": "realtime",
     "HttpProvider": "llm",
     "HttpImageProvider": "image",
@@ -258,6 +259,7 @@ SPECIALIZED_PROVIDERS = {
 }
 SHARED_CLASSES = {
     "Config": "_config",
+    "LocalConfig": "_config",
     "Provider": "_provider",
     **dict.fromkeys(SPECIALIZED_PROVIDERS, "_provider"),
     "LocalModel": "_provider",
@@ -576,7 +578,7 @@ def kind_of(node: ast.ClassDef) -> str | None:
     if len(bases) != 1:
         return None
     (base,) = bases
-    if not managed and isinstance(base, ast.Name) and base.id == "Config":
+    if not managed and isinstance(base, ast.Name) and base.id in {"Config", "LocalConfig"}:
         # A strict configuration can reject misspelled options. Never allow
         # a class to accept arbitrary extras or compute the policy at runtime.
         if any(
@@ -726,6 +728,10 @@ def taken_from_the_shared_class(tree: ast.Module, defined: dict[str, set[str]]) 
             shared = defined.get(getattr(over, "id", ""), set())
             if isinstance(over, ast.Name) and over.id in SPECIALIZED_PROVIDERS:
                 shared = shared | defined["Provider"]
+                if over.id == "LocalStreamingProvider":
+                    shared = shared | defined["StreamingProvider"]
+            if isinstance(over, ast.Name) and over.id == "LocalConfig":
+                shared = shared | defined["Config"]
             taken += [f"{node.name}.{name}" for name in sorted(defined_in(node) & shared)]
     return taken
 
@@ -908,7 +914,8 @@ class GenericTests(unittest.TestCase):
                         module.parent.name, SPECIALIZED_PROVIDERS[next(iter(specialized))]
                     )
                 provider = next(iter(specialized), "Provider")
-                expected = {"_config.Config", f"_provider.{provider}"}
+                config = "LocalConfig" if provider == "LocalStreamingProvider" else "Config"
+                expected = {f"_config.{config}", f"_provider.{provider}"}
                 mixins = ("ManagedServer", "ModelLibrary")
                 if module.parent.name == "classifiers":
                     mixins += ("Endpoint", "LocalModel", "Multimodal")

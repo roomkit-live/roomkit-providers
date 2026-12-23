@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 from collections.abc import AsyncIterator
 from contextlib import suppress
+from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
+from time import perf_counter
 from typing import Any, ClassVar, Literal
 
 from roomkit.models import AudioContent
@@ -14,7 +17,7 @@ from roomkit.voice import AudioChunk, AudioFrame, SpeakerSegment, STTProvider, T
 
 from .. import _native, _process
 from ..llm._failure import failing_as_roomkit
-from ._config import Config
+from ._config import Config, LocalConfig
 
 
 def _result(event: dict[str, Any]) -> TranscriptionResult:
@@ -230,3 +233,63 @@ class StreamingProvider[C: Config](Provider[C]):
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
+
+
+def _library(vendor: str, version: str, provider: str) -> str:
+    # Discover only the pinned C API from its installed distribution. Model
+    # settings cannot supply an arbitrary shared library path.
+    name = vendor.replace("_", "-")
+    filename = {
+        "win32": f"{name}-c-api.dll",
+        "darwin": f"lib{name}-c-api.dylib",
+    }.get(sys.platform, f"lib{name}-c-api.so")
+    # CUDA wheels include their runtime. CPU wheels use the core distribution.
+    try:
+        package = distribution(name)
+    except PackageNotFoundError:
+        package = None
+    if package is None or "+cuda" not in package.version:
+        if provider == "cuda":
+            raise ImportError(f"Install a {name} {version} CUDA wheel for provider='cuda'")
+        try:
+            package = distribution(f"{name}-core")
+        except PackageNotFoundError:
+            raise ImportError(f"Install roomkit-providers[{name}] to use {name} STT") from None
+    if package.version.partition("+")[0] != version:
+        raise ImportError(f"{name} STT requires the {version} runtime")
+    path = Path(package.locate_file(f"{vendor}/lib/{filename}"))
+    if not path.is_file():
+        raise ImportError(f"The installed {name} runtime is missing {filename}")
+    return str(path.resolve())
+
+
+class LocalStreamingProvider[C: LocalConfig](StreamingProvider[C]):
+    """An in-process recognizer with an optional installed C runtime."""
+
+    def __init__(self, config: C) -> None:
+        if not isinstance(config, self._config):
+            raise TypeError("expected this recognizer's configuration")
+        self._mode = config.mode
+        self._configure_stream(
+            config, _library(config._vendor, config._runtime_version, config.provider)
+        )
+
+    async def transcribe(
+        self, audio: AudioContent | AudioChunk | AudioFrame, *, language: str | None = None
+    ) -> TranscriptionResult:
+        """Record inference time separately from the initial model load."""
+        if isinstance(audio, AudioContent):
+            raise ValueError("local recognition expects decoded PCM16 audio")
+        telemetry = getattr(self, "_telemetry", None)
+        if telemetry is None:
+            return await super().transcribe(audio, language=language)
+        await self.warmup()
+        start = perf_counter()
+        result = await super().transcribe(audio, language=language)
+        telemetry.record_metric(
+            "roomkit.stt.inference_ms",
+            (perf_counter() - start) * 1000,
+            unit="ms",
+            attributes={"provider": self._config._vendor, "mode": self._mode},
+        )
+        return result
