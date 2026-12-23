@@ -1,8 +1,9 @@
 use super::{
     connection::{State, signaled},
-    lock, media,
+    lock, media, video,
 };
 use roomkit::ChannelError;
+use rtc::rtp_transceiver::rtp_sender::RtpCodecKind;
 use std::sync::{Arc, Mutex, Weak};
 use tokio::sync::mpsc;
 use webrtc::{
@@ -50,8 +51,13 @@ impl PeerConnectionEventHandler for Events {
     }
     async fn on_track(&self, track: Arc<dyn TrackRemote>) {
         if let Some(state) = self.state.upgrade() {
+            let kind = track.kind().await;
             tokio::spawn(async move {
-                state.run(media::receive(&state, track)).await;
+                if kind == RtpCodecKind::Audio {
+                    state.run(media::receive(&state, track)).await;
+                } else if let Some(video) = state.section(&track).await {
+                    state.run(video::receive(&state, video, track)).await;
+                }
             });
         }
     }

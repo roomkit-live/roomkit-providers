@@ -1,19 +1,30 @@
 //! An application-owned peer from the authenticated offer through hangup.
-use super::{Inner, lock, media, playback::Playback, signaling::Offer};
+use super::{
+    Inner,
+    codec::VideoCodec,
+    display, lock, media,
+    network::{self, Network},
+    playback::Playback,
+    signaling::Offer,
+    video::{self, Source, Video},
+};
 use futures_util::FutureExt;
 use roomkit::{ChannelError, voice::VoiceSession};
-use rtc::rtp_transceiver::rtp_sender::RtpCodecKind;
+use rtc::{interceptor::Registry, rtp_transceiver::rtp_sender::RtpCodecKind};
 use std::panic::AssertUnwindSafe;
 use std::{
     fmt,
     future::Future,
     net::SocketAddr,
-    sync::{Arc, Mutex, Weak, atomic::AtomicBool},
+    sync::{Arc, Mutex, OnceLock, Weak, atomic::AtomicBool},
     time::Duration,
 };
 use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
-use webrtc::media_stream::track_local::static_sample::TrackLocalStaticSample;
+use webrtc::media_stream::{
+    track_local::{static_rtp::TrackLocalStaticRTP, static_sample::TrackLocalStaticSample},
+    track_remote::TrackRemote,
+};
 use webrtc::peer_connection::{
     MediaEngine, PeerConnection, PeerConnectionBuilder, RTCConfigurationBuilder,
     RTCIceTransportPolicy, SettingEngineBuilder,
@@ -31,6 +42,10 @@ pub struct WebRtcConfig {
     pub relay_only: bool,
     /// Maximum time to gather candidates, then to establish the answered call.
     pub connect_timeout: Duration,
+    /// Video codecs to accept, in order of preference. The default refuses offers with video.
+    pub video_codecs: Vec<VideoCodec>,
+    /// Accept a second video section, for a screen share beside the camera.
+    pub screen_share: bool,
 }
 impl Default for WebRtcConfig {
     fn default() -> Self {
@@ -39,6 +54,8 @@ impl Default for WebRtcConfig {
             ice_servers: Vec::new(),
             relay_only: false,
             connect_timeout: Duration::from_secs(30),
+            video_codecs: Vec::new(),
+            screen_share: false,
         }
     }
 }
@@ -48,6 +65,8 @@ impl fmt::Debug for WebRtcConfig {
             .field("bind_address", &self.bind_address)
             .field("relay_only", &self.relay_only)
             .field("connect_timeout", &self.connect_timeout)
+            .field("video_codecs", &self.video_codecs)
+            .field("screen_share", &self.screen_share)
             .finish_non_exhaustive()
     }
 }
@@ -62,6 +81,11 @@ pub(super) struct State {
     pub(super) stopping: watch::Sender<bool>,
     done: watch::Sender<bool>,
     pub(super) notices: Option<mpsc::Sender<String>>,
+    pub(super) videos: Vec<Video>,
+    pub(super) network: Network,
+    /// The offered video sections by their identification, to recognize inbound tracks.
+    sections: Vec<(String, Source)>,
+    pc: OnceLock<Weak<dyn PeerConnection>>,
 }
 pub(super) async fn signaled(signal: &watch::Sender<bool>) {
     let mut rx = signal.subscribe();
@@ -71,6 +95,28 @@ pub(super) async fn signaled(signal: &watch::Sender<bool>) {
 impl State {
     pub(super) async fn connected(&self) -> Result<(), ChannelError> {
         tokio::select! { biased; () = signaled(&self.stopping) => Err("WebRTC peer closed".into()), () = signaled(&self.ready) => Ok(()) }
+    }
+    pub(super) fn video(&self, source: Source) -> Option<&Video> {
+        self.videos.iter().find(|video| video.source == source)
+    }
+    /// The participant cannot decode one of its outbound tracks.
+    pub(super) fn keyframe_requested(&self, ssrc: u32) {
+        if let Some(video) = self.videos.iter().find(|video| video.ssrc == ssrc) {
+            video.keyframe_requested();
+        }
+    }
+    /// The offered section that an inbound video track belongs to.
+    pub(super) async fn section(&self, track: &Arc<dyn TrackRemote>) -> Option<&Video> {
+        for transceiver in self.pc.get()?.upgrade()?.get_transceivers().await {
+            if let Ok(Some(receiver)) = transceiver.receiver().await
+                && Arc::ptr_eq(receiver.track(), track)
+            {
+                let mid = transceiver.mid().await.ok()??;
+                let (_, source) = self.sections.iter().find(|(section, _)| *section == mid)?;
+                return self.video(*source);
+            }
+        }
+        None
     }
     pub(super) fn stop(&self) {
         self.stopping.send_replace(true);
@@ -109,8 +155,23 @@ impl WebRtcConnection {
         sdp: String,
         config: WebRtcConfig,
     ) -> Result<(Arc<Self>, String), ChannelError> {
-        let offer = Offer::parse(sdp)?;
+        let offer = Offer::parse(sdp, &config.video_codecs, config.screen_share)?;
         let (tx, rx) = mpsc::channel(64);
+        let mut videos = Vec::new();
+        let mut displays = Vec::new();
+        let mut sections = Vec::new();
+        if let Some(video) = &offer.video {
+            for section in &video.sections {
+                sections.push((section.mid.clone(), section.source));
+                let pictures = section.active.then(|| {
+                    let (video, pictures) =
+                        Video::new(section.source, video.codec, section.receives);
+                    videos.push(video);
+                    pictures
+                });
+                displays.push((section.source, pictures.flatten()));
+            }
+        }
         let state = Arc::new(State {
             binding: Mutex::default(),
             playback: Playback::default(),
@@ -120,9 +181,21 @@ impl WebRtcConnection {
             stopping: watch::channel(false).0,
             done: watch::channel(false).0,
             notices: offer.messages.then_some(tx),
+            videos,
+            network: Network::default(),
+            sections,
+            pc: OnceLock::new(),
         });
         let mut engine = MediaEngine::default();
         engine.register_codec(media::codec(offer.payload), RtpCodecKind::Audio)?;
+        let mut feedback = Registry::new();
+        if let Some(video) = &offer.video {
+            engine.register_codec(video.parameters.clone(), RtpCodecKind::Video)?;
+            if let Some(retransmission) = &video.retransmission {
+                engine.register_codec(retransmission.clone(), RtpCodecKind::Video)?;
+            }
+            feedback = network::feedback(&state, &mut engine)?;
+        }
         let timeout = config.connect_timeout;
         let mut settings = SettingEngineBuilder::default();
         if config.bind_address.ip().is_loopback() {
@@ -145,17 +218,17 @@ impl WebRtcConnection {
             )
             .with_setting_engine(settings.build())
             .with_media_engine(engine)
+            .with_interceptor_registry(feedback)
             .with_data_channel_send_buffer_limit(256 * 1024)
             .with_udp_addrs(vec![config.bind_address]);
         let pc = Box::pin(builder.build())
             .await
             .map_err(|_| "WebRTC peer setup failed")?;
-        let peer = Arc::new(Self {
-            pc: Arc::new(pc),
-            state,
-        });
+        let pc: Arc<dyn PeerConnection> = Arc::new(pc);
+        drop(state.pc.set(Arc::downgrade(&pc)));
+        let peer = Arc::new(Self { state, pc });
         peer.supervise();
-        let answer = tokio::time::timeout(timeout, peer.negotiate(offer)).await??;
+        let answer = tokio::time::timeout(timeout, peer.negotiate(offer, displays)).await??;
         let state = Arc::clone(&peer.state);
         tokio::spawn(async move {
             if tokio::time::timeout(timeout, state.connected())
@@ -168,7 +241,11 @@ impl WebRtcConnection {
         Ok((peer, answer))
     }
 
-    async fn negotiate(&self, offer: Offer) -> Result<String, ChannelError> {
+    async fn negotiate(
+        &self,
+        offer: Offer,
+        displays: Vec<(Source, Option<mpsc::Receiver<display::Picture>>)>,
+    ) -> Result<String, ChannelError> {
         let ssrc = Uuid::new_v4().as_fields().0.max(1);
         let track = media::speaker(ssrc, offer.payload)?;
         self.pc
@@ -178,6 +255,22 @@ impl WebRtcConnection {
         self.pc
             .add_track(Arc::<TrackLocalStaticSample>::clone(&track))
             .await?;
+        let mut screens = Vec::new();
+        for (source, pictures) in displays {
+            let Some(offered) = &offer.video else { break };
+            let ssrc = self
+                .state
+                .video(source)
+                .map_or_else(|| Uuid::new_v4().as_fields().0.max(1), |video| video.ssrc);
+            // Tracks take the offered sections in order, so each section needs one.
+            let track = display::track(source.name(), ssrc, &offered.parameters);
+            self.pc
+                .add_track(Arc::<TrackLocalStaticRTP>::clone(&track))
+                .await?;
+            if let Some(pictures) = pictures {
+                screens.push((source, track, offered.parameters.clone(), pictures));
+            }
+        }
         let answer = self.pc.create_answer(None).await?;
         self.pc.set_local_description(answer).await?;
         tokio::select! {
@@ -195,6 +288,24 @@ impl WebRtcConnection {
                 .run(media::play(&state, track, ssrc, offer.payload))
                 .await;
         });
+        for source in self.state.videos.iter().map(|video| video.source) {
+            let state = Arc::clone(&self.state);
+            tokio::spawn(async move {
+                if let Some(video) = state.video(source) {
+                    state.run(video::announce(&state, video)).await;
+                }
+            });
+        }
+        for (source, track, codec, pictures) in screens {
+            let state = Arc::clone(&self.state);
+            tokio::spawn(async move {
+                if let Some(video) = state.video(source) {
+                    state
+                        .run(display::play(&state, video, track, codec, pictures))
+                        .await;
+                }
+            });
+        }
         Ok(answer.sdp)
     }
 
@@ -230,6 +341,19 @@ impl WebRtcConnection {
             .add_ice_candidate(candidate)
             .await
             .map_err(|_| "WebRTC candidate rejected".into())
+    }
+    /// The codec of the call's video, or `None` for an audio call.
+    pub fn video_codec(&self) -> Option<VideoCodec> {
+        self.state.videos.first().map(|video| video.codec)
+    }
+    /// An estimate of what the path to the participant can carry, in bits per second. It covers
+    /// audio and video, and starts at an assumed 2.5 Mbit/s. Keep the bitrate of a video encoder
+    /// below it. `None` for an audio call, which has no estimate.
+    ///
+    /// The transport applies it by itself to video relayed from another of its calls.
+    pub fn available_bitrate(&self) -> Option<watch::Receiver<u32>> {
+        let network = &self.state.network;
+        (!self.state.videos.is_empty()).then(|| network.available.subscribe())
     }
     /// Close this participant and release its media resources.
     pub async fn close(&self) {

@@ -12,6 +12,22 @@ User-visible changes in the Python package and Rust workspace.
   voice references and candidate languages. To keep 3.0, set both model IDs
   explicitly with the `-3-0` suffix. The `-3` aliases can change.
 
+### WebRTC
+
+- The Rust [WebRTC transport](crates/roomkit-providers-webrtc/README.md#video)
+  carries VP8 or H.264 video beside Opus. `WebRtcVoiceBackend` works with
+  `AudioVideoChannel`. Video is off until the host lists the accepted codecs
+  in `WebRtcConfig::video_codecs`.
+- A participant can [share a screen](crates/roomkit-providers-webrtc/README.md#screen-sharing)
+  beside the camera. Enable `WebRtcConfig::screen_share` and pass
+  `WebRtcVoiceBackend::screens()` to a separate `VideoChannel`.
+- Relayed video [adapts its bitrate](crates/roomkit-providers-webrtc/README.md#bitrate-adaptation)
+  to the slowest viewer's network. `WebRtcConnection::available_bitrate()`
+  reports the estimate to services that encode their own video.
+- Rust code that constructs `WebRtcConfig` with every field must add
+  `video_codecs` and `screen_share` or use `..Default::default()`.
+- The transport uses webrtc-rs 0.21.5.
+
 ### Local models
 
 - [Qwen3-ASR](crates/roomkit-providers-sherpa-onnx/README.md#qwen3-asr)

@@ -1,4 +1,5 @@
-//! Exercise real DTLS, SCTP and Opus/RTP over loopback on a dynamic payload type.
+//! Exercise real DTLS, SCTP and media over loopback on dynamic payload types.
+mod video;
 use super::*;
 use bytes::Bytes;
 use opus::{Application, Channels, Decoder, Encoder};

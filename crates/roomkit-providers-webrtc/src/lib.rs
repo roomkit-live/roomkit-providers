@@ -1,16 +1,25 @@
-//! Participant voice over WebRTC. The host owns signaling and authorization.
+//! Participant voice and video over WebRTC. The host owns signaling and authorization.
+mod assembly;
+mod call;
 mod callbacks;
+mod codec;
 mod connection;
+mod display;
 mod events;
 mod media;
+mod network;
 mod playback;
+mod screen;
 mod signaling;
+mod video;
 
 use callbacks::Subscribers;
+pub use codec::VideoCodec;
 pub use connection::{RTCIceCandidateInit, RTCIceServer, WebRtcConfig, WebRtcConnection};
 use roomkit::{
     ChannelError,
     model::Metadata,
+    video::{CallVideoBackend, VideoBackend, VideoFrame, VideoSession},
     voice::{
         AudioReceivedCallback, TransportDisconnectCallback, VoiceAudio, VoiceBackend,
         VoiceConnection, VoiceFuture, VoiceSession,
@@ -20,8 +29,12 @@ use std::{
     collections::HashMap,
     fmt,
     panic::{AssertUnwindSafe, catch_unwind},
-    sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::Ordering},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, Weak, atomic::Ordering},
 };
+
+use video::{Source, Video};
+
+const NAME: &str = "WebRTC";
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -36,9 +49,12 @@ struct Registry {
     participants: HashMap<String, Participant>,
     closed: bool,
 }
-#[derive(Default)]
 struct Inner {
     registry: Mutex<Registry>,
+    facet: Arc<CallVideoBackend>,
+    screens: Arc<screen::Screens>,
+    /// Keeps the facet's weak link to its transport alive.
+    _owner: Arc<dyn VoiceBackend>,
     audio: Arc<Subscribers<AudioReceivedCallback>>,
     disconnect: Arc<Subscribers<TransportDisconnectCallback>>,
 }
@@ -50,13 +66,35 @@ impl Inner {
             .get(&session.id)
             .is_some_and(|p| Arc::ptr_eq(&p.session, session))
         {
-            registry.participants.remove(&session.id);
+            let participant = registry.participants.remove(&session.id);
             drop(registry);
+            for video in participant.iter().flat_map(|p| &p.connection.state.videos) {
+                drop(catch_unwind(AssertUnwindSafe(|| self.video_ended(video))));
+            }
             for callback in self.disconnect.snapshot() {
                 drop(catch_unwind(AssertUnwindSafe(|| {
                     callback(Arc::clone(session));
                 })));
             }
+        }
+    }
+    fn video_ready(&self, source: Source, session: &Arc<VideoSession>) {
+        match source {
+            Source::Camera => self.facet.ready(session),
+            Source::Screen => self.screens.ready(session),
+        }
+    }
+    fn video_received(&self, source: Source, session: &Arc<VideoSession>, frame: &VideoFrame) {
+        match source {
+            Source::Camera => self.facet.deliver(session, frame),
+            Source::Screen => self.screens.deliver(session, frame),
+        }
+    }
+    fn video_ended(&self, video: &Video) {
+        match (video.source, video.session()) {
+            (Source::Camera, Some(session)) => self.facet.ended(session),
+            (Source::Screen, Some(session)) => self.screens.ended(session),
+            (_, None) => (),
         }
     }
 }
@@ -69,19 +107,74 @@ impl Drop for Inner {
 }
 
 /// Share one transport across participants of realtime or cascaded voice channels.
-#[derive(Clone, Default)]
+/// As a [`roomkit::video::AudioVideoBackend`], it also carries the video of calls that
+/// negotiated one of [`WebRtcConfig::video_codecs`].
+#[derive(Clone)]
 pub struct WebRtcVoiceBackend(Arc<Inner>);
+impl Default for WebRtcVoiceBackend {
+    fn default() -> Self {
+        Self(Arc::new_cyclic(|inner| {
+            let owner: Arc<dyn VoiceBackend> = Arc::new(call::Owner(Weak::clone(inner)));
+            let facet = CallVideoBackend::new(Arc::downgrade(&owner))
+                .with_output(Arc::new(call::Output(Weak::clone(inner), Source::Camera)));
+            Inner {
+                registry: Mutex::default(),
+                facet: Arc::new(facet),
+                screens: Arc::new(screen::Screens::new(Weak::clone(inner))),
+                _owner: owner,
+                audio: Arc::default(),
+                disconnect: Arc::default(),
+            }
+        }))
+    }
+}
 impl fmt::Debug for WebRtcVoiceBackend {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("WebRtcVoiceBackend").finish_non_exhaustive()
     }
 }
 impl WebRtcVoiceBackend {
-    /// Attach an answered peer to its shared RoomKit session.
+    /// The screen shares of calls answered with [`WebRtcConfig::screen_share`]. Pass it to a
+    /// separate [`roomkit::video::VideoChannel`] and join each [`Self::screen_session`] to it.
+    pub fn screens(&self) -> Arc<dyn VideoBackend> {
+        Arc::<screen::Screens>::clone(&self.0.screens)
+    }
+    /// The screen share session of an attached call, if its offer has a section for it.
+    /// It lasts as long as the call. Frames arrive while the participant shares.
+    pub fn screen_session(&self, call: &VoiceSession) -> Option<Arc<VideoSession>> {
+        self.0.screens.of(call)
+    }
+    /// Attach an answered peer to its shared RoomKit session. The video of the call
+    /// becomes available to an audio/video channel, so attach before joining the room.
     ///
     /// # Errors
     /// The peer, session, or backend is closed or already attached.
     pub fn attach(
+        &self,
+        session: Arc<VoiceSession>,
+        connection: Arc<WebRtcConnection>,
+    ) -> Result<(), ChannelError> {
+        let (call, peer) = (Arc::clone(&session), Arc::clone(&connection));
+        self.register(session, connection)?;
+        for video in &peer.state.videos {
+            let track = call::session(&call, video.source, video.codec.as_str());
+            let added = match video.source {
+                Source::Camera => self.0.facet.add(&call, Arc::clone(&track)),
+                Source::Screen => self.0.screens.add(&call, &peer, Arc::clone(&track)),
+            };
+            if let Err(error) = added {
+                peer.state.stop();
+                return Err(error);
+            }
+            video.attach(track);
+            // A hangup during attachment may have found no video to end.
+            if *peer.state.stopping.borrow() {
+                self.0.video_ended(video);
+            }
+        }
+        Ok(())
+    }
+    fn register(
         &self,
         session: Arc<VoiceSession>,
         connection: Arc<WebRtcConnection>,
@@ -123,7 +216,7 @@ impl WebRtcVoiceBackend {
 }
 impl VoiceBackend for WebRtcVoiceBackend {
     fn name(&self) -> &'static str {
-        "WebRTC"
+        NAME
     }
     fn accept<'a>(&'a self, _: &'a VoiceSession, _: VoiceConnection) -> VoiceFuture<'a> {
         Box::pin(async { Err("WebRTC requires a shared session; use accept_shared".into()) })
