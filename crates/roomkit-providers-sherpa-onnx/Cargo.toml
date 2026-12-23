@@ -14,7 +14,7 @@ linked = ["dep:num2words", "dep:piper-plus-g2p", "dep:sherpa-onnx", "dep:tempfil
 
 [dependencies]
 libloading = "0.8.9"
-sherpa-onnx-sys = "=2.0.3"
+sherpa-onnx-sys = "=2.0.4"
 bytes = { workspace = true, optional = true }
 roomkit-providers-speech = { path = "../roomkit-providers-speech", optional = true }
 num2words = { version = "1.2", optional = true }
