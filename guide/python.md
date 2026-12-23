@@ -1072,6 +1072,32 @@ once and use the independent [Phonon provider](../crates/roomkit-providers-phono
 uvx --from huggingface-hub hf download gradium/phonon-31m-en config.json tokenizer.json model.q8.gguf default-voice.safetensors
 ```
 
+## Rime speech recognition
+
+Use the [Rime recognizer](../crates/roomkit-providers-rime/README.md) for one
+utterance at a time. End each stream with local VAD or a final chunk.
+
+```python
+import os
+from roomkit_providers.stt.rime import RimeSTTConfig, RimeSTTProvider
+
+config = RimeSTTConfig(api_key=os.environ["RIME_API_KEY"], language="auto")
+stt = RimeSTTProvider(config)
+```
+
+Pass `language="fr-CA"` to `await stt.transcribe(audio, language="fr-CA")`
+to select French for one recording. The default without a language setting is
+English. Use `RimeSTTConfig.supported_languages()` for the 13 language codes.
+The default `written` mode works across the catalog. The service limits
+`tagged` to German, English, Spanish, French, Italian and Dutch. Indonesian
+requires `written`. When using detection, the service checks the mode against
+the detected language.
+
+Replace the previous partial as each hypothesis arrives. Commit only a final
+result. Catch `roomkit_providers.stt.STTError` for service errors and inspect
+`error_type`, `retryable` and the optional `request_id`. Close the recognizer
+with `await stt.close()` when finished.
+
 ## Voxtral speech recognition
 
 The Rust client sends audio to Mistral. Use one recognizer for

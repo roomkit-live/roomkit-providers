@@ -79,6 +79,7 @@ mod phonon_tts;
 mod polargrid;
 mod qwen;
 mod relay_buzz;
+mod rime_stt;
 mod sendgrid_email;
 mod sherpa_onnx_stt;
 mod sinch_sms;
@@ -194,6 +195,7 @@ pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
     super::stt::SttEntry::of::<meta_stt::Meta>(),
     super::stt::SttEntry::of::<deepgram_stt::Deepgram>(),
     super::stt::SttEntry::of::<gradium_stt::Gradium>(),
+    super::stt::SttEntry::of::<rime_stt::Rime>(),
     super::stt::SttEntry::of::<voxtral_stt::Voxtral>(),
     super::stt::SttEntry::of::<sherpa_onnx_stt::SherpaOnnx>(),
     super::stt::SttEntry::of::<inworld_stt::Inworld>(),

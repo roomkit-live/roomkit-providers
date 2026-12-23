@@ -8222,6 +8222,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-rime"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "hound",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-providers-client",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
+]
+
+[[package]]
 name = "roomkit-providers-sendgrid"
 version = "0.1.0-alpha.1"
 dependencies = [

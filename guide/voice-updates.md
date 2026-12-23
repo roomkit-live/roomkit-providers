@@ -6,6 +6,12 @@ local HTTP and WebSocket peers. They verify requests, event ordering and
 cancellation. Account access, audio quality and deployed model revisions
 need separate verification.
 
+## Upcoming Rime recognition support
+
+[Rime STT](../crates/roomkit-providers-rime/README.md) uses one connection per
+utterance. Use a local VAD for live input. The loopback tests cover detection,
+revised hypotheses, microphone failures and cancellation.
+
 ## Coverage
 
 | Service | What an application can use | Availability in 0.3.0 |

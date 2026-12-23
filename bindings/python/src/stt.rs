@@ -25,6 +25,7 @@ pub(crate) trait SttVendor {
     const LABEL: &'static str;
     const BUILD: Option<Builder>;
     const INLINE_AUDIO: bool = false;
+    const FLUSH_ON_INPUT_ERROR: bool = true;
     const REMOTE_AUDIO: bool = false;
     const LANGUAGES: &'static [&'static str] = &[];
 
@@ -38,6 +39,7 @@ pub(crate) struct SttEntry {
     label: &'static str,
     build: Option<Builder>,
     inline_audio: bool,
+    flush_on_input_error: bool,
     remote_audio: bool,
     languages: &'static [&'static str],
     failure: fn(&roomkit::ChannelError) -> Failure,
@@ -50,6 +52,7 @@ impl SttEntry {
             label: V::LABEL,
             build: V::BUILD,
             inline_audio: V::INLINE_AUDIO,
+            flush_on_input_error: V::FLUSH_ON_INPUT_ERROR,
             remote_audio: V::REMOTE_AUDIO,
             languages: V::LANGUAGES,
             failure: V::failure,
@@ -106,12 +109,13 @@ impl SttRecognizer {
         Ok(Self(Kept::new(provider), entry))
     }
 
-    fn streaming_capabilities(&self) -> PyResult<(bool, bool, bool)> {
+    fn streaming_capabilities(&self) -> PyResult<(bool, bool, bool, bool)> {
         let provider = self.provider()?;
         Ok((
             provider.supports_streaming(),
             provider.supports_speech_end(),
             provider.keeps_stream_across_turns(),
+            self.1.flush_on_input_error,
         ))
     }
 
@@ -325,6 +329,7 @@ impl SttInput {
 pub(crate) struct RecognitionFailure {
     code: Option<String>,
     error_type: Option<String>,
+    request_id: Option<String>,
 }
 
 impl std::fmt::Display for RecognitionFailure {
@@ -349,7 +354,23 @@ impl RecognitionFailure {
         code: Option<String>,
         error_type: Option<String>,
     ) -> Failure {
-        Failure::translated(error.with_source(Self { code, error_type }), Self::raise)
+        Self::with_request_id(error, code, error_type, None)
+    }
+
+    pub(crate) fn with_request_id(
+        error: ProviderError,
+        code: Option<String>,
+        error_type: Option<String>,
+        request_id: Option<String>,
+    ) -> Failure {
+        Failure::translated(
+            error.with_source(Self {
+                code,
+                error_type,
+                request_id,
+            }),
+            Self::raise,
+        )
     }
 
     fn raise(py: Python<'_>, error: &ProviderError) -> PyResult<PyErr> {
@@ -361,6 +382,7 @@ impl RecognitionFailure {
         if let Some(cause) = error.source().and_then(|e| e.downcast_ref::<Self>()) {
             attributes.set_item("code", &cause.code)?;
             attributes.set_item("error_type", &cause.error_type)?;
+            attributes.set_item("request_id", &cause.request_id)?;
         }
         Ok(PyErr::from_value(
             class.call((error.message.as_str(),), Some(&attributes))?,

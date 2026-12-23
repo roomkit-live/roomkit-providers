@@ -175,7 +175,7 @@ class StreamingProvider[C: Config](Provider[C]):
 
     def _configure_stream(self, config: C, installation_or_key: str) -> None:
         self._configure(config, installation_or_key)
-        self._streaming, self._speech_end, self._continuous = (
+        self._streaming, self._speech_end, self._continuous, self._flush_on_input_error = (
             self._recognizer().streaming_capabilities()
         )
 
@@ -213,6 +213,9 @@ class StreamingProvider[C: Config](Provider[C]):
                 output.close()
                 raise
             except Exception:
+                if not self._flush_on_input_error:
+                    output.close()
+                    raise
                 # Flush audio already accepted by the recognizer. The iterator
                 # delivers its last final before re-raising the microphone error.
                 await source.send(b"", 16000, 1, "pcm_s16le", True)

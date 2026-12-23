@@ -6,6 +6,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ### Speech recognition
 
+- [Rime STT](guide/python.md#rime-speech-recognition) supports 13 languages,
+  optional language detection and revised hypotheses in Rust and Python.
+  Python speech recognition errors now expose an optional `request_id`.
+
 - [Voxtral STT](guide/python.md#voxtral-speech-recognition) defaults to Mini 3.1
   for files and realtime audio in Rust and Python. Live sessions can handle
   multiple turns, flush late words and label speakers. Both endpoints accept

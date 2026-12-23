@@ -6675,6 +6675,7 @@ dependencies = [
  "roomkit-providers-postgres",
  "roomkit-providers-python-forms",
  "roomkit-providers-redis",
+ "roomkit-providers-rime",
  "roomkit-providers-sendgrid",
  "roomkit-providers-sherpa-onnx",
  "roomkit-providers-sinch",
@@ -6723,6 +6724,23 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "roomkit-providers-rime"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "hound",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-providers-client",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]
