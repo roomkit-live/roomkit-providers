@@ -67,6 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.12", "3.14"]
     steps:
@@ -109,8 +110,23 @@ jobs:
       # snapshot.
       - uses: ./.github/actions/setup-slang
       - run: make python-check
-      - if: matrix.python == '3.12'
-        run: make msrv-toolchain python-msrv
+
+  # The wheel and sdist tests can take most of their time budget. Check
+  # the binding on its minimum Rust version independently of those builds.
+  python-msrv:
+    name: Minimum supported Rust version for the Python binding
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - uses: ./.github/actions/setup-slang
+      - run: make msrv-toolchain python-msrv
 
   redis:
     name: Turn backend on Redis
