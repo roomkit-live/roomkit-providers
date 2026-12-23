@@ -1024,6 +1024,34 @@ Native code can terminate the process on incompatible graphs.
   complete passages and support batch previews. Whisper also accepts
   `task="translate"` to translate speech to English.
 
+For Qwen3-ASR, unpack the [pinned INT8 export](../crates/roomkit-providers-sherpa-onnx/README.md#qwen3-asr)
+and point `root` at the directory containing the three graphs and the
+tokenizer. Keep all four paths local and trusted.
+
+```python
+from pathlib import Path
+
+from roomkit_providers.stt.sherpa_onnx import SherpaOnnxSTTConfig, SherpaOnnxSTTProvider
+
+root = Path("sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25")
+config = SherpaOnnxSTTConfig(
+    mode="qwen3_asr",
+    conv_frontend=str(root / "conv_frontend.onnx"),
+    encoder=str(root / "encoder.int8.onnx"),
+    decoder=str(root / "decoder.int8.onnx"),
+    tokenizer=str(root / "tokenizer"),
+    language="",
+)
+stt = SherpaOnnxSTTProvider(config)
+```
+
+Pass `language=""` for automatic detection. The default for manually
+configured graphs is English. Use `await stt.transcribe(chunk, language="fr-CA")`
+to hint French for one passage, and `await stt.close()` after the last one.
+A language hint does not guarantee translation. Qwen3-ASR uses batch
+recognition. With a local VAD, set `stt_mode="batch"` on the voice channel
+to decode once at the end of each utterance.
+
 The CPU extra installs `sherpa-onnx-core==2.0.4`. For CUDA, install the base
 package and the [upstream CUDA wheel](https://k2-fsa.github.io/sherpa/onnx/cuda.html)
 for sherpa-onnx 2.0.4 in a separate environment. That wheel includes

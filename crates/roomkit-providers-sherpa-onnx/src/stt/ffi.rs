@@ -64,6 +64,7 @@ api! {
     offline: SherpaOnnxCreateOfflineRecognizer(*const sys::OfflineRecognizerConfig) -> *const Offline,
     free_offline: SherpaOnnxDestroyOfflineRecognizer(*const Offline),
     passage: SherpaOnnxCreateOfflineStream(*const Offline) -> *const OfflineStream,
+    passage_prompt: SherpaOnnxOfflineStreamSetOption(*const OfflineStream,Text,Text),
     free_passage: SherpaOnnxDestroyOfflineStream(*const OfflineStream),
     accept: SherpaOnnxAcceptWaveformOffline(*const OfflineStream,i32,*const f32,i32),
     transcribe: SherpaOnnxDecodeOfflineStream(*const Offline,*const OfflineStream),
@@ -108,17 +109,26 @@ impl Model {
         Ok(Self { api, handle })
     }
 
-    pub(super) fn transcribe(&self, rate: i32, samples: &[f32]) -> Result<String, ChannelError> {
+    pub(super) fn transcribe(
+        &self,
+        rate: i32,
+        samples: &[f32],
+        language: Option<&str>,
+    ) -> Result<String, ChannelError> {
         let Handle::Offline(ptr) = self.handle else {
             return Err("expected an offline model".into());
         };
         let n = i32::try_from(samples.len())?;
+        let prompt = language.map(CString::new).transpose()?;
         // SAFETY: this call owns the stream, the sample slice is valid for n
         // floats and the returned JSON is a separate, caller-owned allocation.
         unsafe {
             let stream = (self.api.passage)(ptr);
             if stream.is_null() {
                 return Err("cannot create offline stream".into());
+            }
+            if let Some(language) = prompt {
+                (self.api.passage_prompt)(stream, c"language".as_ptr(), language.as_ptr());
             }
             (self.api.accept)(stream, rate, samples.as_ptr(), n);
             (self.api.transcribe)(ptr, stream);
@@ -172,6 +182,8 @@ fn offline(api: &Api, cfg: &Options) -> Result<Handle, ChannelError> {
     let hint = CString::new(cfg.model_type.as_str())?;
     let language = CString::new(cfg.language.as_str())?;
     let task = CString::new(cfg.task.as_str())?;
+    let frontend = CString::new(cfg.conv_frontend.as_str())?;
+    let tokenizer = CString::new(cfg.tokenizer.as_str())?;
     // SAFETY: the C config contains only numbers and nullable pointers.
     let mut raw: sys::OfflineRecognizerConfig = unsafe { std::mem::zeroed() };
     raw.feat_config = sys::FeatureConfig {
@@ -197,6 +209,22 @@ fn offline(api: &Api, cfg: &Options) -> Result<Handle, ChannelError> {
             model.whisper.decoder = decoder.as_ptr();
             model.whisper.language = language.as_ptr();
             model.whisper.task = task.as_ptr();
+        }
+        Mode::Qwen3Asr => {
+            raw.feat_config.feature_dim = 128;
+            model.qwen3_asr = sys::OfflineQwen3ASRModelConfig {
+                conv_frontend: frontend.as_ptr(),
+                encoder: encoder.as_ptr(),
+                decoder: decoder.as_ptr(),
+                tokenizer: tokenizer.as_ptr(),
+                // Match the default decoding settings of Sherpa 2.0.4.
+                max_total_len: 512,
+                max_new_tokens: 128,
+                temperature: 1e-6,
+                top_p: 0.8,
+                seed: 42,
+                hotwords: std::ptr::null(),
+            };
         }
         Mode::Moonshine => {
             model.moonshine.encoder = encoder.as_ptr();

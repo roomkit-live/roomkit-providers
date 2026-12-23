@@ -69,7 +69,7 @@ same take. [Upstream model and enrollment behavior](https://k2-fsa.github.io/she
 `SherpaOnnxSttProvider::new` still checks the four SHA-256 digests in a
 streaming export before opening it. For trusted local paths, use
 `SherpaOnnxSttProvider::from_options` with `SherpaOnnxSttOptions`.
-Set `mode` to `Whisper` or `Moonshine` for offline recognition. For
+Set `mode` to `Whisper`, `Moonshine` or `Qwen3Asr` for offline recognition. For
 Parakeet TDT, keep `Transducer` and set `model_type` to
 `"nemo_transducer"`. These recognizers load the model on warmup or
 first use. Never let a remote request select model or library files.
@@ -78,6 +78,37 @@ The default `linked` feature provides the linked runtime and other speech
 stages. The Python package builds only the STT interface, opens the
 installed 2.0.4 C library with `with_runtime` and shares the same decoder.
 See the [CPU and CUDA installation guide](../../guide/python.md#sherpa-onnx-speech-recognition).
+
+### Qwen3-ASR
+
+Use the [Qwen3-ASR 0.6B INT8 export](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2).
+Its SHA-256 is `393f8a14e2f5fb96746aaab342997a40641001fbd5bf9592a080a8329178ee96`.
+Keep the tokenizer directory beside the three ONNX files. Given the
+unpacked directory `root` and a PCM16 `AudioChunk` called `audio`,
+
+```rust
+use roomkit::voice::{SttAudio, SttProvider};
+use roomkit_providers_sherpa_onnx::{
+    SherpaOnnxSttMode, SherpaOnnxSttOptions, SherpaOnnxSttProvider,
+};
+
+let stt = SherpaOnnxSttProvider::from_options(SherpaOnnxSttOptions {
+    mode: SherpaOnnxSttMode::Qwen3Asr,
+    encoder: format!("{root}/encoder.int8.onnx"),
+    decoder: format!("{root}/decoder.int8.onnx"),
+    conv_frontend: format!("{root}/conv_frontend.onnx"),
+    tokenizer: format!("{root}/tokenizer"),
+    language: String::new(),
+    ..Default::default()
+})?;
+let result = stt.transcribe(SttAudio::Chunk(audio), Some("fr-CA")).await?;
+stt.close().await?;
+```
+
+An empty language requests automatic detection. A hint applies to one
+passage. The model can still return the original language. This mode
+produces a complete transcript per passage. Select batch mode with a
+local VAD to run inference once per utterance.
 
 ## French speech recognition
 

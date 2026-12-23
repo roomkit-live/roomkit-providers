@@ -16,6 +16,9 @@ pub enum SherpaOnnxSttMode {
     Whisper,
     /// Offline Moonshine v2 with a merged decoder.
     Moonshine,
+    /// Offline Qwen3-ASR with a convolutional frontend and tokenizer directory.
+    #[serde(rename = "qwen3_asr")]
+    Qwen3Asr,
 }
 
 /// Paths to trusted local files and recognizer options. No model is downloaded.
@@ -24,7 +27,7 @@ pub enum SherpaOnnxSttMode {
 pub struct SherpaOnnxSttOptions {
     /// Model family.
     pub mode: SherpaOnnxSttMode,
-    /// Token table.
+    /// Token table for recognizers other than Qwen3-ASR.
     pub tokens: String,
     /// Encoder graph.
     pub encoder: String,
@@ -34,7 +37,11 @@ pub struct SherpaOnnxSttOptions {
     pub joiner: String,
     /// A nonempty transducer hint (e.g. `nemo_transducer`) selects batch decoding.
     pub model_type: String,
-    /// Whisper language, empty for automatic detection.
+    /// Qwen3-ASR convolutional frontend graph.
+    pub conv_frontend: String,
+    /// Qwen3-ASR tokenizer directory.
+    pub tokenizer: String,
+    /// Whisper or Qwen3-ASR language, empty for automatic detection.
     pub language: String,
     /// Optional language prompt for an online model, overridable per stream.
     pub stream_language: String,
@@ -67,6 +74,8 @@ impl Default for SherpaOnnxSttOptions {
             decoder: String::new(),
             joiner: String::new(),
             model_type: String::new(),
+            conv_frontend: String::new(),
+            tokenizer: String::new(),
             language: "en".into(),
             stream_language: String::new(),
             task: "transcribe".into(),
@@ -104,25 +113,37 @@ impl SherpaOnnxSttOptions {
         {
             return Err("invalid Sherpa-ONNX recognition settings".into());
         }
+        self.passage_language(None)?;
         Ok(())
     }
 
+    pub(super) fn passage_language(
+        &self,
+        hint: Option<&str>,
+    ) -> Result<Option<&'static str>, ChannelError> {
+        if self.mode == SherpaOnnxSttMode::Qwen3Asr {
+            return super::qwen3::language(hint.unwrap_or(&self.language));
+        }
+        Ok(None)
+    }
+
     pub(super) fn check_files(&self) -> Result<(), ChannelError> {
-        for (name, path) in [
-            ("encoder", &self.encoder),
-            ("decoder", &self.decoder),
-            ("tokens", &self.tokens),
-            ("joiner", &self.joiner),
-        ] {
-            if name == "joiner" && self.mode != SherpaOnnxSttMode::Transducer {
-                continue;
+        check_file("encoder", Path::new(&self.encoder))?;
+        check_file("decoder", Path::new(&self.decoder))?;
+        if self.mode == SherpaOnnxSttMode::Qwen3Asr {
+            check_file("conv_frontend", Path::new(&self.conv_frontend))?;
+            let directory = Path::new(&self.tokenizer);
+            if !directory.is_dir() {
+                return Err("missing Sherpa-ONNX tokenizer directory".into());
             }
-            if !Path::new(path)
-                .metadata()
-                .is_ok_and(|m| m.is_file() && m.len() > 0)
-            {
-                return Err(format!("missing or empty Sherpa-ONNX {name} file").into());
+            for file in ["vocab.json", "merges.txt", "tokenizer_config.json"] {
+                check_file(file, &directory.join(file))?;
             }
+            return Ok(());
+        }
+        check_file("tokens", Path::new(&self.tokens))?;
+        if self.mode == SherpaOnnxSttMode::Transducer {
+            check_file("joiner", Path::new(&self.joiner))?;
         }
         Ok(())
     }
@@ -143,4 +164,11 @@ impl SherpaOnnxSttOptions {
             ..Self::default()
         })
     }
+}
+
+fn check_file(name: &str, path: &Path) -> Result<(), ChannelError> {
+    if !path.metadata().is_ok_and(|m| m.is_file() && m.len() > 0) {
+        return Err(format!("missing or empty Sherpa-ONNX {name} file").into());
+    }
+    Ok(())
 }

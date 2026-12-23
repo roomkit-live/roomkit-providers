@@ -6,6 +6,7 @@ pub use config::SherpaOnnxSttConfig;
 mod decoder;
 mod ffi;
 mod options;
+mod qwen3;
 pub use options::{SherpaOnnxSttMode, SherpaOnnxSttOptions};
 #[cfg(feature = "linked")]
 mod model;
@@ -198,7 +199,8 @@ impl SttProvider for SherpaOnnxSttProvider {
         self.options.online()
     }
     fn supports_language_override(&self) -> bool {
-        self.options.online() && !self.options.stream_language.is_empty()
+        self.options.mode == SherpaOnnxSttMode::Qwen3Asr
+            || (self.options.online() && !self.options.stream_language.is_empty())
     }
     fn supports_speech_end(&self) -> bool {
         self.options.online() && self.options.enable_endpoint_detection
@@ -251,12 +253,17 @@ impl SttProvider for SherpaOnnxSttProvider {
             };
             validate(&chunk, self.verified_export())?;
             if !self.options.online() {
+                let prompt = self.options.passage_language(language)?;
                 let model = self.model().await?;
                 if chunk.data.is_empty() {
                     return Ok(TranscriptionResult::new(""));
                 }
                 let text = tokio::task::spawn_blocking(move || {
-                    model.transcribe(i32::try_from(chunk.sample_rate)?, &decoder::samples(&chunk))
+                    model.transcribe(
+                        i32::try_from(chunk.sample_rate)?,
+                        &decoder::samples(&chunk),
+                        prompt,
+                    )
                 })
                 .await??;
                 return Ok(TranscriptionResult::new(text.trim()));

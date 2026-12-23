@@ -6,6 +6,13 @@ User-visible changes in the Python package and Rust workspace.
 
 ### Local models
 
+- [Qwen3-ASR](crates/roomkit-providers-sherpa-onnx/README.md#qwen3-asr)
+  runs locally in the Rust and Python Sherpa-ONNX providers. Supply the
+  three ONNX graphs and tokenizer directory. Each passage can use automatic
+  language detection or its own language hint.
+- Rust applications with exhaustive matches on `SherpaOnnxSttMode` must
+  handle `Qwen3Asr`. Include `conv_frontend` and `tokenizer` in explicit
+  `SherpaOnnxSttOptions` literals or use `..Default::default()`.
 - [Managed llama.cpp](crates/roomkit-providers-llamacpp/README.md) installs v1.2.0
   (build b13368) and loads newer architectures such as Qwen4-35B-A3B. Glimmer 1.5
   uses b13656 for its updated tool-call parser. Upstream no longer ships Intel Mac

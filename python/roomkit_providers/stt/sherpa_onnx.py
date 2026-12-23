@@ -18,12 +18,14 @@ class SherpaOnnxSTTConfig(LocalConfig, vendor="sherpa_onnx", extra="forbid"):
     local_model_kind: ClassVar[str] = "sherpa-onnx-stt"
     _runtime_version: ClassVar[str] = "2.0.4"
     _service_name: ClassVar[str] = "SherpaOnnxSTT"
-    mode: Literal["transducer", "whisper", "moonshine"] = "transducer"
+    mode: Literal["transducer", "whisper", "moonshine", "qwen3_asr"] = "transducer"
     tokens: str = ""
     encoder: str = ""
     decoder: str = ""
     joiner: str = ""
     model_type: str = ""
+    conv_frontend: str = ""
+    tokenizer: str = ""
     language: str = "en"
     stream_language: str = ""
     task: Literal["transcribe", "translate"] = "transcribe"
@@ -42,6 +44,7 @@ class SherpaOnnxSTTProvider(
 ):
     """Stream a transducer or transcribe complete PCM passages locally.
 
-    A transducer with a model_type hint, Whisper and Moonshine use offline
-    recognition. The runtime loads the graphs on warmup or first use.
+    A transducer with a model_type hint, Whisper, Moonshine and Qwen3-ASR
+    use offline recognition. For Qwen3-ASR set language="" for automatic
+    detection or pass a language per utterance. Graphs load on first use.
     """

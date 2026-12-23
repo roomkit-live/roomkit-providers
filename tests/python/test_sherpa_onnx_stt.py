@@ -29,6 +29,14 @@ class Configuration(unittest.TestCase):
         self.assertTrue(config.enable_endpoint_detection)
         self.assertEqual(SherpaOnnxSTTConfig(provider="cuda").provider, "cuda")
 
+    def test_qwen3_uses_a_frontend_and_tokenizer_directory(self):
+        config = SherpaOnnxSTTConfig(
+            mode="qwen3_asr", conv_frontend="front.onnx", tokenizer="tokenizer", language="fr"
+        )
+        self.assertEqual(config.conv_frontend, "front.onnx")
+        self.assertEqual(config.tokenizer, "tokenizer")
+        self.assertEqual(config.tokens, "")
+
     def test_settings_cannot_select_the_library(self):
         for options in (
             {"library": "alternate.so"},
@@ -54,6 +62,21 @@ class Configuration(unittest.TestCase):
 
 
 class Recognition(unittest.IsolatedAsyncioTestCase):
+    async def test_qwen3_checks_each_language_before_loading_the_model(self):
+        config = SherpaOnnxSTTConfig(mode="qwen3_asr", language="")
+        try:
+            provider = SherpaOnnxSTTProvider(config)
+        except ImportError as error:
+            self.skipTest(str(error))
+        self.addAsyncCleanup(provider.close)
+        self.assertFalse(provider.supports_streaming)
+        self.assertTrue(provider.supports_language_override)
+        audio = AudioChunk(data=b"\x00\x00")
+        with self.assertRaisesRegex(ValueError, "Qwen3-ASR language"):
+            await provider.transcribe(audio, language="xx")
+        with self.assertRaisesRegex(ProviderError, "encoder"):
+            await provider.transcribe(audio, language="fr-CA")
+
     async def test_offline_mode_and_lazy_loading(self):
         try:
             provider = SherpaOnnxSTTProvider(SherpaOnnxSTTConfig(mode="moonshine"))

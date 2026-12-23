@@ -87,6 +87,7 @@ async fn offline_recognizers_refuse_streaming_without_opening_graphs() -> Result
     for config in [
         r#"{"mode":"whisper"}"#,
         r#"{"mode":"moonshine"}"#,
+        r#"{"mode":"qwen3_asr"}"#,
         r#"{"model_type":"nemo_transducer"}"#,
     ] {
         let options: SherpaOnnxSttOptions = serde_json::from_str(config)?;
@@ -147,4 +148,67 @@ fn online_settings_control_stream_lifetime_and_preserve_defaults() -> Result<(),
         SherpaOnnxSttProvider::with_runtime(SherpaOnnxSttOptions::default(), "lib.so").is_err()
     );
     Ok(())
+}
+
+#[tokio::test]
+async fn qwen_accepts_a_language_per_passage_and_checks_paths_before_inference()
+-> Result<(), ChannelError> {
+    use roomkit_providers_sherpa_onnx::SherpaOnnxSttOptions;
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
+    let options: SherpaOnnxSttOptions = serde_json::from_value(serde_json::json!({
+        "mode": "qwen3_asr", "language":"fr-CA", "encoder":file, "decoder":file
+    }))?;
+    let provider = SherpaOnnxSttProvider::from_options(options.clone())?;
+    assert!(provider.supports_language_override());
+    assert!(
+        provider
+            .warmup()
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("conv_frontend")
+    );
+    let mut options = options;
+    options.conv_frontend = file.into();
+    let provider = SherpaOnnxSttProvider::from_options(options.clone())?;
+    assert!(
+        provider
+            .warmup()
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("tokenizer")
+    );
+    options.language = "xx".into();
+    assert!(SherpaOnnxSttProvider::from_options(options).is_err());
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "requires SHERPA_QWEN3_DIR, SHERPA_STT_TEST_PCM, SHERPA_STT_LANGUAGE and SHERPA_STT_EXPECTED"]
+async fn qwen_decodes_a_local_passage_with_and_without_a_language() -> Result<(), ChannelError> {
+    use roomkit_providers_sherpa_onnx::{SherpaOnnxSttMode, SherpaOnnxSttOptions};
+    let root = env::var("SHERPA_QWEN3_DIR")?;
+    let path = |file: &str| format!("{root}/{file}");
+    let stt = SherpaOnnxSttProvider::from_options(SherpaOnnxSttOptions {
+        mode: SherpaOnnxSttMode::Qwen3Asr,
+        conv_frontend: path("conv_frontend.onnx"),
+        encoder: path("encoder.int8.onnx"),
+        decoder: path("decoder.int8.onnx"),
+        tokenizer: path("tokenizer"),
+        language: String::new(),
+        ..Default::default()
+    })?;
+    let chunk = AudioChunk::new(fs::read(env::var("SHERPA_STT_TEST_PCM")?)?.into());
+    let expected = env::var("SHERPA_STT_EXPECTED")?;
+    let hint = env::var("SHERPA_STT_LANGUAGE")?;
+    stt.warmup().await?;
+    for language in [None, Some(hint.as_str())] {
+        let result = stt
+            .transcribe(SttAudio::Chunk(chunk.clone()), language)
+            .await?;
+        assert_eq!(result.text, expected);
+        assert!(result.is_final);
+    }
+    stt.close().await
 }
