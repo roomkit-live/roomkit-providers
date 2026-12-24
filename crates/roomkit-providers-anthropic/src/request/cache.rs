@@ -24,11 +24,13 @@ pub(super) fn put(object: &mut Value, key: &str, value: Value) {
 /// of it; `system`, which becomes a block to carry its mark; and the last
 /// two of `messages` that hold a block to mark, each on its last such
 /// block. A text becomes a block to carry its mark; an empty one, and a
-/// message of reasoning alone, are passed over.
+/// message of reasoning alone, are passed over. So is the last message when
+/// it is `volatile`: no later request reads again what its mark would write.
 pub(super) fn mark(
     tools: Option<&mut [Value]>,
     system: Option<&mut Value>,
     messages: &mut [Value],
+    volatile: bool,
 ) {
     let marker = || json!({"type": "ephemeral"});
     let shown = tools.into_iter().flatten();
@@ -42,7 +44,7 @@ pub(super) fn mark(
         *system = json!([{"type": "text", "text": text, "cache_control": marker()}]);
     }
     let mut count = 0;
-    for message in messages.iter_mut().rev() {
+    for message in messages.iter_mut().rev().skip(usize::from(volatile)) {
         if count == MARKED_MESSAGES {
             break;
         }

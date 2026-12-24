@@ -8,7 +8,7 @@ use roomkit_ai::{
 use serde_json::{Value, json};
 
 use super::support::{KEY, body_of, hello, official, tool};
-use crate::{AnthropicConfig, set_single_tool_call};
+use crate::{AnthropicConfig, set_single_tool_call, set_volatile_message};
 
 /// The configuration for `model` on Anthropic's own endpoint, without the
 /// cache marks.
@@ -430,6 +430,59 @@ fn deferred_tools_and_fragments_match_python_defaults() {
     assert_eq!((delta.index, delta.arguments_delta.as_str()), (0, ""));
     // The key is the placeholder every test configures.
     assert_eq!(official("claude-opus-5-5").api_key, KEY);
+}
+
+#[test]
+fn a_volatile_message_carries_no_cache_mark_and_the_ones_before_it_do() {
+    let marked = json!({"type": "ephemeral"});
+    let mut request = hello();
+    request.system_prompt = Some("system".to_owned());
+    request.tools.push(tool("lookup"));
+    for text in ["earlier", "preferences"] {
+        request.messages.push(AiMessage::new(AiRole::User, text));
+    }
+    let picture = AiImagePart::new("data:image/png;base64,QQ==");
+    let screen = vec![
+        AiContentPart::Text(AiTextPart::new("Open it")),
+        AiContentPart::Image(picture),
+    ];
+    request.messages.push(AiMessage::new(AiRole::User, screen));
+    let render = |request: &AiContext| body_of(official("claude-opus-5-6"), request);
+    let marks = |body: &Value| -> Vec<bool> {
+        let messages = body["messages"].as_array().unwrap();
+        let marks = messages
+            .iter()
+            .map(|message| message.to_string().contains("cache_control"));
+        marks.collect()
+    };
+    let usual = render(&request);
+    assert_eq!(marks(&usual), [false, false, true, true]);
+
+    set_volatile_message(&mut request, true);
+    let body = render(&request);
+    assert_eq!(marks(&body), [false, true, true, false]);
+    assert_eq!(body["system"][0]["cache_control"], marked);
+    assert_eq!(body["tools"][0]["cache_control"], marked);
+    // The model reads the same thing, and the option stays here.
+    let unmarked = |body: &Value| {
+        let mark = r#","cache_control":{"type":"ephemeral"}"#;
+        let leading = r#""cache_control":{"type":"ephemeral"},"#;
+        body.to_string().replace(leading, "").replace(mark, "")
+    };
+    assert_eq!(
+        unmarked(&body["messages"][3]),
+        unmarked(&usual["messages"][3])
+    );
+    assert!(body.get("metadata").is_none());
+
+    // A request with that message alone keeps the tools and the prompt.
+    request.messages.drain(..3);
+    let body = render(&request);
+    assert_eq!(marks(&body), [false]);
+    assert_eq!(body.to_string().matches("cache_control").count(), 2);
+
+    set_volatile_message(&mut request, false);
+    assert_eq!(marks(&render(&request)), [true]);
 }
 
 #[test]

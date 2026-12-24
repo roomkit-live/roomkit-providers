@@ -24,6 +24,25 @@ pub fn set_single_tool_call(request: &mut AiContext, single: bool) {
     metadata.insert(SINGLE_TOOL_CALL.into(), single.into());
 }
 
+const VOLATILE_MESSAGE: &str = "anthropic.messages.volatile_message";
+
+/// Leave the last message of this request out of Anthropic's prompt cache,
+/// for a caller that replaces it in the next request, such as one that sends
+/// a new picture of a screen each time. Writing to the cache costs more than
+/// plain input, and nothing would read that message again. The tools, the
+/// system prompt and the messages before it stay cached. By default the last
+/// message is cached too, which a conversation that grows reads again.
+pub fn set_volatile_message(request: &mut AiContext, volatile: bool) {
+    let metadata = &mut request.metadata;
+    metadata.insert(VOLATILE_MESSAGE.into(), volatile.into());
+}
+
+/// Whether `option` is on in the request's metadata.
+fn asks(request: &AiContext, option: &str) -> bool {
+    let value = request.metadata.get(option);
+    value.and_then(Value::as_bool).unwrap_or(false)
+}
+
 /// What a request is written for: the configuration, and what the provider
 /// knows of the model and of the endpoint.
 pub(crate) struct Asked<'p> {
@@ -60,7 +79,13 @@ impl Asked<'_> {
         let prompt = request.system_prompt.as_deref();
         let mut system = prompt.filter(|prompt| !prompt.is_empty()).map(Value::from);
         if self.config.enable_prompt_caching {
-            cache::mark(tools.as_deref_mut(), system.as_mut(), &mut messages);
+            let volatile = asks(request, VOLATILE_MESSAGE);
+            cache::mark(
+                tools.as_deref_mut(),
+                system.as_mut(),
+                &mut messages,
+                volatile,
+            );
         }
         let effort = reasoning::effort(request, self.entry);
 
@@ -80,8 +105,7 @@ impl Asked<'_> {
         if let Some(tools) = tools {
             body.insert("tools".to_owned(), tools.into());
             // The API refuses a choice of tool on a request without tools.
-            let single = request.metadata.get(SINGLE_TOOL_CALL);
-            if single.and_then(Value::as_bool).unwrap_or(false) {
+            if asks(request, SINGLE_TOOL_CALL) {
                 let choice = json!({"type": "auto", "disable_parallel_tool_use": true});
                 body.insert("tool_choice".to_owned(), choice);
             }

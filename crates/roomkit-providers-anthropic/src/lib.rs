@@ -9,6 +9,8 @@
 //!   the same defaults and the same JSON form.
 //! - [`set_single_tool_call`]: asks for one tool call at most in the answer
 //!   to a request.
+//! - [`set_volatile_message`]: leaves the last message of a request out of the
+//!   prompt cache.
 //!
 //! Every generation is asked as a stream, a whole answer too. A stream is
 //! pulled: nothing is sent before it is polled, and dropping it stops the
@@ -50,4 +52,4 @@ pub use provider::Anthropic;
 #[cfg(feature = "replay")]
 #[doc(hidden)]
 pub use provider::ReplayWaits;
-pub use request::set_single_tool_call;
+pub use request::{set_single_tool_call, set_volatile_message};

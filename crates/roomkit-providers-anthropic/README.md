@@ -83,7 +83,11 @@ SDK writes them: `max_tokens`, `messages`, `model`, `output_config`,
   the request turns thinking off, which takes no such option.
 - **Prompt caching.** Unless the configuration turns it off, four marks at
   most: the last tool shown, the system prompt, and the last two messages
-  that hold a block to mark.
+  that hold a block to mark. A conversation that grows reads them again.
+  `set_volatile_message(&mut context, true)` leaves the last message of that
+  request unmarked, for a caller that replaces it each time, such as with a
+  new picture of a screen: a cache write costs more than plain input, and
+  nothing would read it again.
 - **The key.** The configuration's, in `x-api-key`, or the key the request
   carries for itself under `api_key` in its metadata, a text that is not
   empty: it goes in that request's header alone, and no request leaves its
