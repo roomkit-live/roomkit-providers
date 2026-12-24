@@ -10,6 +10,12 @@ User-visible changes in the Python package and Rust workspace.
 
 ### Speech synthesis
 
+- Python can now use the Rust ElevenLabs and Gradium synthesizers.
+  ElevenLabs attaches request IDs to the history of each session.
+  Gradium supports the voice catalogue, synthesis settings, file and
+  streaming output, full scripts, live dialogues and timed word events.
+  The dialogue socket keeps responding while a listener plays buffered audio.
+
 - Use Pocket voice exports and offline VITS, Kokoro or Kitten models from
   Python. They share the optional Sherpa-ONNX 2.0.4 runtime with STT.
   Pocket now takes a prepared model directory and named voice. Select the

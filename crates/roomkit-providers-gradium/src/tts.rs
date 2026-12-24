@@ -5,6 +5,7 @@ use futures_util::{
     StreamExt, TryStreamExt,
     stream::{self, BoxStream},
 };
+use roomkit::voice::{VoiceInfo, filter_voices};
 use roomkit::{
     ChannelError,
     model::AudioContent,
@@ -15,7 +16,9 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use tokio::time::{Instant, sleep_until};
 
+mod catalog;
 mod dialogue;
+mod output;
 pub use dialogue::GradiumDialogueEvent;
 
 const DRAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
@@ -31,6 +34,9 @@ pub struct GradiumTtsProvider {
     rate: u32,
     turn_gap: Option<u8>,
     padding_bonus: Option<f64>,
+    output: output::Output,
+    settings: serde_json::Map<String, Value>,
+    voices: tokio::sync::OnceCell<Vec<VoiceInfo>>,
 }
 
 impl GradiumTtsProvider {
@@ -41,6 +47,7 @@ impl GradiumTtsProvider {
     #[doc(hidden)]
     pub fn point_at(&mut self, peer: std::net::SocketAddr) -> Result<(), ChannelError> {
         self.url = wire::loopback(peer, "tts")?;
+        self.voices.take();
         Ok(())
     }
 
@@ -50,21 +57,24 @@ impl GradiumTtsProvider {
     /// Returns an error for an invalid region or unsupported output format.
     pub fn new(config: GradiumTtsConfig) -> Result<Self, ChannelError> {
         let url = wire::endpoint(&config.region, "tts")?;
-        let rate = match config.output_format.as_str() {
-            "pcm" => 48_000,
-            fmt => fmt
-                .strip_prefix("pcm_")
-                .and_then(|n| n.parse().ok())
-                .filter(|&n| wire::pcm_rate(n))
-                .ok_or("Gradium conversational synthesis requires a supported PCM format")?,
-        };
+        let output = output::Output::parse(&config.output_format)?;
         Ok(Self {
             config,
             url,
-            rate,
+            rate: output.rate,
+            output,
+            settings: serde_json::Map::new(),
+            voices: tokio::sync::OnceCell::new(),
             turn_gap: None,
             padding_bonus: None,
         })
+    }
+
+    /// Additional JSON parameters for single-speaker synthesis.
+    #[must_use]
+    pub fn with_settings(mut self, settings: serde_json::Map<String, Value>) -> Self {
+        self.settings = settings;
+        self
     }
 
     async fn connect(&self, setup: &Value) -> Result<Socket, ChannelError> {
@@ -87,14 +97,26 @@ impl GradiumTtsProvider {
             } else {
                 "voice_id"
             };
-            let setup = json!({"type":"setup", "model_name":c.model_name,
-                "output_format":c.output_format,(voice_key):voice});
+            let output = if c.output_format == "wav" {
+                "pcm"
+            } else {
+                &c.output_format
+            };
+            let mut setup = json!({"type":"setup", "model_name":c.model_name,
+                "output_format":output,(voice_key):voice});
+            if !self.settings.is_empty() {
+                setup
+                    .as_object_mut()
+                    .ok_or("invalid Gradium setup")?
+                    .insert("json_config".into(), Value::Object(self.settings.clone()));
+            }
             let socket = self.connect(&setup).await?;
             let rate = self.rate;
             let session = Session {
                 socket,
                 text,
                 rate,
+                format: self.output.format,
                 pending: String::new(),
                 sent_eos: false,
                 finished: false,
@@ -111,6 +133,7 @@ struct Session<'a> {
     socket: Socket,
     text: Text<'a>,
     rate: u32,
+    format: &'static str,
     pending: String,
     sent_eos: bool,
     finished: bool,
@@ -162,7 +185,11 @@ impl Session<'_> {
     fn audio(&mut self, evt: &Value) -> Result<Option<AudioChunk>, ChannelError> {
         let bytes = match evt["type"].as_str() {
             Some("audio") => {
-                let data = pcm(evt)?;
+                let data = if self.format == "pcm_s16le" {
+                    pcm(evt)?
+                } else {
+                    decode(evt)?
+                };
                 if data.is_empty() {
                     return Ok(None);
                 }
@@ -182,23 +209,38 @@ impl Session<'_> {
         };
         let mut chunk = AudioChunk::new(bytes);
         chunk.sample_rate = self.rate;
+        self.format.clone_into(&mut chunk.format);
         chunk.is_final = self.finished;
         Ok(Some(chunk))
     }
 }
 
-fn pcm(evt: &Value) -> Result<Bytes, ChannelError> {
+fn decode(evt: &Value) -> Result<Bytes, ChannelError> {
     let b64 = evt["audio"]
         .as_str()
         .ok_or("Gradium audio message has no audio")?;
-    let data = STANDARD.decode(b64)?;
+    Ok(Bytes::from(STANDARD.decode(b64)?))
+}
+fn pcm(evt: &Value) -> Result<Bytes, ChannelError> {
+    let data = decode(evt)?;
     if !data.len().is_multiple_of(2) {
         return Err("Gradium returned an incomplete PCM sample".into());
     }
-    Ok(Bytes::from(data))
+    Ok(data)
 }
 
 impl TtsProvider for GradiumTtsProvider {
+    fn list_voices<'a>(
+        &'a self,
+        language: Option<&'a str>,
+        gender: Option<&'a str>,
+        query: Option<&'a str>,
+    ) -> VoiceFuture<'a, Vec<VoiceInfo>> {
+        Box::pin(async move {
+            let voices = self.voices.get_or_try_init(|| self.lookup()).await?;
+            Ok(filter_voices(voices.clone(), language, gender, query))
+        })
+    }
     fn max_dialogue_speakers(&self) -> usize {
         3
     }
@@ -265,15 +307,27 @@ impl TtsProvider for GradiumTtsProvider {
     ) -> VoiceFuture<'a, AudioContent> {
         Box::pin(async move {
             let mut input = self.synthesize_stream(text, voice, None);
+            if self.config.output_format == "wav" {
+                return roomkit_providers_speech::collect_wav(input, text).await;
+            }
             let mut data = Vec::new();
             while let Some(chunk) = input.try_next().await? {
                 data.extend_from_slice(&chunk.data);
             }
+            let mime = self.output.mime;
             let mut result =
-                AudioContent::new(format!("data:audio/pcm;base64,{}", STANDARD.encode(&data)))?;
-            result.mime_type = "audio/pcm".into();
+                AudioContent::new(format!("data:{mime};base64,{}", STANDARD.encode(&data)))?;
+            result.mime_type = mime.into();
             result.transcript = Some(text.to_owned());
-            let samples = u64::try_from(data.len() / 2)?;
+            if self.output.format == "opus" {
+                return Ok(result);
+            }
+            let width = if self.output.format == "pcm_s16le" {
+                2
+            } else {
+                1
+            };
+            let samples = u64::try_from(data.len() / width)?;
             let rate = u64::from(self.rate);
             let duration = std::time::Duration::from_secs(samples / rate)
                 + std::time::Duration::from_nanos((samples % rate) * 1_000_000_000 / rate);

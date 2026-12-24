@@ -1,6 +1,5 @@
 //! Full-Duplex TTS. One WebSocket holds the whole cast and script.
 use super::{Audio, DRAIN_TIMEOUT, GradiumTtsProvider};
-use crate::wire;
 use futures_util::{
     StreamExt, TryStreamExt,
     stream::{self, BoxStream},
@@ -9,12 +8,13 @@ use roomkit::{
     ChannelError,
     voice::{AudioChunk, DialogueTurn, check_dialogue},
 };
-use roomkit_providers_client::realtime::Socket;
 use serde_json::json;
 use std::collections::BTreeMap;
 use tokio::time::{Instant, sleep_until};
 
+mod connection;
 mod event;
+use connection::Connection;
 pub use event::GradiumDialogueEvent;
 
 type Voices = BTreeMap<String, String>;
@@ -115,8 +115,30 @@ impl GradiumTtsProvider {
                         .ok_or("Gradium dialogue requires a voice ID for each speaker")
                 })
                 .collect::<Result<Vec<_>, _>>()?;
+            if self.output.format != "pcm_s16le" {
+                return Err("Gradium dialogue requires PCM or WAV".into());
+            }
             let (first, others) = ids.split_first().ok_or("Missing dialogue voices")?;
-            let mut options = serde_json::Map::new();
+            let mut options = self.settings.clone();
+            if options
+                .get("only_audio")
+                .and_then(serde_json::Value::as_bool)
+                == Some(true)
+            {
+                return Err("Gradium dialogue requires JSON messages".into());
+            }
+            if options
+                .get("turn_gap")
+                .is_some_and(|v| v.as_u64().is_none_or(|n| n > 250))
+            {
+                return Err("invalid Gradium turn_gap".into());
+            }
+            if options
+                .get("padding_bonus")
+                .is_some_and(|v| v.as_f64().is_none_or(|n| !(-2.0..=5.0).contains(&n)))
+            {
+                return Err("invalid Gradium padding_bonus".into());
+            }
             options.insert("separate_output_streams".into(), json!(separate));
             if let Some(gap) = self.turn_gap {
                 options.insert("turn_gap".into(), json!(gap));
@@ -129,7 +151,7 @@ impl GradiumTtsProvider {
                 "json_config":options});
             let socket = self.connect(&setup).await?;
             let session = Session {
-                socket,
+                socket: Connection::start(socket),
                 turns,
                 names,
                 rate: self.rate,
@@ -164,7 +186,7 @@ pub(super) fn mix(events: Events<'_>, rate: u32) -> Audio<'_> {
 }
 
 struct Session<'a> {
-    socket: Socket,
+    socket: Connection,
     turns: Turns<'a>,
     names: Vec<&'a str>,
     rate: u32,
@@ -193,17 +215,15 @@ impl Session<'_> {
             } else {
                 turn.text
             };
-            wire::write(
-                &mut self.socket,
-                &json!({"type":"text","speaker_id":speaker,"text":text}),
-            )
-            .await?;
+            self.socket
+                .write(json!({"type":"text","speaker_id":speaker,"text":text}))
+                .await?;
             self.previous = Some(speaker);
         } else {
             if self.previous.is_none() {
                 return Err("Empty dialogue".into());
             }
-            wire::write(&mut self.socket, &json!({"type":"end_of_stream"})).await?;
+            self.socket.write(json!({"type":"end_of_stream"})).await?;
             self.drain = Some(Instant::now() + DRAIN_TIMEOUT);
         }
         Ok(())
@@ -212,7 +232,7 @@ impl Session<'_> {
     async fn next(mut self) -> Result<Option<(GradiumDialogueEvent, Self)>, ChannelError> {
         loop {
             let msg = tokio::select! {
-                message=wire::receive(&mut self.socket)=>message?,
+                message=self.socket.receive()=>message?,
                 line=self.turns.try_next(), if self.drain.is_none()=>{self.feed(line?).await?;continue;}
                 ()=sleep_until(self.drain.unwrap_or_else(Instant::now)), if self.drain.is_some()=>{
                     return Err("Timed out draining Gradium dialogue".into());

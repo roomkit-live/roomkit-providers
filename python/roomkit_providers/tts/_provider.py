@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+import json
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import aclosing
 from typing import ClassVar
 
 import roomkit.voice.tts as tts
 from pydantic import TypeAdapter
 from roomkit.models import AudioContent
-from roomkit.voice import AudioChunk, TTSContext, TTSProvider, VoiceInfo
+from roomkit.voice import AudioChunk, DialogueTurn, TTSContext, TTSProvider, VoiceInfo
 
 from .. import _native, _process
 from ..llm._config import secret_members
@@ -68,6 +69,13 @@ class Provider[C](TTSProvider):
     def supports_sentence_synthesis(self) -> bool:
         return self._sentences
 
+    @property
+    def context_level(self) -> tts.TTSContextLevel:
+        return tts.TTSContextLevel(self._native.context_level())
+
+    def release_context(self, context_id: str) -> None:
+        self._native.release_context(context_id)
+
     async def warmup(self) -> None:
         _process.enter()
         with failing_as_roomkit():
@@ -90,6 +98,28 @@ class Provider[C](TTSProvider):
         with failing_as_roomkit():
             return _VOICES.validate_json(await self._native.voices(language, gender, query))
 
+    @property
+    def max_dialogue_speakers(self) -> int:
+        return self._native.dialogue_info()[0]
+
+    @property
+    def supports_dialogue_streaming(self) -> bool:
+        return self._native.dialogue_info()[1]
+
+    async def synthesize_dialogue(
+        self, turns: Sequence[DialogueTurn], voices: Mapping[str, str]
+    ) -> AudioContent:
+        if not self.max_dialogue_speakers:
+            return await super().synthesize_dialogue(turns, voices)
+        _process.enter()
+        with failing_as_roomkit():
+            url, mime, duration, transcript = await self._native.dialogue(
+                script(turns), dict(voices)
+            )
+        return AudioContent(
+            url=url, mime_type=mime, duration_seconds=duration, transcript=transcript
+        )
+
     async def synthesize(self, text: str, *, voice: str | None = None) -> AudioContent:
         _process.enter()
         with failing_as_roomkit():
@@ -101,7 +131,7 @@ class Provider[C](TTSProvider):
     async def synthesize_stream(
         self, text: str, *, voice: str | None = None, context: TTSContext | None = None
     ) -> AsyncIterator[AudioChunk]:
-        async with aclosing(self._frames(text, voice, None)) as frames:
+        async with aclosing(self._frames(text, voice, None, context)) as frames:
             async for frame in frames:
                 yield frame
 
@@ -112,46 +142,89 @@ class Provider[C](TTSProvider):
         voice: str | None = None,
         context: TTSContext | None = None,
     ) -> AsyncIterator[AudioChunk]:
-        async with aclosing(self._frames(None, voice, text_stream)) as frames:
+        async with aclosing(self._frames(None, voice, text_stream, context)) as frames:
             async for frame in frames:
                 yield frame
 
     async def _frames(
-        self, text: str | None, voice: str | None, source: AsyncIterator[str] | None
+        self,
+        text: str | None,
+        voice: str | None,
+        source: AsyncIterator[str] | None,
+        context: TTSContext | None,
     ) -> AsyncIterator[AudioChunk]:
         _process.enter()
-        stream = self._native.stream(text, voice)
-        pending = None
-        read = None
-        try:
-            while True:
-                _process.enter()
-                with failing_as_roomkit():
-                    if pending is None:
-                        frame = await stream.next()
-                    else:
-                        # A slow next token must not delay incoming audio. Only
-                        # pull the source when the native provider asks for it.
-                        read = asyncio.ensure_future(stream.next())
-                        await asyncio.wait((read, pending), return_when=asyncio.FIRST_COMPLETED)
-                        if pending.done():
-                            stream.supply(pending.result())
-                            pending = None
-                        frame = await read
-                        read = None
-                if frame is None:
-                    if source is None or pending is not None:
-                        raise RuntimeError("unexpected speech input request")
-                    pending = asyncio.ensure_future(anext(source, None))
-                    continue
-                chunk = AudioChunk(*frame)
+        history = None
+        if context is not None and self.context_level != tts.TTSContextLevel.NONE:
+            history = json.dumps(
+                {
+                    "context_id": context.context_id,
+                    "next_turn_id": context.next_turn_id,
+                    "turns": [
+                        {
+                            "turn_id": t.turn_id,
+                            "role": t.role,
+                            "participant_id": t.participant_id,
+                            "text": t.text,
+                            "played_ms": t.played_ms,
+                            "interrupted": t.interrupted,
+                        }
+                        for t in context.turns
+                    ],
+                }
+            )
+        stream = self._native.stream(text, voice, history, None)
+        async with aclosing(drive(stream, source)) as frames:
+            async for chunk, _ in frames:
                 yield chunk
-                if chunk.is_final:
-                    return
-        finally:
-            tasks = [task for task in (read, pending) if task is not None]
-            for task in tasks:
-                task.cancel()
-            if tasks:
-                await asyncio.gather(*tasks, return_exceptions=True)
-            del stream
+
+
+def script(turns: Sequence[DialogueTurn]) -> str:
+    return json.dumps([turn.model_dump() for turn in turns])
+
+
+async def lines(turns: AsyncIterator[DialogueTurn]) -> AsyncIterator[str]:
+    async for turn in turns:
+        yield turn.model_dump_json()
+
+
+type Metadata = tuple[str | None, float | None, float | None, str | None]
+
+
+async def drive(
+    stream: _native._TtsStream, source: AsyncIterator[str] | None
+) -> AsyncIterator[tuple[AudioChunk, Metadata | None]]:
+    pending = None
+    read = None
+    try:
+        while True:
+            _process.enter()
+            with failing_as_roomkit():
+                if pending is None:
+                    frame = await stream.next()
+                else:
+                    # A slow next token must not delay incoming audio. Only
+                    # pull the source when the native provider asks for it.
+                    read = asyncio.ensure_future(stream.next())
+                    await asyncio.wait((read, pending), return_when=asyncio.FIRST_COMPLETED)
+                    if pending.done():
+                        stream.supply(pending.result())
+                        pending = None
+                    frame = await read
+                    read = None
+            if frame is None:
+                if source is None or pending is not None:
+                    raise RuntimeError("unexpected speech input request")
+                pending = asyncio.ensure_future(anext(source, None))
+                continue
+            chunk = AudioChunk(*frame[:6])
+            yield chunk, frame[6]
+            if chunk.is_final:
+                return
+    finally:
+        tasks = [task for task in (read, pending) if task is not None]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        del stream

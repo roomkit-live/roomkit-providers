@@ -2,13 +2,14 @@
 use serde_json::{Value, json};
 
 /// Voice, model, formatting and continuity settings for standalone synthesis.
-#[derive(Clone)]
+#[derive(Clone, serde::Deserialize)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "matches the independent Python configuration options"
 )]
 pub struct ElevenLabsConfig {
     /// ElevenLabs credential. Excluded from diagnostic output.
+    #[serde(skip)]
     pub api_key: String,
     /// Voice used when a call supplies none.
     pub voice_id: String,

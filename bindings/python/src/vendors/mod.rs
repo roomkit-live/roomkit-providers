@@ -44,6 +44,7 @@ mod cerebras;
 mod deepgram_stt;
 mod deepseek;
 mod elasticemail_email;
+mod elevenlabs_tts;
 mod facebook_messenger;
 mod fish_audio_realtime;
 mod fluxions_tts;
@@ -55,6 +56,7 @@ mod gemini_recording_stt;
 mod gemini_transcribe_stt;
 mod gemini_vision;
 mod gradium_stt;
+pub(crate) mod gradium_tts;
 mod grok_tts;
 mod inworld_stt;
 mod jev_classifiers;
@@ -96,6 +98,8 @@ mod system_one_classifiers;
 mod telnyx_rcs;
 mod telnyx_sms;
 mod transcribe_cpp_stt;
+#[cfg(feature = "testing")]
+mod tts_peer;
 mod twilio_rcs;
 mod twilio_sms;
 mod uzu;
@@ -226,6 +230,8 @@ pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] = &[
     super::tts::TtsEntry::of::<grok_tts::Grok>(),
     super::tts::TtsEntry::of::<sherpa_tts::Pocket>(),
     super::tts::TtsEntry::of::<sherpa_tts::Sherpa>(),
+    super::tts::TtsEntry::of::<elevenlabs_tts::ElevenLabs>(),
+    super::tts::TtsEntry::of::<gradium_tts::Gradium>(),
     super::tts::TtsEntry::of::<phonon_tts::Phonon>(),
     super::tts::TtsEntry::of::<zonos_tts::Zonos>(),
 ];

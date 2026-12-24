@@ -38,6 +38,7 @@ class Service(unittest.IsolatedAsyncioTestCase):
                     return
                 parts = data if isinstance(data, list) else [data]
                 self.send_response(status)
+                self.send_header("request-id", f"speech-{len(requests)}")
                 self.send_header("Transfer-Encoding", "chunked")
                 self.send_header("Connection", "close")
                 self.end_headers()

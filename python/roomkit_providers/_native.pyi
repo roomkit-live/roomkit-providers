@@ -653,9 +653,30 @@ def buzz_vendors() -> list[str]: ...
 
 class _TtsStream:
     def supply(self, delta: str | None) -> None: ...
-    def next(self) -> Awaitable[tuple[bytes, int, int, str, int | None, bool] | None]: ...
+    def next(
+        self,
+    ) -> Awaitable[
+        tuple[
+            bytes,
+            int,
+            int,
+            str,
+            int | None,
+            bool,
+            tuple[str | None, float | None, float | None, str | None] | None,
+        ]
+        | None
+    ]: ...
 
 class _Synthesizer:
+    def dialogue_info(self) -> tuple[int, bool]: ...
+    def dialogue(
+        self, script: str, voices: dict[str, str]
+    ) -> Awaitable[tuple[str, str, float | None, str | None]]: ...
+    @staticmethod
+    def gradium_events(
+        config: str, secrets: dict[str, SecretStr | None], voices: dict[str, str], separate: bool
+    ) -> _TtsStream: ...
     @staticmethod
     def presets(vendor: str) -> str: ...
     def __init__(
@@ -670,7 +691,15 @@ class _Synthesizer:
     def synthesize(
         self, text: str, voice: str | None
     ) -> Awaitable[tuple[str, str, float | None, str | None]]: ...
-    def stream(self, text: str | None, voice: str | None) -> _TtsStream: ...
+    def context_level(self) -> str: ...
+    def release_context(self, id: str) -> None: ...
+    def stream(
+        self,
+        text: str | None,
+        voice: str | None,
+        context: str | None,
+        voices: dict[str, str] | None,
+    ) -> _TtsStream: ...
 
 _vision_vendors: list[str]
 

@@ -69,6 +69,7 @@ mod testing_telegram;
 mod tokens;
 mod transport;
 mod tts;
+mod tts_input;
 mod vendor;
 mod vendors;
 mod vision;

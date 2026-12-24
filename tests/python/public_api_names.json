@@ -379,9 +379,18 @@
     "AzureSpeechTTSConfig",
     "AzureSpeechTTSProvider"
   ],
+  "roomkit_providers.tts.elevenlabs": [
+    "ElevenLabsConfig",
+    "ElevenLabsTTSProvider"
+  ],
   "roomkit_providers.tts.fluxions": [
     "FluxionsTTSConfig",
     "FluxionsTTSProvider"
+  ],
+  "roomkit_providers.tts.gradium": [
+    "GradiumDialogueEvent",
+    "GradiumTTSConfig",
+    "GradiumTTSProvider"
   ],
   "roomkit_providers.tts.grok": [
     "GROK_VOICES",
