@@ -1,19 +1,27 @@
 //! Local speech engines driving RoomKit's incremental text and PCM streams.
+mod config;
 mod french;
+#[cfg(feature = "linked")]
 mod kokoro;
+mod passages;
+pub use config::SherpaOnnxTtsConfig;
 pub use french::spoken_numbers;
 use futures_util::{
     StreamExt, TryStreamExt,
     stream::{self, BoxStream},
 };
+#[cfg(feature = "linked")]
 pub use kokoro::KokoroFrench;
+#[cfg(not(feature = "linked"))]
+type KokoroFrench = SherpaOnnxTtsConfig;
+use crate::ffi::tts::{Api, Engine};
 use roomkit::{
     ChannelError,
     model::AudioContent,
     voice::{AudioChunk, TtsContext, TtsProvider, VoiceFuture},
 };
 use roomkit_providers_speech::{collect_wav, finish_audio, has_speech, phrases};
-use sherpa_onnx::{GenerationConfig, OfflineTts, OfflineTtsConfig, OfflineTtsModelConfig};
+use sherpa_onnx::{GenerationConfig, OfflineTtsModelConfig};
 use std::{fmt, path::Path, sync::Arc};
 use tokio::sync::{Mutex, mpsc};
 
@@ -21,6 +29,10 @@ use tokio::sync::{Mutex, mpsc};
 pub trait SpeechModel: Send + Sync + 'static {
     /// Provider label for diagnostics.
     fn name(&self) -> &'static str;
+    /// Divide long inputs for models that need bounded offline requests.
+    fn passages(&self, text: &str) -> Vec<String> {
+        vec![text.to_owned()]
+    }
     /// Default voice name or speaker index.
     fn default_voice(&self) -> String;
     /// Sampling rate of an empty utterance before the model has loaded.
@@ -64,7 +76,8 @@ pub fn file(path: &Path) -> Result<String, ChannelError> {
 pub struct SherpaOnnxTtsProvider<M = KokoroFrench> {
     model: Arc<M>,
     voice: String,
-    engine: Arc<Mutex<Option<OfflineTts>>>,
+    api: Arc<Api>,
+    engine: Arc<Mutex<Option<Engine>>>,
 }
 impl<M: SpeechModel> fmt::Debug for SherpaOnnxTtsProvider<M> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -76,26 +89,33 @@ impl<M: SpeechModel> fmt::Debug for SherpaOnnxTtsProvider<M> {
 type Audio<'a> = BoxStream<'a, Result<AudioChunk, ChannelError>>;
 impl<M: SpeechModel> SherpaOnnxTtsProvider<M> {
     /// Configure a model. The first synthesis or warmup loads the weights.
+    #[cfg(feature = "linked")]
     pub fn new(model: M) -> Self {
+        Self::build(model, Api::linked())
+    }
+
+    /// Load the pinned C library from a trusted installation, separately from model files.
+    ///
+    /// # Errors
+    /// Refuses an incompatible library, a relative path or an incomplete installation.
+    pub fn with_runtime(model: M, path: impl AsRef<Path>) -> Result<Self, ChannelError> {
+        Ok(Self::build(model, Api::installed(path.as_ref())?))
+    }
+    fn build(model: M, api: Api) -> Self {
         Self {
             voice: model.default_voice(),
             model: Arc::new(model),
+            api: Arc::new(api),
             engine: Arc::new(Mutex::new(None)),
         }
     }
-    async fn loaded(
-        &self,
-    ) -> Result<tokio::sync::OwnedMutexGuard<Option<OfflineTts>>, ChannelError> {
+    async fn loaded(&self) -> Result<tokio::sync::OwnedMutexGuard<Option<Engine>>, ChannelError> {
         let mut slot = Arc::clone(&self.engine).lock_owned().await;
         if slot.is_none() {
             let model = Arc::clone(&self.model);
+            let api = Arc::clone(&self.api);
             slot = tokio::task::spawn_blocking(move || -> Result<_, ChannelError> {
-                let config = OfflineTtsConfig {
-                    model: model.native()?,
-                    max_num_sentences: 1,
-                    ..Default::default()
-                };
-                *slot = Some(OfflineTts::create(&config).ok_or("could not load native TTS model")?);
+                *slot = Some(Engine::create(api, &model.native()?)?);
                 Ok(slot)
             })
             .await??;
@@ -118,20 +138,12 @@ impl<M: SpeechModel> SherpaOnnxTtsProvider<M> {
             {
                 return Ok(());
             }
-            let output = tx.clone();
-            let audio = engine.generate_with_config(
-                &text,
-                &config,
-                Some(move |samples: &[f32], _| {
-                    if samples.is_empty() {
-                        return !output.is_closed();
-                    }
-                    output.blocking_send(pcm(samples, rate)).is_ok()
-                }),
-            );
-            if !tx.is_closed() && audio.is_none_or(|a| a.samples().is_empty()) {
-                return Err("native TTS returned no audio".into());
-            }
+            engine.generate(&text, &config, move |samples| {
+                if samples.is_empty() {
+                    return !tx.is_closed();
+                }
+                tx.blocking_send(pcm(samples, rate)).is_ok()
+            })?;
             Ok(())
         });
         Ok(
@@ -216,7 +228,14 @@ impl<M: SpeechModel> TtsProvider for SherpaOnnxTtsProvider<M> {
         _: Option<&'a TtsContext>,
     ) -> Audio<'a> {
         self.render(
-            stream::iter(has_speech(text).then(|| Ok(text.to_owned()))).boxed(),
+            stream::iter(
+                self.model
+                    .passages(text)
+                    .into_iter()
+                    .filter(|part| has_speech(part))
+                    .map(Ok),
+            )
+            .boxed(),
             voice,
         )
     }

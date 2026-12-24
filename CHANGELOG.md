@@ -10,6 +10,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ### Speech synthesis
 
+- Use Pocket voice exports and offline VITS, Kokoro or Kitten models from
+  Python. They share the optional Sherpa-ONNX 2.0.4 runtime with STT.
+  Pocket now takes a prepared model directory and named voice. Select the
+  language and quantization when downloading the export.
+
 - Grok and Rime can now stream audio while waiting for more text from
   Python. Grok supports complete files over HTTP and live text over a
   WebSocket. Rime supports Coda and Mist v3, per-call cancellation and a

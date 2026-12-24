@@ -10,7 +10,11 @@ impl TtsVendor for Voxtral {
     fn presets() -> Vec<roomkit::voice::VoiceInfo> {
         VoxtralTTSProvider::available_voices()
     }
-    fn build(config: &str, mut keys: Keys) -> Result<Arc<dyn TtsProvider>, String> {
+    fn build(
+        config: &str,
+        mut keys: Keys,
+        _: Option<&str>,
+    ) -> Result<Arc<dyn TtsProvider>, String> {
         let mut options: VoxtralTTSConfig =
             serde_json::from_str(config).map_err(|_| "invalid Voxtral speech configuration")?;
         options.api_key = keys.remove("api_key").flatten().unwrap_or_default();

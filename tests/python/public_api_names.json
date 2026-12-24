@@ -396,6 +396,10 @@
     "PhononTTSConfig",
     "PhononTTSProvider"
   ],
+  "roomkit_providers.tts.pocket": [
+    "PocketTTSConfig",
+    "PocketTTSProvider"
+  ],
   "roomkit_providers.tts.qwen3": [
     "Qwen3TTSConfig",
     "Qwen3TTSProvider",
@@ -404,6 +408,10 @@
   "roomkit_providers.tts.rime": [
     "RimeTTSConfig",
     "RimeTTSProvider"
+  ],
+  "roomkit_providers.tts.sherpa_onnx": [
+    "SherpaOnnxTTSConfig",
+    "SherpaOnnxTTSProvider"
   ],
   "roomkit_providers.tts.voxtral": [
     "VoxtralTTSConfig",

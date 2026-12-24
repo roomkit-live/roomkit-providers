@@ -4,7 +4,7 @@ mod config;
 #[cfg(feature = "linked")]
 pub use config::SherpaOnnxSttConfig;
 mod decoder;
-mod ffi;
+use crate::ffi::stt as ffi;
 mod options;
 mod qwen3;
 pub use options::{SherpaOnnxSttMode, SherpaOnnxSttOptions};

@@ -9,7 +9,7 @@ pub(super) struct Phonon;
 impl TtsVendor for Phonon {
     const NAME: &'static str = "phonon";
 
-    fn build(config: &str, _: Keys) -> Result<Arc<dyn TtsProvider>, String> {
+    fn build(config: &str, _: Keys, _: Option<&str>) -> Result<Arc<dyn TtsProvider>, String> {
         let config: PhononTtsConfig = serde_json::from_str(config).map_err(|e| e.to_string())?;
         let provider = PhononTtsProvider::new(config).map_err(|e| e.to_string())?;
         Ok(Arc::new(provider))

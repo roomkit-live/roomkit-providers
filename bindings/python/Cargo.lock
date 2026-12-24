@@ -4463,6 +4463,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "num-bigfloat"
+version = "1.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "793a9a2afbf2b4fc1b9a47de731031b06ed362a5ede3681fbfbaeb2ad4faaa13"
+
+[[package]]
 name = "num-bigint"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4527,6 +4533,15 @@ checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
 dependencies = [
  "autocfg",
  "libm",
+]
+
+[[package]]
+name = "num2words"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2ab78b987a0e1e6cf869a443f7f1c9dc696117d47780227e961e742d0b45d706"
+dependencies = [
+ "num-bigfloat",
 ]
 
 [[package]]
@@ -6643,6 +6658,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-pocket-tts"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "hound",
+ "roomkit",
+ "roomkit-providers-sherpa-onnx",
+ "serde",
+ "serde_json",
+ "sherpa-onnx",
+]
+
+[[package]]
 name = "roomkit-providers-polargrid"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -6719,6 +6746,7 @@ dependencies = [
  "roomkit-providers-openai",
  "roomkit-providers-opentelemetry",
  "roomkit-providers-phonon",
+ "roomkit-providers-pocket-tts",
  "roomkit-providers-polargrid",
  "roomkit-providers-postgres",
  "roomkit-providers-python-forms",
@@ -6814,10 +6842,13 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "futures-util",
  "libloading",
+ "num2words",
  "roomkit",
+ "roomkit-providers-speech",
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "sherpa-onnx",
  "sherpa-onnx-sys",
  "tokio",
  "tracing",
@@ -7769,6 +7800,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f40ca3c46823713e0d4209592e8d6e826aa57e928f09752619fc696c499637f6"
 dependencies = [
  "lazy_static",
+]
+
+[[package]]
+name = "sherpa-onnx"
+version = "2.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "94bbe65b8f630a618f47a4dd3a38719059723ea11a7500cb92348f76dc491b85"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sherpa-onnx-sys",
 ]
 
 [[package]]

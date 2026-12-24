@@ -34,3 +34,16 @@ TTS_PROVIDER=pocket TTS_VOICE=estelle cargo run --manifest-path ../roomkit-examp
 ```
 
 Use `--profile` in place of the sample option to talk. For an offline conversation, select `STT_PROVIDER=sherpa-onnx` with installed recognition weights, and point `LLM_MODEL` at a local GGUF. `TTS_MODEL_DIR` selects another trusted, compatible Pocket export. Exercise a new export with `--sample-local-tts` before loading it in a service. Incompatible ONNX graphs can terminate the native runtime. [Recognition model setup](../roomkit-providers-sherpa-onnx/README.md#french-speech-recognition)
+
+## Use in Python
+
+Install `roomkit-providers[pocket-tts]>=0.13.0` and extract a trusted
+export. Pass the directory containing `pocket.json`. The runtime reads
+the named voices from the export. Select language and quantization at
+download time.
+
+```python
+from roomkit_providers.tts.pocket import PocketTTSConfig, PocketTTSProvider
+
+tts = PocketTTSProvider(PocketTTSConfig.from_directory(model_directory, "estelle"))
+```

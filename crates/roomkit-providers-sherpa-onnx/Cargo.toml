@@ -10,21 +10,21 @@ publish.workspace = true
 
 [features]
 default = ["linked"]
-linked = ["dep:num2words", "dep:piper-plus-g2p", "dep:sherpa-onnx", "dep:tempfile", "dep:roomkit-providers-speech", "dep:bytes"]
+linked = ["dep:piper-plus-g2p", "dep:tempfile", "dep:bytes"]
 
 [dependencies]
 libloading = "0.8.9"
 sherpa-onnx-sys = "=2.0.4"
 bytes = { workspace = true, optional = true }
-roomkit-providers-speech = { path = "../roomkit-providers-speech", optional = true }
-num2words = { version = "1.2", optional = true }
+roomkit-providers-speech = { path = "../roomkit-providers-speech" }
+num2words = { version = "1.2" }
 piper-plus-g2p = { version = "=0.5.4", default-features = false, features = ["french"], optional = true }
 futures-util.workspace = true
 roomkit.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
-sherpa-onnx = { version = "=2.0.4", optional = true }
+sherpa-onnx = { version = "=2.0.4" }
 tempfile = { version = "3", optional = true }
 tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true
@@ -33,7 +33,7 @@ tracing.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 # The workspace's lints, except that `unsafe_code` is denied instead of
-# forbidden: a C library can only be called from unsafe code. `src/stt/ffi.rs`
+# forbidden: a C library can only be called from unsafe code. `src/ffi/`
 # is the one module that lifts it.
 [lints.rust]
 unsafe_code = "deny"

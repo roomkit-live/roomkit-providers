@@ -89,6 +89,7 @@ mod rime_stt;
 mod rime_tts;
 mod sendgrid_email;
 mod sherpa_onnx_stt;
+mod sherpa_tts;
 mod sinch_sms;
 mod soniox_realtime;
 mod system_one_classifiers;
@@ -223,6 +224,8 @@ pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] = &[
     super::tts::TtsEntry::of::<voxtral_tts::Voxtral>(),
     super::tts::TtsEntry::of::<rime_tts::Rime>(),
     super::tts::TtsEntry::of::<grok_tts::Grok>(),
+    super::tts::TtsEntry::of::<sherpa_tts::Pocket>(),
+    super::tts::TtsEntry::of::<sherpa_tts::Sherpa>(),
     super::tts::TtsEntry::of::<phonon_tts::Phonon>(),
     super::tts::TtsEntry::of::<zonos_tts::Zonos>(),
 ];

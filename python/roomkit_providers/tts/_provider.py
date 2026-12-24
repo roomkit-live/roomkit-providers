@@ -41,8 +41,14 @@ class Provider[C](TTSProvider):
             raise TypeError("expected a configuration for this speech provider")
         _process.start()
         secrets = {name: getattr(options, name) for name in secret_members(own)}
-        self._native = _native._Synthesizer(own._vendor, options.model_dump_json(), secrets)
+        self._native = _native._Synthesizer(
+            own._vendor, options.model_dump_json(), secrets, self._runtime(options)
+        )
         self._name, self._voice, self._streaming, self._sentences = self._native.info()
+
+    @staticmethod
+    def _runtime(options: Config) -> str | None:
+        return None
 
     @property
     def name(self) -> str:

@@ -8179,6 +8179,7 @@ dependencies = [
 name = "roomkit-providers-pocket-tts"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "hound",
  "roomkit",
  "roomkit-providers-sherpa-onnx",
  "serde",

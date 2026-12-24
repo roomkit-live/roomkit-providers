@@ -27,14 +27,14 @@ fn failure(error: ChannelError, label: &str) -> Failure {
 }
 
 type Provider = Arc<dyn TtsProvider>;
-type Builder = fn(&str, Keys) -> Result<Provider, String>;
+type Builder = fn(&str, Keys, Option<&str>) -> Result<Provider, String>;
 
 pub(crate) trait TtsVendor {
     const NAME: &'static str;
     fn presets() -> Vec<VoiceInfo> {
         Vec::new()
     }
-    fn build(config: &str, keys: Keys) -> Result<Provider, String>;
+    fn build(config: &str, keys: Keys, library: Option<&str>) -> Result<Provider, String>;
 }
 
 pub(crate) struct TtsEntry {
@@ -77,7 +77,12 @@ impl Synthesizer {
     }
 
     #[new]
-    fn new(vendor: &str, config: &str, secrets: &Bound<'_, PyDict>) -> PyResult<Self> {
+    fn new(
+        vendor: &str,
+        config: &str,
+        secrets: &Bound<'_, PyDict>,
+        library: Option<&str>,
+    ) -> PyResult<Self> {
         fork::ensure_unforked()?;
         let entry = crate::vendors::TTS_VENDORS
             .iter()
@@ -85,7 +90,7 @@ impl Synthesizer {
             .ok_or_else(|| PyValueError::new_err("unknown speech synthesizer"))?;
         fork::mark_started();
         Ok(Self(Kept::new(
-            (entry.build)(config, keys_of(secrets)?).map_err(PyValueError::new_err)?,
+            (entry.build)(config, keys_of(secrets)?, library).map_err(PyValueError::new_err)?,
         )))
     }
 

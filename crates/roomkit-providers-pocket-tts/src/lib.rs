@@ -4,7 +4,7 @@ use punctuation::Punctuation;
 use roomkit::ChannelError;
 use roomkit_providers_sherpa_onnx::tts::{SherpaOnnxTtsProvider, SpeechModel, file};
 use serde::Deserialize;
-use sherpa_onnx::{GenerationConfig, OfflineTtsModelConfig, OfflineTtsPocketModelConfig, Wave};
+use sherpa_onnx::{GenerationConfig, OfflineTtsModelConfig, OfflineTtsPocketModelConfig};
 use std::{
     collections::BTreeMap,
     fs,
@@ -61,11 +61,7 @@ impl PocketTtsConfig {
         let mut references = BTreeMap::new();
         for (name, path) in &export.voices {
             let path = file(&dir.join(path))?;
-            let wave = Wave::read(&path).ok_or_else(|| format!("cannot decode voice {name}"))?;
-            if wave.sample_rate() != 24_000 || wave.samples().is_empty() {
-                return Err(format!("invalid 24 kHz voice reference for {name}").into());
-            }
-            references.insert(name.clone(), wave.samples().to_vec());
+            references.insert(name.clone(), reference(&path)?);
         }
         Ok(Self {
             directory: dir.into(),
@@ -152,4 +148,31 @@ impl SpeechModel for PocketTtsConfig {
             },
         ))
     }
+}
+
+fn reference(path: &str) -> Result<Vec<f32>, ChannelError> {
+    use hound::{SampleFormat, WavReader};
+    let mut input = WavReader::open(path)?;
+    let spec = input.spec();
+    if spec.channels != 1 || spec.sample_rate != 24_000 || input.duration() == 0 {
+        return Err("Pocket references must be nonempty mono 24 kHz WAV files".into());
+    }
+    let samples = match spec.sample_format {
+        SampleFormat::Float => input.samples::<f32>().collect::<Result<Vec<_>, _>>()?,
+        SampleFormat::Int => {
+            let scale = 2_f32.powi(i32::from(spec.bits_per_sample) - 1);
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "PCM input is normalized to f32 for inference"
+            )]
+            input
+                .samples::<i32>()
+                .map(|r| r.map(|n| n as f32 / scale))
+                .collect::<Result<Vec<_>, _>>()?
+        }
+    };
+    if !samples.iter().all(|s| s.is_finite()) {
+        return Err("non-finite Pocket reference".into());
+    }
+    Ok(samples)
 }

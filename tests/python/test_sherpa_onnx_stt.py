@@ -10,7 +10,7 @@ from unittest.mock import patch
 from roomkit.local_models import SHERPA_ONNX_STT
 from roomkit.providers.ai import ProviderError
 from roomkit.voice import AudioChunk
-from roomkit_providers.stt import _provider
+from roomkit_providers import _speech_runtime
 from roomkit_providers.stt.sherpa_onnx import SherpaOnnxSTTConfig, SherpaOnnxSTTProvider
 
 
@@ -50,12 +50,12 @@ class Configuration(unittest.TestCase):
                 SherpaOnnxSTTConfig(**options)
 
     def test_optional_dependency_is_only_needed_by_the_provider(self):
-        with patch.object(_provider, "distribution", side_effect=PackageNotFoundError):
+        with patch.object(_speech_runtime, "distribution", side_effect=PackageNotFoundError):
             with self.assertRaisesRegex(ImportError, r"roomkit-providers\[sherpa-onnx\]"):
                 SherpaOnnxSTTProvider(SherpaOnnxSTTConfig())
             with self.assertRaisesRegex(ImportError, "CUDA wheel"):
                 SherpaOnnxSTTProvider(SherpaOnnxSTTConfig(provider="cuda"))
-        with patch.object(_provider, "distribution") as installed:
+        with patch.object(_speech_runtime, "distribution") as installed:
             installed.return_value.version = "1.0.0"
             with self.assertRaisesRegex(ImportError, "2.0.4"):
                 SherpaOnnxSTTProvider(SherpaOnnxSTTConfig())

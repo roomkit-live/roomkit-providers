@@ -1911,6 +1911,27 @@
     "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
     "warmup": ["async def"]
   },
+  "roomkit_providers.tts.pocket.PocketTTSConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "directory", "voice"],
+    "from_directory": ["classmethod", "directory", "voice"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.tts.pocket.PocketTTSProvider": {
+    "__bases__": ["bases", "roomkit.voice.tts.base.TTSProvider"],
+    "__init__": ["def", "config=None"],
+    "available_voices": ["classmethod"],
+    "close": ["async def"],
+    "default_voice": ["property"],
+    "list_voices": ["async def", "*", "language=None", "gender=None", "query=None"],
+    "name": ["property"],
+    "supports_sentence_synthesis": ["property"],
+    "supports_streaming_input": ["property"],
+    "synthesize": ["async def", "text", "*", "voice=None"],
+    "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],
+    "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
+    "warmup": ["async def"]
+  },
   "roomkit_providers.tts.qwen3.Qwen3TTSConfig": {
     "__init__": ["def", "model_id='Qwen/Qwen3-TTS-12Hz-1.7B-Base'", "device_map='auto'", "dtype='bfloat16'", "attn_implementation=None", "language='English'", "voices=<factory>", "x_vector_only_mode=False", "max_new_tokens=4096", "top_p=0.8", "top_k=20", "temperature=0.6", "repetition_penalty=1.05"]
   },
@@ -1934,6 +1955,28 @@
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.tts.rime.RimeTTSProvider": {
+    "__bases__": ["bases", "roomkit.voice.tts.base.TTSProvider"],
+    "__init__": ["def", "config=None"],
+    "available_voices": ["classmethod"],
+    "close": ["async def"],
+    "default_voice": ["property"],
+    "list_voices": ["async def", "*", "language=None", "gender=None", "query=None"],
+    "name": ["property"],
+    "supports_sentence_synthesis": ["property"],
+    "supports_streaming_input": ["property"],
+    "synthesize": ["async def", "text", "*", "voice=None"],
+    "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],
+    "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
+    "warmup": ["async def"]
+  },
+  "roomkit_providers.tts.sherpa_onnx.SherpaOnnxTTSConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel", "roomkit.local_models._config.FromLocalModel"],
+    "__init__": ["def", "*", "model=''", "tokens=''", "data_dir=''", "lexicon=''", "speaker_id=0", "speed=1.0", "sample_rate=22050", "num_threads=2", "provider='cpu'", "model_type='vits'", "voices=''", "lang=''", "voice_names=()"],
+    "from_local_model": ["classmethod", "name", "*", "voice=None", "models_dir=None", "**overrides"],
+    "model_post_init": ["def", "context", "/"],
+    "speaker_id_for": ["def", "voice"]
+  },
+  "roomkit_providers.tts.sherpa_onnx.SherpaOnnxTTSProvider": {
     "__bases__": ["bases", "roomkit.voice.tts.base.TTSProvider"],
     "__init__": ["def", "config=None"],
     "available_voices": ["classmethod"],

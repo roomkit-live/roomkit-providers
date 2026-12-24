@@ -7,7 +7,11 @@ use std::sync::Arc;
 pub(super) struct Fluxions;
 impl TtsVendor for Fluxions {
     const NAME: &'static str = "fluxions";
-    fn build(config: &str, mut keys: Keys) -> Result<Arc<dyn TtsProvider>, String> {
+    fn build(
+        config: &str,
+        mut keys: Keys,
+        _: Option<&str>,
+    ) -> Result<Arc<dyn TtsProvider>, String> {
         let mut options: FluxionsTTSConfig =
             serde_json::from_str(config).map_err(|_| "invalid Fluxions speech configuration")?;
         options.api_key = keys.remove("api_key").flatten().unwrap_or_default();

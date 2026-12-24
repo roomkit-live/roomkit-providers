@@ -8,9 +8,14 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+default = ["linked"]
+linked = ["roomkit-providers-sherpa-onnx/linked"]
+
 [dependencies]
+hound.workspace = true
 roomkit.workspace = true
-roomkit-providers-sherpa-onnx = { path = "../roomkit-providers-sherpa-onnx" }
+roomkit-providers-sherpa-onnx = { path = "../roomkit-providers-sherpa-onnx", default-features = false }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 sherpa-onnx = "=2.0.4"

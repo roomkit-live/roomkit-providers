@@ -1,7 +1,4 @@
-//! The only unsafe module. Both installations use the pinned 2.0.4 C ABI.
-//! Each stream owns its recognizer, which in turn keeps the library loaded.
-#![expect(unsafe_code, reason = "Calls to the sherpa-onnx C API")]
-use super::{SherpaOnnxSttMode as Mode, SherpaOnnxSttOptions as Options};
+use crate::stt::{SherpaOnnxSttMode as Mode, SherpaOnnxSttOptions as Options};
 use libloading::Library;
 use roomkit::ChannelError;
 use sherpa_onnx_sys::{
@@ -16,37 +13,6 @@ use std::{
 
 type Text = *const c_char;
 
-// The linked build also type-checks every dynamic symbol against sherpa-onnx-sys.
-macro_rules! api {
-    ($($name:ident: $symbol:ident($($arg:ty),*) $(-> $ret:ty)?),+ $(,)?) => {
-        pub(super) struct Api {
-            $($name: unsafe extern "C" fn($($arg),*) $(-> $ret)?,)+
-            _library: Option<Library>,
-        }
-        impl Api {
-            #[cfg(feature = "linked")]
-            pub(super) fn linked() -> Self {
-                Self { $($name: sys::$symbol,)+ _library:None }
-            }
-
-            pub(super) fn installed(path:&Path) -> Result<Self, ChannelError> {
-                if !path.is_absolute() || !path.is_file() {
-                    return Err("expected an absolute path to the installed sherpa-onnx C library".into());
-                }
-                // SAFETY: the host supplies its trusted binary separately from model
-                // settings. Check its stable version function before using any structs.
-                let library = unsafe { Library::new(path)? };
-                let version = unsafe { library.get::<unsafe extern "C" fn() -> Text>(b"SherpaOnnxGetVersionStr\0")?() };
-                if version.is_null() || unsafe { CStr::from_ptr(version) } != c"2.0.4" {
-                    return Err("Sherpa-ONNX STT requires the 2.0.4 runtime".into());
-                }
-                // SAFETY: symbols match the checked ABI and never outlive the handle.
-                Ok(Self { $($name: unsafe { *library.get(concat!(stringify!($symbol), "\0").as_bytes())? },)+
-                    _library: Some(library) })
-            }
-        }
-    };
-}
 api! {
     online: SherpaOnnxCreateOnlineRecognizer(*const sys::OnlineRecognizerConfig) -> *const Online,
     free_online: SherpaOnnxDestroyOnlineRecognizer(*const Online),
@@ -76,7 +42,7 @@ enum Handle {
     Online(*const Online),
     Offline(*const Offline),
 }
-pub(super) struct Model {
+pub(crate) struct Model {
     api: Arc<Api>,
     handle: Handle,
 }
@@ -99,7 +65,7 @@ impl Drop for Model {
 }
 
 impl Model {
-    pub(super) fn load(api: Arc<Api>, cfg: &Options) -> Result<Self, ChannelError> {
+    pub(crate) fn load(api: Arc<Api>, cfg: &Options) -> Result<Self, ChannelError> {
         cfg.check_files()?;
         let handle = if cfg.online() {
             online(&api, cfg)?
@@ -109,7 +75,7 @@ impl Model {
         Ok(Self { api, handle })
     }
 
-    pub(super) fn transcribe(
+    pub(crate) fn transcribe(
         &self,
         rate: i32,
         samples: &[f32],
@@ -254,7 +220,7 @@ unsafe fn read_json(ptr: Text, free: unsafe extern "C" fn(Text)) -> Result<Strin
     Ok(result?.text)
 }
 
-pub(super) struct Stream {
+pub(crate) struct Stream {
     model: Arc<Model>,
     recognizer: *const Online,
     ptr: *const OnlineStream,
@@ -269,7 +235,7 @@ impl Drop for Stream {
 }
 
 impl Stream {
-    pub(super) fn new(model: Arc<Model>, language: Option<&str>) -> Result<Self, ChannelError> {
+    pub(crate) fn new(model: Arc<Model>, language: Option<&str>) -> Result<Self, ChannelError> {
         let Handle::Online(recognizer) = model.handle else {
             return Err("offline model cannot stream".into());
         };
@@ -291,17 +257,17 @@ impl Stream {
         Ok(stream)
     }
 
-    pub(super) fn feed(&mut self, rate: i32, samples: &[f32]) -> Result<(), ChannelError> {
+    pub(crate) fn feed(&mut self, rate: i32, samples: &[f32]) -> Result<(), ChannelError> {
         let n = i32::try_from(samples.len())?;
         // SAFETY: live stream, n valid floats read synchronously.
         unsafe { (self.model.api.feed)(self.ptr, rate, samples.as_ptr(), n) };
         Ok(())
     }
-    pub(super) fn finish(&mut self) {
+    pub(crate) fn finish(&mut self) {
         // SAFETY: only this worker accesses the live stream.
         unsafe { (self.model.api.finish)(self.ptr) };
     }
-    pub(super) fn decode_one(&mut self) -> bool {
+    pub(crate) fn decode_one(&mut self) -> bool {
         // SAFETY: the stream belongs to this recognizer.
         unsafe {
             if (self.model.api.ready)(self.recognizer, self.ptr) == 0 {
@@ -311,15 +277,15 @@ impl Stream {
         }
         true
     }
-    pub(super) fn endpoint(&self) -> bool {
+    pub(crate) fn endpoint(&self) -> bool {
         // SAFETY: the stream belongs to this recognizer.
         unsafe { (self.model.api.endpoint)(self.recognizer, self.ptr) != 0 }
     }
-    pub(super) fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         // SAFETY: the stream belongs to this recognizer.
         unsafe { (self.model.api.reset)(self.recognizer, self.ptr) };
     }
-    pub(super) fn text(&self) -> Result<String, ChannelError> {
+    pub(crate) fn text(&self) -> Result<String, ChannelError> {
         // SAFETY: this call owns the result and uses its paired deallocator.
         unsafe {
             read_json(

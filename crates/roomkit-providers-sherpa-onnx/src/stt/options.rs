@@ -92,7 +92,7 @@ impl Default for SherpaOnnxSttOptions {
 }
 
 impl SherpaOnnxSttOptions {
-    pub(super) fn online(&self) -> bool {
+    pub(crate) fn online(&self) -> bool {
         self.mode == SherpaOnnxSttMode::Transducer && self.model_type.is_empty()
     }
 
@@ -127,7 +127,7 @@ impl SherpaOnnxSttOptions {
         Ok(None)
     }
 
-    pub(super) fn check_files(&self) -> Result<(), ChannelError> {
+    pub(crate) fn check_files(&self) -> Result<(), ChannelError> {
         check_file("encoder", Path::new(&self.encoder))?;
         check_file("decoder", Path::new(&self.decoder))?;
         if self.mode == SherpaOnnxSttMode::Qwen3Asr {

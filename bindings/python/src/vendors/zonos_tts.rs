@@ -9,7 +9,11 @@ pub(super) struct Zonos;
 impl TtsVendor for Zonos {
     const NAME: &'static str = "zonos";
 
-    fn build(config: &str, mut keys: Keys) -> Result<Arc<dyn TtsProvider>, String> {
+    fn build(
+        config: &str,
+        mut keys: Keys,
+        _: Option<&str>,
+    ) -> Result<Arc<dyn TtsProvider>, String> {
         let mut config: ZonosTtsConfig =
             serde_json::from_str(config).map_err(|_| "invalid ZONOS3 configuration")?;
         config.access_token = keys.remove("access_token").flatten();

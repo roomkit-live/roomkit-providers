@@ -9,6 +9,7 @@ mod stream;
 mod vad;
 #[cfg(feature = "linked")]
 pub use vad::{SherpaOnnxVadConfig, SherpaOnnxVadProvider};
+mod ffi;
 mod stt;
 #[cfg(feature = "linked")]
 mod wake;
@@ -23,7 +24,7 @@ pub use stt::SherpaOnnxSttConfig;
 pub use stt::{SherpaOnnxSttMode, SherpaOnnxSttOptions, SherpaOnnxSttProvider};
 
 /// On-device voice synthesis and its native model interface.
-#[cfg(feature = "linked")]
 pub mod tts;
 #[cfg(feature = "linked")]
-pub use tts::{KokoroFrench, SherpaOnnxTtsProvider};
+pub use tts::KokoroFrench;
+pub use tts::{SherpaOnnxTtsConfig, SherpaOnnxTtsProvider};

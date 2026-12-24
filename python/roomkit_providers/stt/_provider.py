@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sys
 from collections.abc import AsyncIterator, Awaitable
 from contextlib import suppress
-from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 from time import perf_counter
 from typing import Any, ClassVar, Literal
@@ -17,6 +15,7 @@ from roomkit.models import AudioContent
 from roomkit.voice import AudioChunk, AudioFrame, SpeakerSegment, STTProvider, TranscriptionResult
 
 from .. import _native, _process
+from .._speech_runtime import library as _library
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, LocalConfig
 from ._transcript import Transcript, TranscriptSegment, TranscriptWord
@@ -329,34 +328,6 @@ class StreamingProvider[C: Config](Provider[C]):
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
-
-
-def _library(vendor: str, version: str, provider: str) -> str:
-    # Discover only the pinned C API from its installed distribution. Model
-    # settings cannot supply an arbitrary shared library path.
-    name = vendor.replace("_", "-")
-    filename = {
-        "win32": f"{name}-c-api.dll",
-        "darwin": f"lib{name}-c-api.dylib",
-    }.get(sys.platform, f"lib{name}-c-api.so")
-    # CUDA wheels include their runtime. CPU wheels use the core distribution.
-    try:
-        package = distribution(name)
-    except PackageNotFoundError:
-        package = None
-    if package is None or "+cuda" not in package.version:
-        if provider == "cuda":
-            raise ImportError(f"Install a {name} {version} CUDA wheel for provider='cuda'")
-        try:
-            package = distribution(f"{name}-core")
-        except PackageNotFoundError:
-            raise ImportError(f"Install roomkit-providers[{name}] to use {name} STT") from None
-    if package.version.partition("+")[0] != version:
-        raise ImportError(f"{name} STT requires the {version} runtime")
-    path = Path(package.locate_file(f"{vendor}/lib/{filename}"))
-    if not path.is_file():
-        raise ImportError(f"The installed {name} runtime is missing {filename}")
-    return str(path.resolve())
 
 
 class LocalStreamingProvider[C: LocalConfig](StreamingProvider[C]):
