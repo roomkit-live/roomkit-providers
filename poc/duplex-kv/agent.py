@@ -21,7 +21,10 @@ from roomkit_providers.realtime.duplex_cpp import DuplexCppEngine
 
 MAX_TOKENS = 128  # Le comptage de 1 à 30 en toutes lettres dépasse 80 jetons.
 PROMPT = (
-    "Tu es un assistant vocal. Réponds en français en une seule phrase brève. "
+    "Tu es un assistant vocal. Réponds en français et reste bref. "
+    "Exécute directement la demande, même formulée comme une question polie. "
+    "Pour compter, énonce uniquement les nombres en toutes lettres jusqu'au dernier demandé. "
+    "Si on te demande de poursuivre un comptage interrompu, reprends au nombre suivant. "
     "Si la personne demande un seul mot, prononce uniquement ce mot."
 )
 

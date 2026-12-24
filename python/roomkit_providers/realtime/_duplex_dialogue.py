@@ -19,7 +19,23 @@ _BACKCHANNEL = PhraseBackchannelDetector(
 # These brief prompts are acknowledgements while the assistant is talking,
 # but ask for a new response once the speaker has drained.
 _RESUME = re.compile(r"\b(?:continue|continuez|vas[- ]y|allez[- ]y)\b", re.I)
-_STOP = {"stop", "arrêt", "arrête", "arrêtes", "attends", "attend", "pause", "silence", "chut"}
+_STOP = {
+    "stop",
+    "arrêt",
+    "arrête",
+    "arrêtes",
+    "arrêtez",
+    "attends",
+    "attend",
+    "pause",
+    "silence",
+    "chut",
+}
+
+
+# A request to keep talking can itself contain an imperative stop verb.
+_KEEP_GOING = re.compile(r"^(?:ne\s+)?(?:t['’]|vous\s+)?arrête[sz]?\s+(?:pas|jamais)\b", re.I)
+_ISOLATED_STOP = re.compile(r"[,;.!…]\s*(stop)(?=\s*(?:[,;.!…]|$))", re.I)
 
 
 def tokens(text: str) -> list[str]:
@@ -33,6 +49,8 @@ def acknowledgement(text: str, *, final: bool = True) -> bool:
 
 def stop_only(text: str) -> bool:
     words = tokens(text)
+    if words in (["arrête", "toi"], ["arrêtes", "toi"], ["arrêtez", "vous"]):
+        return True
     return bool(words) and all(w in _STOP for w in words)
 
 
@@ -52,6 +70,14 @@ def _echo(text: str, recent: list[str]) -> bool:
 
 def overlap_text(text: str, recent: list[str], *, final: bool, finished: bool = False) -> str:
     """Restrict the filter to overlapping speech. Commands have priority."""
+    # A recognizer can revise the address or filler before an isolated
+    # command several times. Require a clause boundary on both sides so
+    # references like "le mot stop" stay intact. Keep any follow-up request.
+    isolated = _ISOLATED_STOP.search(text)
+    if isolated:
+        lead = tokens(text[: isolated.start()])
+        if len(lead) <= 3 and not {"pas", "jamais", "mot", "dire", "dis", "dit"}.intersection(lead):
+            return text[isolated.start(1) :]
     for match in _WORD.finditer(text):
         if match.group().casefold() in _STOP:
             before = re.sub(r"\bmais[\W_]*$", "", text[: match.start()], flags=re.I)
@@ -65,13 +91,20 @@ def overlap_text(text: str, recent: list[str], *, final: bool, finished: bool = 
 
 
 def explicit_stop(text: str) -> bool:
-    words = tokens(text)
-    return bool(words) and words[0] in _STOP
+    match = _WORD.search(text)
+    if not match or _KEEP_GOING.match(text):
+        return False
+    word = match.group().casefold()
+    return word in _STOP and not (word == "stop" and text[match.end() :].startswith(("-", "‑")))
 
 
 def give_floor(text: str, action: str, final: bool) -> bool:
     words = tokens(text)
-    if not words or acknowledgement(text, final=final):
+    if (
+        not words
+        or acknowledgement(text, final=final)
+        or _KEEP_GOING.fullmatch(text.rstrip(" .,!?…"))
+    ):
         return False
     if explicit_stop(text):
         return True

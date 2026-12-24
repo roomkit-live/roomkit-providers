@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, Mock
 from roomkit_providers.realtime._duplex_alignment import heard_prefix, recent_words, spoken
 from roomkit_providers.realtime._duplex_dialogue import (
     acknowledgement,
+    explicit_stop,
     give_floor,
     overlap_text,
     stop_only,
@@ -46,6 +47,45 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(give_floor("Deux, trois.", "CONTINUE", True))
         self.assertTrue(give_floor("Oui, mais explique pourquoi.", "CONTINUE", True))
         self.assertEqual(overlap_text("Oui, mais attends !", recent, final=False), "attends !")
+
+    def test_isolated_stop_survives_a_short_unrecognized_lead_in(self):
+        for text, expected in (
+            ("Allez, top, stop.", "stop."),
+            ("Tarantel, stop !", "stop !"),
+            ("Un instant, STOP, dis seulement bleu.", "STOP, dis seulement bleu."),
+            ("Hé toi, stop", "stop"),
+        ):
+            for final in (False, True):
+                command = overlap_text(text, [], final=final)
+                self.assertEqual(command, expected)
+                self.assertTrue(explicit_stop(command))
+
+    def test_pronominal_stop_commands_do_not_prompt_an_answer(self):
+        for text in ("Ok, arrête-toi.", "Arrêtez-vous !"):
+            command = overlap_text(text, [], final=True)
+            self.assertTrue(explicit_stop(command))
+            self.assertTrue(stop_only(command))
+        self.assertFalse(stop_only("Arrête-toi, où en étais-tu ?"))
+
+    def test_stop_mentions_and_negations_are_not_immediate_commands(self):
+        for text in (
+            "Explique le mot stop.",
+            "Explique le panneau stop.",
+            "Je dis « stop ».",
+            "Il dit, « stop ».",
+            "On roule non-stop.",
+            "Ok, stop-motion.",
+            "Arrête pas.",
+            "Ne t’arrête pas.",
+            "Ne dis pas stop.",
+            "Ne dis pas, stop !",
+            "Le mot, stop.",
+            "Ok avec toi.",
+            "Je répète, stop est un mot anglais.",
+            "Un exemple, le mot stop !",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(explicit_stop(overlap_text(text, [], final=True)))
 
     def test_echo_window_excludes_old_and_future_words(self):
         words = [
@@ -185,6 +225,36 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         observations = await self.sequence("Oui, oui.", "Oui, oui, stop.", "Stop !")
         self.assertEqual(observations, [False, False, True])
         self.assertEqual(self.events, ["cut", ("assistant", "Un…"), ("user", "Stop !")])
+
+    async def test_first_isolated_stop_cuts_once_even_when_the_lead_in_changes(self):
+        self.brain.request.return_value = "CONTINUE"
+        observations = await self.sequence(
+            "Voilà.",
+            "Ah, d'accord.",
+            "D'accord.",
+            "T'as vu le temps ?",
+            "Allez, top, stop.",
+            "Tarantel, stop.",
+            "Tarantel, stop !",
+            "Tarantel, stop !",
+        )
+        self.assertEqual(observations, [False] * 5 + [True] * 3)
+        self.assertEqual(self.events, ["cut", ("assistant", "Un…"), ("user", "stop !")])
+        ops = [call.args[0] for call in self.brain.request.await_args_list]
+        self.assertEqual(ops.count("sync"), 1)
+        self.assertNotIn("answer", ops)
+        self.assertFalse(
+            any(
+                call.args[0] == "overlap" and "stop" in call.args[1].lower()
+                for call in self.brain.request.await_args_list
+            )
+        )
+
+    async def test_a_request_to_keep_going_does_not_cut_on_a_yield_vote(self):
+        for text in ("Ne t’arrête pas.", "Arrête pas !", "Ok, arrête pas."):
+            await self.sequence(text, text, text)
+            self.assertFalse(self.reply.cut)
+            self.assertFalse(self.events)
 
     async def test_stable_correction_interrupts_before_end_of_turn(self):
         checks = await self.sequence("Oui.", "Oui mais…", "Oui mais change de sujet.", "Stop !")
