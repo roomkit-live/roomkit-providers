@@ -44,6 +44,10 @@ For [Amazon Nova 2.5 Sonic](guide/python.md#amazon-nova-25-sonic), import
 `NovaSonicConfig` and `NovaSonicProvider` from `roomkit_providers.realtime.bedrock`.
 The bidirectional voice stream uses AWS credentials and supports French voices.
 
+For [Gemini speech recognition](guide/python.md#gemini-speech-recognition),
+use `GeminiTranscribeProvider` for live captions or `GeminiSTTProvider`
+for recordings. Both are in `roomkit_providers.stt.gemini`.
+
 For [Gemini Live voice in Python](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md#gemini-live-voice),
 import `GeminiLiveConfig` and `GeminiLiveProvider` from `roomkit_providers.realtime.gemini`.
 The Python provider defaults to `gemini-live-1`. Choose `gemini-live-duplex-1` for overlapping speech.

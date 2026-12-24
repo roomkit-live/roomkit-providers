@@ -42,13 +42,21 @@ pub async fn collect_wav_bounded(
 /// # Errors
 /// Fails on invalid rate, partial samples or oversized clips.
 pub fn pcm_wav(pcm: &[u8], rate: u32) -> Result<Vec<u8>, ChannelError> {
-    if !pcm.len().is_multiple_of(2) {
+    pcm16_wav(pcm, rate, 1)
+}
+
+/// Package interleaved mono or stereo PCM16 as a WAV file.
+///
+/// # Errors
+/// Rejects incomplete frames and rates or lengths that cannot fit in a WAV header.
+pub fn pcm16_wav(pcm: &[u8], rate: u32, channels: u16) -> Result<Vec<u8>, ChannelError> {
+    if !matches!(channels, 1 | 2) || !pcm.len().is_multiple_of(2 * usize::from(channels)) {
         return Err("incomplete PCM16 sample".into());
     }
     let length = u32::try_from(pcm.len())?;
     let riff = length.checked_add(36).ok_or("WAV exceeds 4 GiB")?;
     let bytes_per_sec = rate
-        .checked_mul(2)
+        .checked_mul(2 * u32::from(channels))
         .filter(|r| *r > 0)
         .ok_or("invalid native sample rate")?;
     let mut wav = b"RIFF".to_vec();
@@ -56,10 +64,10 @@ pub fn pcm_wav(pcm: &[u8], rate: u32) -> Result<Vec<u8>, ChannelError> {
     wav.extend(b"WAVEfmt ");
     wav.extend(16u32.to_le_bytes());
     wav.extend(1u16.to_le_bytes());
-    wav.extend(1u16.to_le_bytes());
+    wav.extend(channels.to_le_bytes());
     wav.extend(rate.to_le_bytes());
     wav.extend(bytes_per_sec.to_le_bytes());
-    wav.extend(2u16.to_le_bytes());
+    wav.extend((channels * 2).to_le_bytes());
     wav.extend(16u16.to_le_bytes());
     wav.extend(b"data");
     wav.extend(length.to_le_bytes());

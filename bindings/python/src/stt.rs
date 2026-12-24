@@ -1,4 +1,5 @@
 //! Pass complete PCM passages or bounded audio streams to the Rust recognizer on the bridge runtime.
+pub(crate) mod recording;
 use crate::stream::PythonStream;
 use crate::{
     errors::Failure,
@@ -24,6 +25,7 @@ pub(crate) trait SttVendor {
     const NAME: &'static str;
     const LABEL: &'static str;
     const BUILD: Option<Builder>;
+    const RECORDING: Option<recording::RecordingBuilder> = None;
     const INLINE_AUDIO: bool = false;
     const FLUSH_ON_INPUT_ERROR: bool = true;
     const REMOTE_AUDIO: bool = false;
@@ -38,6 +40,7 @@ pub(crate) struct SttEntry {
     name: &'static str,
     label: &'static str,
     build: Option<Builder>,
+    recording: Option<recording::RecordingBuilder>,
     inline_audio: bool,
     flush_on_input_error: bool,
     remote_audio: bool,
@@ -51,6 +54,7 @@ impl SttEntry {
             name: V::NAME,
             label: V::LABEL,
             build: V::BUILD,
+            recording: V::RECORDING,
             inline_audio: V::INLINE_AUDIO,
             flush_on_input_error: V::FLUSH_ON_INPUT_ERROR,
             remote_audio: V::REMOTE_AUDIO,

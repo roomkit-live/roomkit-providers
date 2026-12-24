@@ -11,7 +11,7 @@ pub use hub::hub_snapshot;
 pub use mono::linear_mono_pcm16;
 pub use phrases::{has_speech, phrases};
 use roomkit::{ChannelError, voice::AudioChunk};
-pub use wav::{collect_wav, collect_wav_bounded, pcm_wav};
+pub use wav::{collect_wav, collect_wav_bounded, pcm_wav, pcm16_wav};
 
 /// Fallible stream of audio frames.
 pub type Audio<'a> = BoxStream<'a, Result<AudioChunk, ChannelError>>;

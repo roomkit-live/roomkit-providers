@@ -6358,6 +6358,8 @@ dependencies = [
  "roomkit-auth",
  "roomkit-core",
  "roomkit-providers-client",
+ "roomkit-providers-http",
+ "roomkit-providers-speech",
  "roomkit-realtime",
  "serde",
  "serde_json",
