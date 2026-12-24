@@ -4,6 +4,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.13.0 — 2026-12-24
+
 - Rust callers of Anthropic that replace their last message in every request,
   such as with a new picture of a screen, can leave it out of the prompt cache
   with `set_volatile_message`. The default does not change.
