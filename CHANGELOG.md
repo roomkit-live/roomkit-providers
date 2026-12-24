@@ -8,6 +8,13 @@ User-visible changes in the Python package and Rust workspace.
   such as with a new picture of a screen, can leave it out of the prompt cache
   with `set_volatile_message`. The default does not change.
 
+### Speech synthesis
+
+- Python's `NeuTTSConfig` rejects unsupported settings, matching Rust.
+  Replace Nano and Air backbone, codec, device and pre-buffer options with
+  the [Mini 1 configuration](crates/roomkit-providers-neutts/README.md#python).
+  Custom voices require a folder of Mini voice files.
+
 ## 0.12.0 — 2026-12-23
 
 ### Speech recognition

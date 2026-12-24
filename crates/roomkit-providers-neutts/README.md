@@ -6,14 +6,11 @@ nine languages. The Python class uses the same Rust implementation through
 the shared `roomkit_providers` extension. Both accept a complete text or an
 incremental text stream. Output is a WAV clip or mono PCM16LE frames at 24 kHz.
 
-RoomKit has a provider of the same name for the earlier NeuTTS Nano and Air
-models, which need PyTorch and which this library cannot open. The import
-chooses between them, and each has its own configuration:
-
-| Models | Import |
-| --- | --- |
-| NeuTTS Mini 1 | `from roomkit_providers.tts.neutts import NeuTTSProvider` |
-| NeuTTS Nano and Air | `from roomkit.voice.tts.neutts import NeuTTSProvider` |
+Earlier versions of the RoomKit Python SDK used the same class names for
+NeuTTS Nano and Air. Mini cannot load those models. Remove `backbone_repo`,
+`codec_repo`, `device` and `streaming_pre_buffer`. These options now raise
+a validation error. For custom voices, replace the WAV and transcript mapping
+with a directory of Mini voices as described below.
 
 ## License
 

@@ -10,7 +10,7 @@ from ._provider import Provider
 __all__ = ["NeuTTSConfig", "NeuTTSProvider"]
 
 
-class NeuTTSConfig(Config, vendor="neutts"):
+class NeuTTSConfig(Config, vendor="neutts", extra="forbid"):
     """Choose the language, a voice and the local files.
 
     The library is the folder of the installed neutts package. The model

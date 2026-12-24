@@ -40,6 +40,19 @@ class NeuTTSTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 NeuTTSProvider(NeuTTSConfig(**options))
 
+    def test_mini_rejects_legacy_nano_and_air_options(self):
+        for key, value in {
+            "backbone_repo": "legacy-model",
+            "codec_repo": "legacy-codec",
+            "device": "cuda",
+            "streaming_pre_buffer": 2,
+            "voices": {"name": {"ref_audio": "voice.wav", "ref_text": "private"}},
+        }.items():
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(ValueError, key) as error:
+                    NeuTTSConfig(**{key: value})
+                self.assertNotIn("private", str(error.exception))
+
     async def test_missing_library_is_reported_but_silence_needs_none(self):
         tts = NeuTTSProvider(NeuTTSConfig(language="fr"))
         self.assertIsInstance(tts, TTSProvider)

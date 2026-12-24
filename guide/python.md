@@ -1282,6 +1282,9 @@ voice such as Noémie, cache the voice in Assistant first or supply a local
 The [NeuTTS Mini provider](../crates/roomkit-providers-neutts/README.md#python)
 speaks nine languages with the library of Neuphonic's `neutts` package.
 Read its license, then install the package and download the model first.
+Use `library`, `model` and `voice` to select local resources. Mini rejects
+the Nano and Air options for the backbone, codec, device and pre-buffer.
+The optional `voices` value names a directory of Mini voices.
 
 ```python
 from importlib.util import find_spec
