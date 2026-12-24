@@ -1,4 +1,6 @@
 //! Fish Audio Realtime speech-to-speech sessions over a single WebSocket.
+mod tts;
+pub use tts::{FishAudioTTSConfig, FishAudioTTSProvider};
 pub mod atd;
 mod config;
 mod wire;

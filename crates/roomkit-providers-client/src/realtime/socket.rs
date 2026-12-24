@@ -54,10 +54,23 @@ pub async fn dial_with_protocol(
     protocol: Option<&'static str>,
     provider: &str,
 ) -> Result<Socket, roomkit::ChannelError> {
+    dial_with_headers(url, header.as_slice(), protocol, provider).await
+}
+
+/// Open a socket with service-specific authentication and model headers.
+///
+/// # Errors
+/// An invalid URL, header or rejected handshake prevents the connection.
+pub async fn dial_with_headers(
+    url: &str,
+    headers: &[(&'static str, &str)],
+    protocol: Option<&'static str>,
+    provider: &str,
+) -> Result<Socket, roomkit::ChannelError> {
     let mut request = url
         .into_client_request()
         .map_err(|_| format!("invalid {provider} WebSocket URL"))?;
-    if let Some((header, credential)) = header {
+    for &(header, credential) in headers {
         let mut auth =
             HeaderValue::from_str(credential).map_err(|_| format!("invalid {provider} API key"))?;
         auth.set_sensitive(true);

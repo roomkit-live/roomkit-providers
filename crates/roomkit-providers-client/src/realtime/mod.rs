@@ -13,7 +13,8 @@ use roomkit_realtime::RealtimeToolArguments;
 use serde_json::Value;
 pub use sessions::{Connection, Sessions};
 pub use socket::{
-    Socket, UpgradeRefusal, dial, dial_with_header, dial_with_protocol, send, websocket_url,
+    Socket, UpgradeRefusal, dial, dial_with_header, dial_with_headers, dial_with_protocol, send,
+    websocket_url,
 };
 pub use transport::{Incoming, Transport};
 // Limit both the live command channel and the commands awaiting a new socket.

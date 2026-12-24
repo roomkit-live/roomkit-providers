@@ -10,6 +10,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ### Speech synthesis
 
+- Fish Audio supports HTTP rendering, live MessagePack text input,
+  a searchable voice catalogue and scripts for up to four speakers.
+  Import the Python classes from `roomkit_providers.tts.fish_audio`.
+
 - Python can now use the Rust ElevenLabs and Gradium synthesizers.
   ElevenLabs attaches request IDs to the history of each session.
   Gradium supports the voice catalogue, synthesis settings, file and

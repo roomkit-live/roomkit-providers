@@ -11,6 +11,9 @@ readme = "README.md"
 include = ["/LICENSE", "/README.md", "/src", "/tests"]
 
 [dependencies]
+regex.workspace = true
+rmp-serde.workspace = true
+roomkit-providers-speech = { path = "../roomkit-providers-speech", features = ["remote"] }
 base64.workspace = true
 bytes.workspace = true
 futures-util.workspace = true

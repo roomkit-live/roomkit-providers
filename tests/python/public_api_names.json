@@ -383,6 +383,10 @@
     "ElevenLabsConfig",
     "ElevenLabsTTSProvider"
   ],
+  "roomkit_providers.tts.fish_audio": [
+    "FishAudioTTSConfig",
+    "FishAudioTTSProvider"
+  ],
   "roomkit_providers.tts.fluxions": [
     "FluxionsTTSConfig",
     "FluxionsTTSProvider"

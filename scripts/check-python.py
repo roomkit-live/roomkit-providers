@@ -58,7 +58,13 @@ TESTING = "pyo3/extension-module,testing"
 # words of a URL websockets refuses, held to RoomKit's (InvalidProxy came
 # with websockets 15).
 # The telemetry tests read real in-memory spans and metrics from the optional SDK.
-TEST_REQUIREMENTS = ("websockets>=15", "pytest>=8", "pytest-asyncio>=1", "opentelemetry-sdk>=1.20")
+TEST_REQUIREMENTS = (
+    "msgpack>=1.0",
+    "websockets>=15",
+    "pytest>=8",
+    "pytest-asyncio>=1",
+    "opentelemetry-sdk>=1.20",
+)
 
 
 def run(*arguments: str, cwd: Path) -> None:

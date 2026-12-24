@@ -1861,6 +1861,31 @@
     "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
     "warmup": ["async def"]
   },
+  "roomkit_providers.tts.fish_audio.FishAudioTTSConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "model='drama-3'", "voice=None", "expressive=False", "sample_rate=24000", "latency='balanced'", "speed=None", "base_url='https://api.fish.audio'", "ws_url='wss://api.fish.audio/v1/tts/live'", "timeout=60", "connect_timeout=5"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.tts.fish_audio.FishAudioTTSProvider": {
+    "__bases__": ["bases", "roomkit.voice.tts.base.TTSProvider"],
+    "__init__": ["def", "config=None"],
+    "available_voices": ["classmethod"],
+    "close": ["async def"],
+    "context_level": ["property"],
+    "default_voice": ["property"],
+    "list_voices": ["async def", "*", "language=None", "gender=None", "query=None"],
+    "max_dialogue_speakers": ["property"],
+    "name": ["property"],
+    "release_context": ["def", "context_id"],
+    "supports_dialogue_streaming": ["property"],
+    "supports_sentence_synthesis": ["property"],
+    "supports_streaming_input": ["property"],
+    "synthesize": ["async def", "text", "*", "voice=None"],
+    "synthesize_dialogue": ["async def", "turns", "voices"],
+    "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],
+    "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
+    "warmup": ["async def"]
+  },
   "roomkit_providers.tts.fluxions.FluxionsTTSConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "api_key", "voice='maeve'", "temperature=None", "max_secs=None", "verify_chunks=False", "base_url='https://api.fluxions.ai'", "timeout=60.0", "connect_timeout=5.0"],
