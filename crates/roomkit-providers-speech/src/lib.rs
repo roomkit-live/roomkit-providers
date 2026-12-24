@@ -1,5 +1,6 @@
 //! Phrase and audio stream adapters shared by standalone speech providers.
 mod hub;
+mod mono;
 mod phrases;
 mod wav;
 use futures_util::{
@@ -7,6 +8,7 @@ use futures_util::{
     stream::{self, BoxStream},
 };
 pub use hub::hub_snapshot;
+pub use mono::linear_mono_pcm16;
 pub use phrases::{has_speech, phrases};
 use roomkit::{ChannelError, voice::AudioChunk};
 pub use wav::{collect_wav, collect_wav_bounded, pcm_wav};

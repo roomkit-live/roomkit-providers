@@ -6,6 +6,12 @@ local HTTP and WebSocket peers. They verify requests, event ordering and
 cancellation. Account access, audio quality and deployed model revisions
 need separate verification.
 
+## Upcoming Azure MAI recognition support
+
+[Azure MAI STT](../crates/roomkit-providers-azure/README.md) accepts PCM
+recordings and streams with local turn detection. The loopback tests cover
+revised partials, final results, service failures and microphone errors.
+
 ## Upcoming Rime recognition support
 
 [Rime STT](../crates/roomkit-providers-rime/README.md) uses one connection per

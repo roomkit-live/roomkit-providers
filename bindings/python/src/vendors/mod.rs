@@ -33,6 +33,7 @@ mod anthropic;
 mod apple_vision;
 mod azure;
 mod azure_image;
+mod azure_mai_stt;
 mod bedrock;
 mod bedrock_realtime;
 mod bot_discord;
@@ -192,6 +193,7 @@ pub(crate) static MEDIA_VENDORS: &[super::media::Entry] =
     &[super::media::Entry::of::<meta_media::Meta>()];
 
 pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
+    super::stt::SttEntry::of::<azure_mai_stt::AzureMai>(),
     super::stt::SttEntry::of::<meta_stt::Meta>(),
     super::stt::SttEntry::of::<deepgram_stt::Deepgram>(),
     super::stt::SttEntry::of::<gradium_stt::Gradium>(),

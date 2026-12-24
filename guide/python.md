@@ -1072,6 +1072,30 @@ once and use the independent [Phonon provider](../crates/roomkit-providers-phono
 uvx --from huggingface-hub hf download gradium/phonon-31m-en config.json tokenizer.json model.q8.gguf default-voice.safetensors
 ```
 
+## Azure MAI speech recognition
+
+Use the [Azure MAI recognizer](../crates/roomkit-providers-azure/README.md)
+with the resource URL and key of your Microsoft Foundry deployment.
+
+```python
+import os
+from roomkit_providers.stt.azure_mai import AzureMAISTTConfig, AzureMAISTTProvider
+
+config = AzureMAISTTConfig(
+    endpoint=os.environ["AZURE_MAI_ENDPOINT"],
+    api_key=os.environ["AZURE_SPEECH_KEY"],
+    language="fr-CA",
+)
+stt = AzureMAISTTProvider(config)
+```
+
+Omit `language` for automatic detection. Use
+`AzureMAISTTConfig.supported_languages()` for the accepted hints.
+Use local VAD to stream one utterance at a time. Each partial replaces
+the previous text. Keep iterating after the final result to observe a
+microphone failure. Catch `roomkit_providers.stt.STTError` for service
+failures.
+
 ## Rime speech recognition
 
 Use the [Rime recognizer](../crates/roomkit-providers-rime/README.md) for one

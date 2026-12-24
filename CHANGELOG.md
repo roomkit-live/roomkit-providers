@@ -6,6 +6,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ### Speech recognition
 
+- [Azure MAI STT](guide/python.md#azure-mai-speech-recognition) streams PCM
+  from Rust and Python and delivers any final transcript before reporting a
+  microphone failure.
+
 - [Rime STT](guide/python.md#rime-speech-recognition) supports 13 languages,
   optional language detection and revised hypotheses in Rust and Python.
   Python speech recognition errors now expose an optional `request_id`.

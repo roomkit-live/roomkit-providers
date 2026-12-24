@@ -84,40 +84,11 @@ pub(super) fn convert(chunk: AudioChunk, remaining: usize) -> Result<Bytes> {
     {
         return Err(INVALID.into());
     }
-    let length = output_frames(
+    output_frames(
         chunk.data.len() / 2,
         chunk.channels,
         chunk.sample_rate,
         remaining,
     )?;
-    if chunk.sample_rate == RATE && chunk.channels == 1 {
-        return Ok(chunk.data);
-    }
-    let samples = chunk.data.as_chunks::<2>().0;
-    let channels = usize::from(chunk.channels);
-    let sample = |index: usize| -> Result<i16> {
-        let n = index * channels;
-        let first = i16::from_le_bytes(*samples.get(n).ok_or(INVALID)?);
-        if channels == 1 {
-            Ok(first)
-        } else {
-            let second = i16::from_le_bytes(*samples.get(n + 1).ok_or(INVALID)?);
-            // Python's stereo downmix rounds the mean towards negative infinity.
-            Ok((first & second) + ((first ^ second) >> 1))
-        }
-    };
-    let mut pcm = Vec::with_capacity(length * 2);
-    let last = (samples.len() / channels).saturating_sub(1);
-    for i in 0..length {
-        let position = u64::try_from(i)? * u64::try_from(last)?;
-        let divisor = u64::try_from(length.saturating_sub(1).max(1))?;
-        let index = usize::try_from(position / divisor)?;
-        let a = i64::from(sample(index)?);
-        let b = i64::from(sample((index + 1).min(last))?);
-        let offset = i64::try_from(position % divisor)?;
-        let scale = i64::try_from(divisor)?;
-        let mixed = i16::try_from((a * (scale - offset) + b * offset) / scale)?;
-        pcm.extend_from_slice(&mixed.to_le_bytes());
-    }
-    Ok(pcm.into())
+    roomkit_providers_speech::linear_mono_pcm16(chunk, RATE, remaining)
 }

@@ -1404,6 +1404,29 @@
     "__bases__": ["bases", "roomkit.providers.ai.base.ProviderError"],
     "__init__": ["def", "message", "*", "provider='STT'", "code=None", "error_type=None", "request_id=None", "retryable=False", "status_code=None"]
   },
+  "roomkit_providers.stt.azure_mai.AzureMAISTTConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "endpoint", "api_key", "deployment='MAI-Transcribe-2-Streaming'", "language=None", "handshake_timeout_s=10.0", "final_timeout_s=10.0"],
+    "model_post_init": ["def", "context", "/"],
+    "supported_languages": ["classmethod"]
+  },
+  "roomkit_providers.stt.azure_mai.AzureMAISTTProvider": {
+    "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "keeps_stream_across_turns": ["property"],
+    "name": ["property"],
+    "open_diarization_session": ["def"],
+    "supports_batch_previews": ["property"],
+    "supports_diarization": ["property"],
+    "supports_language_override": ["property"],
+    "supports_segmented_diarization": ["property"],
+    "supports_speech_end": ["property"],
+    "supports_streaming": ["property"],
+    "transcribe": ["async def", "audio", "*", "language=None"],
+    "transcribe_stream": ["async gen def", "audio_stream", "*", "language=None"],
+    "warmup": ["async def"]
+  },
   "roomkit_providers.stt.deepgram.DeepgramSTTConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "api_key", "model='nova-2'", "language=None", "version=None", "punctuate=True", "smart_format=True", "numerals=False", "dictation=False", "profanity_filter=False", "redact=None", "replace=None", "detect_entities=False", "diarize=False", "diarize_model=None", "filler_words=False", "multichannel=False", "keywords=<factory>", "keyterm=<factory>", "search=<factory>", "interim_results=True", "endpointing=300", "utterance_end_ms=None", "vad_events=True", "eot_threshold=None", "eot_timeout_ms=None", "tag=None", "extra=<factory>", "mip_opt_out=False"],

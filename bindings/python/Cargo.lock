@@ -6169,6 +6169,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-azure"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "roomkit",
+ "roomkit-providers-client",
+ "roomkit-providers-speech",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "url",
+]
+
+[[package]]
 name = "roomkit-providers-bedrock"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -6647,6 +6663,7 @@ dependencies = [
  "roomkit-providers-anthropic",
  "roomkit-providers-apple-vision",
  "roomkit-providers-audio-telemetry",
+ "roomkit-providers-azure",
  "roomkit-providers-bedrock",
  "roomkit-providers-buzz",
  "roomkit-providers-client",
@@ -6737,6 +6754,7 @@ dependencies = [
  "roomkit",
  "roomkit-ai",
  "roomkit-providers-client",
+ "roomkit-providers-speech",
  "serde",
  "serde_json",
  "tokio",
@@ -6811,6 +6829,7 @@ name = "roomkit-providers-speech"
 version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.22.1",
+ "bytes",
  "futures-util",
  "reqwest 0.13.5",
  "roomkit",

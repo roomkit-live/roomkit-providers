@@ -9,6 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+roomkit-providers-speech = { path = "../roomkit-providers-speech" }
 roomkit.workspace = true
 roomkit-ai.workspace = true
 hound.workspace = true

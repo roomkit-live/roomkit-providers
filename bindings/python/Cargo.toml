@@ -38,6 +38,7 @@ roomkit-providers-sqlite = { path = "../../crates/roomkit-providers-sqlite" }
 roomkit-providers-soniox = { path = "../../crates/roomkit-providers-soniox" }
 roomkit-providers-elevenlabs = { path = "../../crates/roomkit-providers-elevenlabs" }
 roomkit-providers-deepgram = { path = "../../crates/roomkit-providers-deepgram" }
+roomkit-providers-azure = { path = "../../crates/roomkit-providers-azure" }
 roomkit-providers-rime = { path = "../../crates/roomkit-providers-rime" }
 roomkit-providers-gradium = { path = "../../crates/roomkit-providers-gradium" }
 roomkit-providers-inworld = { path = "../../crates/roomkit-providers-inworld" }

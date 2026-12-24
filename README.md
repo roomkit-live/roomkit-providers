@@ -336,6 +336,9 @@ and `SherpaOnnxSTTProvider` from `roomkit_providers.stt.sherpa_onnx`.
 One recognizer supports streaming transducers or offline Parakeet TDT,
 Whisper and Moonshine v2, depending on the selected export.
 
+[Azure MAI STT](crates/roomkit-providers-azure/README.md) streams speech to
+Microsoft Foundry with local turn detection in [Python](guide/python.md#azure-mai-speech-recognition) and Rust.
+
 [Rime STT](crates/roomkit-providers-rime/README.md) accepts a language hint or
 detects the language for each utterance. See the [Python example](guide/python.md#rime-speech-recognition).
 

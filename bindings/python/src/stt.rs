@@ -228,6 +228,12 @@ impl SttRecognizer {
         let inline = self.1.inline_audio && url.starts_with("data:");
         let remote =
             self.1.remote_audio && (url.starts_with("https://") || url.starts_with("http://"));
+        if !self.1.inline_audio && !self.1.remote_audio {
+            return Err(PyValueError::new_err(format!(
+                "{} does not take AudioContent, pass decoded PCM",
+                self.1.label
+            )));
+        }
         if !inline && !remote {
             return Err(PyValueError::new_err(if self.1.remote_audio {
                 "expected a remote HTTP or HTTPS recording URL"
