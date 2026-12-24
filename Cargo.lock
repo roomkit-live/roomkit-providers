@@ -8206,7 +8206,6 @@ dependencies = [
  "roomkit-providers-sherpa-onnx",
  "serde",
  "serde_json",
- "sherpa-onnx",
 ]
 
 [[package]]

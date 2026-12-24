@@ -1,8 +1,8 @@
 //! File-based configuration for the SDK's three offline model families.
+use super::{GenerationConfig, OfflineTtsModelConfig};
 use super::{SpeechModel, file};
 use roomkit::ChannelError;
 use serde::Deserialize;
-use sherpa_onnx::{GenerationConfig, OfflineTtsModelConfig};
 use std::path::Path;
 
 /// A local VITS, Kokoro or Kitten export.

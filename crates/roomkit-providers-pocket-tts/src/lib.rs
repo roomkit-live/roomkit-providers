@@ -2,9 +2,11 @@
 mod punctuation;
 use punctuation::Punctuation;
 use roomkit::ChannelError;
+use roomkit_providers_sherpa_onnx::tts::{
+    GenerationConfig, OfflineTtsModelConfig, OfflineTtsPocketModelConfig,
+};
 use roomkit_providers_sherpa_onnx::tts::{SherpaOnnxTtsProvider, SpeechModel, file};
 use serde::Deserialize;
-use sherpa_onnx::{GenerationConfig, OfflineTtsModelConfig, OfflineTtsPocketModelConfig};
 use std::{
     collections::BTreeMap,
     fs,

@@ -39,6 +39,11 @@ def neutral(wheel: Path, root: Path = ROOT) -> int:
     with zipfile.ZipFile(wheel) as archive:
         entries = [(info, archive.read(info.filename)) for info in archive.infolist()]
     for info, data in entries:
+        # A reference to the high-level wrapper can link the prebuilt C++
+        # engine even when Python loads the runtime from a separate package.
+        # Its paths name the upstream builder, independent of this checkout.
+        if info.filename.endswith((".so", ".pyd")) and b"sherpa-onnx/csrc/" in data:
+            raise ValueError(f"{info.filename} embeds the optional Sherpa-ONNX engine")
         if ".dist-info/sboms/" in info.filename and place in data:
             changed[info.filename] = data.replace(place, NAME)
     if not changed:

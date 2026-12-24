@@ -13,6 +13,7 @@ int SherpaOnnxOfflineTtsNumSpeakers(const void *p) { return 2; }
 void SherpaOnnxDestroyOfflineTtsGeneratedAudio(const Audio *clip) {}
 const Audio *SherpaOnnxOfflineTtsGenerateWithConfig(const void *p, const char *text,
         const Config *cfg, Progress progress, void *arg) {
+    if (cfg->speed != 1.0f || cfg->silence != 0.2f) return NULL;
     int id = cfg->reference ? cfg->n - 1 : cfg->sid;
     if (id < 0 || id > 1 || !strcmp(text, "Fail")) return NULL;
     if (cfg->reference && cfg->rate != 24000) return NULL;

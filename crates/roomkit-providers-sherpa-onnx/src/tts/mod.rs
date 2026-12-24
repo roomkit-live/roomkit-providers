@@ -21,7 +21,12 @@ use roomkit::{
     voice::{AudioChunk, TtsContext, TtsProvider, VoiceFuture},
 };
 use roomkit_providers_speech::{collect_wav, finish_audio, has_speech, phrases};
-use sherpa_onnx::{GenerationConfig, OfflineTtsModelConfig};
+#[cfg(not(feature = "linked"))]
+mod installed;
+#[cfg(not(feature = "linked"))]
+pub use installed::{GenerationConfig, OfflineTtsModelConfig, OfflineTtsPocketModelConfig};
+#[cfg(feature = "linked")]
+pub use sherpa_onnx::{GenerationConfig, OfflineTtsModelConfig, OfflineTtsPocketModelConfig};
 use std::{fmt, path::Path, sync::Arc};
 use tokio::sync::{Mutex, mpsc};
 
@@ -134,8 +139,11 @@ impl<M: SpeechModel> SherpaOnnxTtsProvider<M> {
             let rate = u32::try_from(engine.sample_rate())?;
             let (text, config) = model.request(text, &voice, engine.num_speakers())?;
             // Some models bypass the text frontend with precomputed phonemes or tokens.
-            if config.phoneme_codepoints.is_none() && config.tokens.is_none() && !has_speech(&text)
-            {
+            #[cfg(feature = "linked")]
+            let pre_tokenized = config.phoneme_codepoints.is_some() || config.tokens.is_some();
+            #[cfg(not(feature = "linked"))]
+            let pre_tokenized = false;
+            if !pre_tokenized && !has_speech(&text) {
                 return Ok(());
             }
             engine.generate(&text, &config, move |samples| {

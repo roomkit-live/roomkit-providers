@@ -10,7 +10,7 @@ publish.workspace = true
 
 [features]
 default = ["linked"]
-linked = ["dep:piper-plus-g2p", "dep:tempfile", "dep:bytes"]
+linked = ["dep:sherpa-onnx", "dep:piper-plus-g2p", "dep:tempfile", "dep:bytes"]
 
 [dependencies]
 libloading = "0.8.9"
@@ -24,7 +24,7 @@ roomkit.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
-sherpa-onnx = { version = "=2.0.4" }
+sherpa-onnx = { version = "=2.0.4", optional = true }
 tempfile = { version = "3", optional = true }
 tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true

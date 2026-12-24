@@ -1,8 +1,8 @@
 //! The dynamic TTS entry points are type-checked against the linked C API.
 //! Linked models keep the full sherpa-onnx wrapper for custom token frontends.
+use crate::tts::{GenerationConfig, OfflineTtsModelConfig};
 use libloading::Library;
 use roomkit::ChannelError;
-use sherpa_onnx::{GenerationConfig, OfflineTtsModelConfig};
 use sherpa_onnx_sys::{
     self as sys, SherpaOnnxGeneratedAudio as Audio,
     SherpaOnnxGeneratedAudioProgressCallbackWithArg as Callback,
@@ -129,20 +129,33 @@ impl Installed {
         cfg.max_num_sentences = 1;
         cfg.model.num_threads = model.num_threads;
         cfg.model.provider = keep(&model.provider)?;
-        cfg.model.debug = i32::from(model.debug);
+
         macro_rules! paths{
             ($family:ident,$($field:ident),+)=>{$(cfg.model.$family.$field=keep(&model.$family.$field)?;)+};
         }
-        paths!(vits, model, lexicon, tokens, data_dir, dict_dir);
-        cfg.model.vits.noise_scale = model.vits.noise_scale;
-        cfg.model.vits.noise_scale_w = model.vits.noise_scale_w;
-        cfg.model.vits.length_scale = model.vits.length_scale;
-        paths!(
-            kokoro, model, voices, lexicon, tokens, data_dir, dict_dir, lang
-        );
-        cfg.model.kokoro.length_scale = model.kokoro.length_scale;
+        paths!(vits, model, lexicon, tokens, data_dir);
+        paths!(kokoro, model, voices, lexicon, tokens, data_dir, lang);
         paths!(kitten, model, voices, tokens, data_dir, lexicon);
-        cfg.model.kitten.length_scale = model.kitten.length_scale;
+        #[cfg(feature = "linked")]
+        {
+            cfg.model.debug = i32::from(model.debug);
+            paths!(vits, dict_dir);
+            paths!(kokoro, dict_dir);
+            cfg.model.vits.noise_scale = model.vits.noise_scale;
+            cfg.model.vits.noise_scale_w = model.vits.noise_scale_w;
+            cfg.model.vits.length_scale = model.vits.length_scale;
+            cfg.model.kokoro.length_scale = model.kokoro.length_scale;
+            cfg.model.kitten.length_scale = model.kitten.length_scale;
+        }
+        #[cfg(not(feature = "linked"))]
+        {
+            // Match the 2.0.4 Rust wrapper's defaults for file-based models.
+            cfg.model.vits.noise_scale = 0.667;
+            cfg.model.vits.noise_scale_w = 0.8;
+            cfg.model.vits.length_scale = 1.;
+            cfg.model.kokoro.length_scale = 1.;
+            cfg.model.kitten.length_scale = 1.;
+        }
         paths!(
             pocket,
             lm_main,
@@ -169,6 +182,7 @@ impl Installed {
         cfg: &GenerationConfig,
         emit: &mut dyn FnMut(&[f32]) -> bool,
     ) -> Result<(), ChannelError> {
+        #[cfg(feature = "linked")]
         if cfg.tokens.is_some() || cfg.phoneme_codepoints.is_some() {
             return Err("pre-tokenized inputs require the linked engine".into());
         }
@@ -180,15 +194,25 @@ impl Installed {
                 .transpose()?
                 .unwrap_or_else(|| "{}".to_owned()),
         )?;
+        #[cfg(feature = "linked")]
         let reference = CString::new(cfg.reference_text.as_deref().unwrap_or_default())?;
         // SAFETY: only scalar fields and pointers. No external tokens or phonemes.
         let mut request: Generation = unsafe { std::mem::zeroed() };
-        request.silence_scale = cfg.silence_scale;
+        #[cfg(feature = "linked")]
+        {
+            request.silence_scale = cfg.silence_scale;
+            request.num_steps = cfg.num_steps;
+            request.reference_text = reference.as_ptr();
+        }
+        #[cfg(not(feature = "linked"))]
+        {
+            request.silence_scale = 0.2;
+            request.num_steps = 5;
+            request.reference_text = c"".as_ptr();
+        }
         request.speed = cfg.speed;
         request.sid = cfg.sid;
-        request.num_steps = cfg.num_steps;
         request.extra = extra.as_ptr();
-        request.reference_text = reference.as_ptr();
         if let Some(wave) = &cfg.reference_audio {
             request.reference_audio = wave.as_ptr();
             request.reference_audio_len = i32::try_from(wave.len())?;
