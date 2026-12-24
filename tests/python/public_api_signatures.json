@@ -1849,6 +1849,41 @@
     "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
     "warmup": ["async def"]
   },
+  "roomkit_providers.tts.qwen3.Qwen3TTSConfig": {
+    "__init__": ["def", "model_id='Qwen/Qwen3-TTS-12Hz-1.7B-Base'", "device_map='auto'", "dtype='bfloat16'", "attn_implementation=None", "language='English'", "voices=<factory>", "x_vector_only_mode=False", "max_new_tokens=4096", "top_p=0.8", "top_k=20", "temperature=0.6", "repetition_penalty=1.05"]
+  },
+  "roomkit_providers.tts.qwen3.Qwen3TTSProvider": {
+    "__bases__": ["bases", "roomkit.voice.tts.base.TTSProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "default_voice": ["property"],
+    "name": ["property"],
+    "supports_sentence_synthesis": ["property"],
+    "synthesize": ["async def", "text", "*", "voice=None"],
+    "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],
+    "warmup": ["async def"]
+  },
+  "roomkit_providers.tts.qwen3.VoiceCloneConfig": {
+    "__init__": ["def", "ref_audio", "ref_text"]
+  },
+  "roomkit_providers.tts.vui.VuiTTSConfig": {
+    "__init__": ["def", "voices=<factory>", "checkpoint='vui-nano-1.1'", "temperature=0.7", "max_secs=60.0"]
+  },
+  "roomkit_providers.tts.vui.VuiTTSProvider": {
+    "__bases__": ["bases", "roomkit.voice.tts.base.TTSProvider"],
+    "__init__": ["def", "config=None"],
+    "close": ["async def"],
+    "context_level": ["property"],
+    "default_voice": ["property"],
+    "name": ["property"],
+    "release_context": ["def", "context_id"],
+    "synthesize": ["async def", "text", "*", "voice=None"],
+    "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],
+    "warmup": ["async def"]
+  },
+  "roomkit_providers.tts.vui.VuiVoice": {
+    "__init__": ["def", "preset=None", "ref_audio=None", "ref_text=None"]
+  },
   "roomkit_providers.tts.zonos.ZonosTTSConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "base_url='http://127.0.0.1:1919'", "access_token=None", "session_id=None", "language='en-US'", "voice=None", "speaker_mode=None", "speaking_rate_bucket=None", "silence_prefill_frames=None", "seed=None"],

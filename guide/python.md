@@ -1295,6 +1295,33 @@ library = find_spec("neutts").submodule_search_locations[0]
 tts = NeuTTSProvider(NeuTTSConfig(library=library, language="fr"))
 ```
 
+### Optional Python synthesis runtimes
+
+Qwen3-TTS and Vui Nano run through their Python runtimes. Install the matching
+extra in a dedicated environment. Importing either adapter does not load
+PyTorch or fetch model weights.
+
+```sh
+pip install 'roomkit-providers[qwen-tts]'
+# For Vui use Python 3.12 and a CUDA GPU.
+pip install 'roomkit-providers[vui]'
+```
+
+```python
+from roomkit_providers.tts.qwen3 import Qwen3TTSConfig, Qwen3TTSProvider, VoiceCloneConfig
+from roomkit_providers.tts.vui import VuiTTSConfig, VuiTTSProvider, VuiVoice
+
+reference = VoiceCloneConfig(ref_audio="reference.wav", ref_text="Welcome to the demo.")
+qwen = Qwen3TTSProvider(Qwen3TTSConfig(voices={"demo": reference}))
+vui = VuiTTSProvider(VuiTTSConfig(voices={"demo": VuiVoice(preset="maeve")}))
+```
+
+Only use a reference you have permission to use. Pass one synthesizer to
+the voice channel. Vui can take the caller's audio as context. Close each
+provider with `await tts.close()` to release its resources.
+
+### ZONOS3 Mini
+
 The [ZONOS3 Mini provider](../crates/roomkit-providers-zonos/README.md#python)
 uses the server that runs Voice Studio. Call `await tts.list_voices()` to
 discover speaker IDs and pass one to `await tts.synthesize(text, voice=voice.id)`.

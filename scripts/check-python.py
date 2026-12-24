@@ -148,7 +148,9 @@ def check_metadata(metadata: bytes, names: list[str], root: Path) -> None:
     assert sorted(declared) == sorted(extras), f"unexpected wheel extras: {declared}"
     expected = list(project["dependencies"])
     for extra, packages in extras.items():
-        expected.extend(f"{package} ; extra == '{extra}'" for package in packages)
+        for package in packages:
+            separator = " and " if ";" in package else " ; "
+            expected.append(f"{package}{separator}extra == '{extra}'")
     dependencies = message.get_all("Requires-Dist", [])
     assert sorted(map(requirement, dependencies)) == sorted(map(requirement, expected)), (
         f"wheel requirements differ from the project: {dependencies}"
@@ -201,7 +203,7 @@ def run_tests(python: Path, root: Path, work: Path) -> None:
         check=True,
     )
 
-    # The WhatsApp fixtures use pytest's async event loop and temporary devices.
+    # The device and local speech fixtures need pytest's async event loop.
     run(
         str(root / NO_NETWORK),
         str(python),
@@ -210,6 +212,7 @@ def run_tests(python: Path, root: Path, work: Path) -> None:
         "pytest",
         "-q",
         str(root / "tests/python/whatsapp"),
+        str(root / "tests/python/local_tts"),
         cwd=work,
     )
 

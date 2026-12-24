@@ -1,1 +1,1 @@
-"""Speech synthesizers implemented in Rust for RoomKit."""
+"""Speech synthesizers and optional local model adapters for RoomKit."""

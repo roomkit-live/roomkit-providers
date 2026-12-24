@@ -113,7 +113,7 @@ jobs:
           ref: ${{ env.ROOMKIT_EXAMPLES_REV }}
           path: .ci-examples
           persist-credentials: false
-      - run: python -I -m pytest -q tests/python/whatsapp
+      - run: python -I -m pytest -q tests/python/whatsapp tests/python/local_tts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-macos-arm64

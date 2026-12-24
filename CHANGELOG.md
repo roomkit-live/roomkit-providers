@@ -10,6 +10,12 @@ User-visible changes in the Python package and Rust workspace.
 
 ### Speech synthesis
 
+- The optional Python adapters for Qwen3-TTS and Vui Nano now live in
+  `roomkit_providers.tts.qwen3` and `roomkit_providers.tts.vui`. Their
+  `qwen-tts` and `vui` extras install the respective model runtimes. Vui
+  needs Python 3.12. The base package does not install PyTorch.
+- The `neutts` extra installs the Mini 1 runtime. Download weights separately.
+
 - Python's `NeuTTSConfig` rejects unsupported settings, matching Rust.
   Replace Nano and Air backbone, codec, device and pre-buffer options with
   the [Mini 1 configuration](crates/roomkit-providers-neutts/README.md#python).

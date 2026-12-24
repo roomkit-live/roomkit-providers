@@ -383,6 +383,17 @@
     "PhononTTSConfig",
     "PhononTTSProvider"
   ],
+  "roomkit_providers.tts.qwen3": [
+    "Qwen3TTSConfig",
+    "Qwen3TTSProvider",
+    "VoiceCloneConfig"
+  ],
+  "roomkit_providers.tts.vui": [
+    "VUI_TAGS",
+    "VuiTTSConfig",
+    "VuiTTSProvider",
+    "VuiVoice"
+  ],
   "roomkit_providers.tts.zonos": [
     "ZonosTTSConfig",
     "ZonosTTSProvider"
