@@ -18,7 +18,7 @@ use roomkit::{
 };
 use roomkit_providers_client::items::{Items, items, next};
 use std::collections::BTreeMap;
-type Voices = BTreeMap<String, String>;
+pub(crate) type Voices = BTreeMap<String, String>;
 use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc};
 
@@ -51,7 +51,25 @@ fn transport_failure(label: &str, status: Option<reqwest::StatusCode>, transient
 type Provider = Arc<dyn TtsProvider>;
 type Builder = fn(&str, Keys, Option<&str>) -> Result<Provider, String>;
 
+type EventBuilder = fn(&str, Keys, Voices, bool, Deltas) -> Result<(String, Packets), String>;
+
+fn entry(vendor: &str) -> PyResult<&'static TtsEntry> {
+    crate::vendors::TTS_VENDORS
+        .iter()
+        .find(|v| v.name == vendor)
+        .ok_or_else(|| PyValueError::new_err("unknown speech synthesizer"))
+}
+
 pub(crate) trait TtsVendor {
+    fn events(
+        _: &str,
+        _: Keys,
+        _: Voices,
+        _: bool,
+        _: Deltas,
+    ) -> Result<(String, Packets), String> {
+        Err("this provider does not support dialogue events".into())
+    }
     const NAME: &'static str;
     fn presets() -> Vec<VoiceInfo> {
         Vec::new()
@@ -62,6 +80,7 @@ pub(crate) trait TtsVendor {
 pub(crate) struct TtsEntry {
     name: &'static str,
     build: Builder,
+    events: EventBuilder,
     presets: fn() -> Vec<VoiceInfo>,
 }
 
@@ -70,6 +89,7 @@ impl TtsEntry {
         Self {
             name: V::NAME,
             build: V::build,
+            events: V::events,
             presets: V::presets,
         }
     }
@@ -91,10 +111,7 @@ impl Synthesizer {
 impl Synthesizer {
     #[staticmethod]
     fn presets(vendor: &str) -> PyResult<String> {
-        let entry = crate::vendors::TTS_VENDORS
-            .iter()
-            .find(|v| v.name == vendor)
-            .ok_or_else(|| PyValueError::new_err("unknown speech synthesizer"))?;
+        let entry = entry(vendor)?;
         serde_json::to_string(&(entry.presets)()).map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
@@ -106,10 +123,7 @@ impl Synthesizer {
         library: Option<&str>,
     ) -> PyResult<Self> {
         fork::ensure_unforked()?;
-        let entry = crate::vendors::TTS_VENDORS
-            .iter()
-            .find(|v| v.name == vendor)
-            .ok_or_else(|| PyValueError::new_err("unknown speech synthesizer"))?;
+        let entry = entry(vendor)?;
         fork::mark_started();
         Ok(Self(Kept::new(
             (entry.build)(config, keys_of(secrets)?, library).map_err(PyValueError::new_err)?,
@@ -262,40 +276,26 @@ impl Synthesizer {
     }
 
     #[staticmethod]
-    fn gradium_events(
+    fn dialogue_events(
+        vendor: &str,
         config: &str,
         secrets: &Bound<'_, PyDict>,
         voices: Voices,
         separate: bool,
     ) -> PyResult<TtsStream> {
         fork::ensure_unforked()?;
-        let provider = crate::vendors::gradium_tts::build(config, keys_of(secrets)?)
-            .map_err(PyValueError::new_err)?;
+        let entry = entry(vendor)?;
         let (feed, input) = Feed::open();
-        let output = items(move |out| async move {
-            let mut events = provider.dialogue_events(Box::pin(turns(input)), &voices, separate);
-            while let Some(event) = next(&mut events).await {
-                out.give(event.map(|e| {
-                    let info = (e.speaker, e.start_s, e.stop_s, e.text);
-                    (
-                        e.audio
-                            .unwrap_or_else(|| AudioChunk::new(Vec::new().into())),
-                        Some(info),
-                    )
-                }))
-                .await;
-            }
-            let mut end = AudioChunk::new(Vec::new().into());
-            end.is_final = true;
-            out.give(Ok((end, None))).await;
-        });
-        Ok(feed.stream("GradiumTTS".into(), output))
+        fork::mark_started();
+        let (label, output) = (entry.events)(config, keys_of(secrets)?, voices, separate, input)
+            .map_err(PyValueError::new_err)?;
+        Ok(feed.stream(label, output))
     }
 }
 
 type Metadata = (Option<String>, Option<f64>, Option<f64>, Option<String>);
-type Packets = Items<'static, Result<(AudioChunk, Option<Metadata>), ChannelError>>;
-type Deltas = Items<'static, Result<String, ChannelError>>;
+pub(crate) type Packets = Items<'static, Result<(AudioChunk, Option<Metadata>), ChannelError>>;
+pub(crate) type Deltas = Items<'static, Result<String, ChannelError>>;
 struct Feed {
     tx: mpsc::Sender<Option<String>>,
     requested: mpsc::Receiver<()>,
@@ -326,7 +326,9 @@ impl Feed {
         )
     }
 }
-fn turns(mut input: Deltas) -> Items<'static, Result<roomkit::voice::DialogueTurn, ChannelError>> {
+pub(crate) fn turns(
+    mut input: Deltas,
+) -> Items<'static, Result<roomkit::voice::DialogueTurn, ChannelError>> {
     items(move |out| async move {
         while let Some(row) = next(&mut input).await {
             out.give(row.and_then(|s| line(&s))).await;

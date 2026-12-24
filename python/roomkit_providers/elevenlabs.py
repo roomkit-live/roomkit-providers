@@ -20,7 +20,7 @@ class ElevenLabs:
     async def _request(self, operation: str, **fields: Any) -> dict[str, Any]:
         _process.start()
         with failing_as_roomkit():
-            result = await _native.elevenlabs(
+            result = await _native.agent_media(
                 self._key.get_secret_value(), json.dumps({"operation": operation, **fields})
             )
         data = json.loads(result)

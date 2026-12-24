@@ -1,6 +1,8 @@
 //! Gradium synthesis and dialogue options.
+use crate::tts::{Deltas, Packets, Voices, turns};
 use crate::{sms_vendor::Keys, tts::TtsVendor};
-use roomkit::voice::TtsProvider;
+use roomkit::voice::{AudioChunk, TtsProvider};
+use roomkit_providers_client::items::{items, next};
 use roomkit_providers_gradium::{GradiumTtsConfig, GradiumTtsProvider};
 use serde_json::{Map, Value};
 use std::sync::Arc;
@@ -18,7 +20,7 @@ struct Options {
     rewrite_rules: Option<String>,
     json_config: Option<Map<String, Value>>,
 }
-pub(crate) fn build(config: &str, mut keys: Keys) -> Result<GradiumTtsProvider, String> {
+fn build(config: &str, mut keys: Keys) -> Result<GradiumTtsProvider, String> {
     let opts: Options =
         serde_json::from_str(config).map_err(|_| "invalid Gradium speech options")?;
     let mut settings = opts.json_config.unwrap_or_default();
@@ -46,7 +48,7 @@ pub(crate) fn build(config: &str, mut keys: Keys) -> Result<GradiumTtsProvider, 
         provider = provider.with_turn_gap(gap).map_err(|e| e.to_string())?;
     }
     #[cfg(feature = "testing")]
-    let provider = super::tts_peer::direct(provider, config, GradiumTtsProvider::point_at)?;
+    let provider = crate::tts_peer::direct(provider, config, GradiumTtsProvider::point_at)?;
     Ok(provider.with_settings(settings))
 }
 pub(super) struct Gradium;
@@ -54,5 +56,34 @@ impl TtsVendor for Gradium {
     const NAME: &'static str = "gradium";
     fn build(config: &str, keys: Keys, _: Option<&str>) -> Result<Arc<dyn TtsProvider>, String> {
         Ok(Arc::new(build(config, keys)?))
+    }
+
+    fn events(
+        config: &str,
+        keys: Keys,
+        voices: Voices,
+        separate: bool,
+        input: Deltas,
+    ) -> Result<(String, Packets), String> {
+        let provider = build(config, keys)?;
+        let label = provider.name().to_owned();
+        let output = items(move |out| async move {
+            let mut events = provider.dialogue_events(Box::pin(turns(input)), &voices, separate);
+            while let Some(event) = next(&mut events).await {
+                out.give(event.map(|e| {
+                    let info = (e.speaker, e.start_s, e.stop_s, e.text);
+                    (
+                        e.audio
+                            .unwrap_or_else(|| AudioChunk::new(Vec::new().into())),
+                        Some(info),
+                    )
+                }))
+                .await;
+            }
+            let mut end = AudioChunk::new(Vec::new().into());
+            end.is_final = true;
+            out.give(Ok((end, None))).await;
+        });
+        Ok((label, output))
     }
 }

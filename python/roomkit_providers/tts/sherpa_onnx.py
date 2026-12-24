@@ -1,21 +1,19 @@
 """Offline Sherpa-ONNX synthesis with the installed CPU or CUDA runtime."""
 
-from pathlib import Path
-from typing import Any, ClassVar, Literal, Self
+from typing import ClassVar, Literal, Self
 
 from pydantic import Field, model_validator
-from roomkit.local_models import FromLocalModel
 
-from .._speech_runtime import library
-from ._config import Config
+from ._config import LocalConfig
 from ._provider import Provider
 
 __all__ = ["SherpaOnnxTTSConfig", "SherpaOnnxTTSProvider"]
 
 
-class SherpaOnnxTTSConfig(Config, FromLocalModel, vendor="sherpa_onnx", extra="forbid"):
+class SherpaOnnxTTSConfig(LocalConfig, vendor="sherpa_onnx", extra="forbid"):
     """Use a local registry entry or supply the path to each model asset."""
 
+    _runtime: ClassVar[tuple[str, str]] = ("sherpa_onnx", "2.0.4")
     local_model_kind: ClassVar[str] = "sherpa-onnx-tts"
     model: str = ""
     tokens: str = ""
@@ -37,36 +35,6 @@ class SherpaOnnxTTSConfig(Config, FromLocalModel, vendor="sherpa_onnx", extra="f
             raise ValueError(f"A {self.model_type} model needs its voices.bin")
         return self
 
-    @classmethod
-    def from_local_model(
-        cls,
-        name: str,
-        *,
-        voice: str | None = None,
-        models_dir: str | Path | None = None,
-        **overrides: Any,
-    ) -> Self:
-        """Resolve an installed model and select a voice by name or index."""
-        cfg = super().from_local_model(name, models_dir=models_dir, **overrides)
-        if voice is None:
-            return cfg
-        return cls(**{**cfg.model_dump(), "speaker_id": cfg.speaker_id_for(voice)})
-
-    def speaker_id_for(self, voice: str | None) -> int:
-        """Map a voice to the index in the exported speaker table."""
-        if voice is None:
-            return self.speaker_id
-        if voice in self.voice_names:
-            return self.voice_names.index(voice)
-        if voice.isascii() and voice.isdecimal() and int(voice) <= 2**31 - 1:
-            return int(voice)
-        named = ", ".join(self.voice_names) or "none (this config names no voices)"
-        raise ValueError(f"Unknown voice {voice!r}; named voices: {named}")
-
 
 class SherpaOnnxTTSProvider(Provider[SherpaOnnxTTSConfig], config=SherpaOnnxTTSConfig):
     """Use the installed Sherpa engine for VITS, Kokoro or Kitten."""
-
-    @staticmethod
-    def _runtime(options: Config) -> str:
-        return library("sherpa_onnx", "2.0.4", options.provider)

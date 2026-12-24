@@ -3,5 +3,8 @@
   "classifiers/_borrowed_openai.py",
   "classifiers/_borrowed_typesafe.py",
   "stt/gemini.py",
+  "tts/_vui_session.py",
+  "tts/qwen3.py",
+  "tts/vui.py",
   "whatsapp/twilio.py"
 ]

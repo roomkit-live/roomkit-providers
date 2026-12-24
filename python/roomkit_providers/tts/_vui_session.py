@@ -17,8 +17,7 @@ from collections.abc import Generator, Iterator
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from roomkit.voice.audio_frame import AudioFrame
-from roomkit.voice.tts.context import TTSContext
+from roomkit.voice import AudioFrame, TTSContext
 
 logger = logging.getLogger(__name__)
 

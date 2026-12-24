@@ -25,6 +25,10 @@ def at(config, peer):
 
 
 class Contracts(unittest.TestCase):
+    def test_timeline_is_an_explicit_capability(self):
+        with self.assertRaisesRegex(ValueError, "does not support dialogue events"):
+            _native._Synthesizer.dialogue_events("elevenlabs", "{}", {}, {}, False)
+
     def test_capabilities(self):
         tts = ElevenLabsTTSProvider(
             ElevenLabsConfig(api_key="fixture", stream_input=True, model_id="eleven_v3")

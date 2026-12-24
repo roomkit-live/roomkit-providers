@@ -30,18 +30,15 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from roomkit.voice.audio_frame import AudioFrame
-from roomkit.voice.base import AudioChunk
-from roomkit.voice.tts.audio_utils import collect_wav_content
-from roomkit.voice.tts.base import TTSProvider
-from roomkit.voice.tts.context import TTSContextLevel
+from roomkit.voice import AudioChunk, AudioFrame, TTSContextLevel, TTSProvider
 
+from ._audio import collect_wav_content
 from ._thread_stream import iterate_in_thread
 from ._vui_session import FRAME_MS, VuiConversation
 
 if TYPE_CHECKING:
-    from roomkit.models.event import AudioContent
-    from roomkit.voice.tts.context import TTSContext
+    from roomkit.models import AudioContent
+    from roomkit.voice import TTSContext
 
 __all__ = ["VUI_TAGS", "VuiTTSConfig", "VuiTTSProvider", "VuiVoice"]
 

@@ -58,7 +58,7 @@ mod gemini_transcribe_stt;
 mod gemini_tts;
 mod gemini_vision;
 mod gradium_stt;
-pub(crate) mod gradium_tts;
+mod gradium_tts;
 mod grok_tts;
 mod inworld_stt;
 mod jev_classifiers;
@@ -86,6 +86,7 @@ mod openrouter;
 mod openrouter_image;
 mod parakeet_stt;
 mod phonon_tts;
+mod pocket_tts;
 mod polargrid;
 mod qwen;
 mod relay_buzz;
@@ -93,15 +94,14 @@ mod rime_stt;
 mod rime_tts;
 mod sendgrid_email;
 mod sherpa_onnx_stt;
-mod sherpa_tts;
+mod sherpa_onnx_tts;
 mod sinch_sms;
 mod soniox_realtime;
 mod system_one_classifiers;
 mod telnyx_rcs;
 mod telnyx_sms;
 mod transcribe_cpp_stt;
-#[cfg(feature = "testing")]
-mod tts_peer;
+
 mod twilio_rcs;
 mod twilio_sms;
 mod uzu;
@@ -230,8 +230,8 @@ pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] = &[
     super::tts::TtsEntry::of::<voxtral_tts::Voxtral>(),
     super::tts::TtsEntry::of::<rime_tts::Rime>(),
     super::tts::TtsEntry::of::<grok_tts::Grok>(),
-    super::tts::TtsEntry::of::<sherpa_tts::Pocket>(),
-    super::tts::TtsEntry::of::<sherpa_tts::Sherpa>(),
+    super::tts::TtsEntry::of::<pocket_tts::Pocket>(),
+    super::tts::TtsEntry::of::<sherpa_onnx_tts::Sherpa>(),
     super::tts::TtsEntry::of::<elevenlabs_tts::ElevenLabs>(),
     super::tts::TtsEntry::of::<gradium_tts::Gradium>(),
     super::tts::TtsEntry::of::<fish_audio_tts::FishAudio>(),

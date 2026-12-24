@@ -20,11 +20,7 @@ use std::sync::Arc;
 
 const LABEL: &str = "GeminiVoiceLibrary";
 
-#[pyclass(
-    frozen,
-    name = "_GeminiVoiceLibrary",
-    module = "roomkit_providers._native"
-)]
+#[pyclass(frozen, name = "_VoiceLibrary", module = "roomkit_providers._native")]
 pub(super) struct Library(Kept<Arc<GeminiVoiceLibrary>>);
 
 fn translate(error: ChannelError) -> Failure {

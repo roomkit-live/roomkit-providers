@@ -4,7 +4,7 @@ use pyo3::{exceptions::PyValueError, prelude::*};
 use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsOperation, ElevenLabsTtsProvider};
 
 #[pyfunction]
-pub(super) fn elevenlabs<'py>(
+pub(super) fn agent_media<'py>(
     py: Python<'py>,
     key: String,
     request: &str,

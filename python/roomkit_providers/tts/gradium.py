@@ -1,16 +1,13 @@
 """Single-speaker speech and full-duplex dialogues with Gradium."""
 
-from collections.abc import AsyncGenerator, AsyncIterator, Mapping, Sequence
-from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import Field, SecretStr
-from roomkit.voice import AudioChunk, DialogueTurn
+from roomkit.voice import AudioChunk
 
-from .. import _native, _process
 from ._config import Config
-from ._provider import Provider, drive, lines, script
+from ._provider import TimelineProvider
 
 __all__ = ["GradiumTTSConfig", "GradiumTTSProvider", "GradiumDialogueEvent"]
 
@@ -42,50 +39,9 @@ class GradiumDialogueEvent:
     text: str | None = None
 
 
-class GradiumTTSProvider(Provider[GradiumTTSConfig], config=GradiumTTSConfig):
+class GradiumTTSProvider(
+    TimelineProvider[GradiumTTSConfig, GradiumDialogueEvent],
+    config=GradiumTTSConfig,
+    event=GradiumDialogueEvent,
+):
     """Open a separate session per utterance or cast."""
-
-    def __init__(self, config: GradiumTTSConfig) -> None:
-        super().__init__(config)
-        self._options = config.model_copy(deep=True)
-
-    async def synthesize_dialogue_stream(
-        self, turns: Sequence[DialogueTurn], voices: Mapping[str, str]
-    ) -> AsyncGenerator[AudioChunk]:
-        _process.enter()
-        stream = self._native.stream(script(turns), None, None, dict(voices))
-        async with aclosing(drive(stream, None)) as frames:
-            async for chunk, _ in frames:
-                yield chunk
-
-    async def synthesize_dialogue_stream_input(
-        self, turns: AsyncIterator[DialogueTurn], voices: Mapping[str, str]
-    ) -> AsyncGenerator[AudioChunk]:
-        _process.enter()
-        stream = self._native.stream(None, None, None, dict(voices))
-        async with aclosing(drive(stream, lines(turns))) as frames:
-            async for chunk, _ in frames:
-                yield chunk
-
-    async def dialogue_events(
-        self,
-        turns: AsyncIterator[DialogueTurn],
-        voices: Mapping[str, str],
-        *,
-        separate_output_streams: bool = False,
-    ) -> AsyncGenerator[GradiumDialogueEvent]:
-        """Receive timestamps and words alongside a mix or per-speaker PCM."""
-        _process.enter()
-        stream = _native._Synthesizer.gradium_events(
-            self._options.model_dump_json(),
-            {"api_key": self._options.api_key},
-            dict(voices),
-            separate_output_streams,
-        )
-        async with aclosing(drive(stream, lines(turns))) as events:
-            async for chunk, metadata in events:
-                if metadata is not None:
-                    speaker, start, stop, text = metadata
-                    yield GradiumDialogueEvent(
-                        speaker, start, stop, chunk if chunk.data else None, text
-                    )

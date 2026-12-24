@@ -178,7 +178,7 @@ class VoiceUpdates(IsolatedAsyncioTestCase):
 
     async def test_voice_operations_keep_credentials_separate_and_reject_bad_ids(self):
         api = ElevenLabs(KEY)
-        with patch.object(_native, "elevenlabs", AsyncMock(return_value='{"id":"job"}')) as send:
+        with patch.object(_native, "agent_media", AsyncMock(return_value='{"id":"job"}')) as send:
             self.assertEqual((await api.voice_checks("agent", synthetic_voice=False))["id"], "job")
             key, request = send.call_args.args
             self.assertEqual(key, KEY)

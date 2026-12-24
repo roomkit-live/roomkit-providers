@@ -20,7 +20,7 @@ impl TtsVendor for ElevenLabs {
         options.api_key = keys.remove("api_key").flatten().unwrap_or_default();
         let provider = ElevenLabsTtsProvider::new(options).map_err(|e| e.to_string())?;
         #[cfg(feature = "testing")]
-        let provider = super::tts_peer::direct(provider, config, ElevenLabsTtsProvider::point_at)?;
+        let provider = crate::tts_peer::direct(provider, config, ElevenLabsTtsProvider::point_at)?;
         Ok(Arc::new(provider))
     }
 }

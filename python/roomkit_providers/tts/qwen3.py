@@ -9,14 +9,14 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from roomkit.voice.base import AudioChunk
-from roomkit.voice.tts.audio_utils import numpy_to_pcm_s16le as _numpy_to_pcm_s16le
-from roomkit.voice.tts.audio_utils import wrap_wav as _wrap_wav
-from roomkit.voice.tts.base import TTSProvider
+from roomkit.voice import AudioChunk, TTSProvider
+
+from ._audio import numpy_to_pcm_s16le as _numpy_to_pcm_s16le
+from ._audio import wrap_wav as _wrap_wav
 
 if TYPE_CHECKING:
-    from roomkit.models.event import AudioContent
-    from roomkit.voice.tts.context import TTSContext
+    from roomkit.models import AudioContent
+    from roomkit.voice import TTSContext
 
 __all__ = ["Qwen3TTSConfig", "Qwen3TTSProvider", "VoiceCloneConfig"]
 
@@ -181,7 +181,7 @@ class Qwen3TTSProvider(TTSProvider):
         Returns:
             AudioContent with a ``data:`` URL containing WAV audio.
         """
-        from roomkit.models.event import AudioContent as AudioContentModel
+        from roomkit.models import AudioContent as AudioContentModel
 
         voice_cfg = self._resolve_voice(voice)
         voice_name = voice or self.default_voice

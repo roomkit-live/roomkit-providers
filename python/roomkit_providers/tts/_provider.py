@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Mapping, Sequence
 from contextlib import aclosing
 from typing import ClassVar
 
@@ -14,6 +14,7 @@ from roomkit.models import AudioContent
 from roomkit.voice import AudioChunk, DialogueTurn, TTSContext, TTSProvider, VoiceInfo
 
 from .. import _native, _process
+from .._speech_runtime import library
 from ..llm._config import secret_members
 from ..llm._failure import failing_as_roomkit
 from ._config import Config
@@ -49,7 +50,10 @@ class Provider[C](TTSProvider):
 
     @staticmethod
     def _runtime(options: Config) -> str | None:
-        return None
+        runtime = getattr(type(options), "_runtime", None)
+        if runtime is None:
+            return None
+        return library(*runtime, getattr(options, "provider", "cpu"))
 
     @property
     def name(self) -> str:
@@ -228,3 +232,57 @@ async def drive(
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
         del stream
+
+
+class TimelineProvider[C: Config, E](Provider[C]):
+    """Stream dialogue audio and typed timing events from a native synthesizer."""
+
+    _event: type[E]
+
+    def __init_subclass__(cls, *, config: type[Config], event: type[E]) -> None:
+        super().__init_subclass__(config=config)
+        cls._event = event
+
+    def __init__(self, config: C) -> None:
+        super().__init__(config)
+        self._options = config.model_copy(deep=True)
+
+    async def synthesize_dialogue_stream(
+        self, turns: Sequence[DialogueTurn], voices: Mapping[str, str]
+    ) -> AsyncGenerator[AudioChunk]:
+        _process.enter()
+        stream = self._native.stream(script(turns), None, None, dict(voices))
+        async with aclosing(drive(stream, None)) as frames:
+            async for chunk, _ in frames:
+                yield chunk
+
+    async def synthesize_dialogue_stream_input(
+        self, turns: AsyncIterator[DialogueTurn], voices: Mapping[str, str]
+    ) -> AsyncGenerator[AudioChunk]:
+        _process.enter()
+        stream = self._native.stream(None, None, None, dict(voices))
+        async with aclosing(drive(stream, lines(turns))) as frames:
+            async for chunk, _ in frames:
+                yield chunk
+
+    async def dialogue_events(
+        self,
+        turns: AsyncIterator[DialogueTurn],
+        voices: Mapping[str, str],
+        *,
+        separate_output_streams: bool = False,
+    ) -> AsyncGenerator[E]:
+        """Receive timestamps and words alongside a mix or per-speaker PCM."""
+        _process.enter()
+        stream = _native._Synthesizer.dialogue_events(
+            self._configured_by._vendor,
+            self._options.model_dump_json(),
+            {name: getattr(self._options, name) for name in secret_members(self._configured_by)},
+            dict(voices),
+            separate_output_streams,
+        )
+        async with aclosing(drive(stream, lines(turns))) as events:
+            async for chunk, metadata in events:
+                if metadata is not None:
+                    speaker, start, stop, text = metadata
+                    yield self._event(speaker, start, stop, chunk if chunk.data else None, text)

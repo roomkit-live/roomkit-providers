@@ -199,6 +199,11 @@ SHARED_MODULES = {
     "bindings/python/src/stt.rs",
     "bindings/python/src/stt/recording.rs",
     "bindings/python/src/tts.rs",
+    "bindings/python/src/tts_input.rs",
+    "bindings/python/src/tts_peer.rs",
+    "python/roomkit_providers/_speech_runtime.py",
+    "python/roomkit_providers/tts/_thread_stream.py",
+    "python/roomkit_providers/tts/_audio.py",
     "bindings/python/src/testing.rs",
     "bindings/python/src/testing_image.rs",
     "bindings/python/src/testing_email.rs",
@@ -252,6 +257,7 @@ READ_BY_ROOMKIT_S_COPY = "python/roomkit_providers/buzz/_url_refusal.py: __name_
 # defines it, and the keywords each takes in a class statement.
 SPECIALIZED_PROVIDERS = {
     "WorkerProvider": "stt",
+    "TimelineProvider": "tts",
     "EmbeddedProvider": "stt",
     "StreamingProvider": "stt",
     "RecordingProvider": "stt",
@@ -350,16 +356,16 @@ def kinds() -> list[Path]:
 LANGUAGE_MODELS = "llm"
 
 
-# These standalone clients expose operations outside the RoomKit provider
-# contracts. Each has a dedicated native entry and no vendor factory.
+# Standalone clients, including voice management, do not use the provider
+# factory. Keep their inventory separate from the shared code it checks.
 STANDALONE_CLIENTS = {
-    PACKAGE / "realtime/fish_atd.py": BINDING / "fish_atd.rs",
-    PACKAGE / "elevenlabs.py": BINDING / "elevenlabs.rs",
+    PACKAGE / module: BINDING / binding
+    for module, binding in json.loads((TESTS / "standalone_clients.json").read_text()).items()
 }
 
 
-# These adapters reuse a native provider or a caller-owned SDK client.
-# The inventory names each adapter explicitly, like the API snapshot.
+# Adapters reuse a native provider, a caller-owned SDK client or a local
+# Python engine. The inventory names each explicitly, like the API snapshot.
 ADAPTERS = {
     PACKAGE / path for path in json.loads((TESTS / "adapter_modules.json").read_text("utf-8"))
 }
@@ -539,7 +545,10 @@ def _is_preset(node: ast.AST) -> bool:
 # and the public URL of the negotiated stream. No transport imports.
 SPEECH_DATA = {
     "base64": {"b64encode"},
-    "roomkit.voice": {"speaker_label"},
+    "roomkit.voice": {"speaker_label", "AudioChunk"},
+    "dataclasses": {"dataclass"},
+    "re": {"match"},
+    "pathlib": {"Path"},
     "urllib.parse": {"parse_qsl", "urlencode", "urlsplit", "urlunsplit"},
 }
 
@@ -575,6 +584,50 @@ def imported_beyond_the_list(
             if not allowed:
                 beyond.append(f"from {'.' * node.level}{module} import {alias.name}")
     return beyond
+
+
+def _catalogue(node: ast.stmt) -> bool:
+    """Permit only immutable data at module level, never arbitrary calls."""
+    if isinstance(node, ast.Assign) and len(node.targets) == 1:
+        target = node.targets[0]
+    elif isinstance(node, ast.AnnAssign):
+        target = node.target
+    else:
+        return False
+    if not isinstance(target, ast.Name) or not target.id.isupper():
+        return False
+    value = node.value
+    if isinstance(value, ast.Call) and ast.unparse(value.func) == "frozenset":
+        return (
+            len(value.args) == 1
+            and not value.keywords
+            and isinstance(value.args[0], ast.Set)
+            and all(isinstance(item, ast.Constant) for item in value.args[0].elts)
+        )
+    return value is not None and _is_literal(value)
+
+
+def _timeline_event(node: ast.ClassDef, classes: list[ast.ClassDef]) -> bool:
+    """Only a frozen, data-only class passed as the timeline's event type."""
+    return (
+        not node.bases
+        and not node.keywords
+        and [ast.unparse(d) for d in node.decorator_list] == ["dataclass(frozen=True, slots=True)"]
+        and all(
+            _is_docstring(part)
+            or (
+                isinstance(part, ast.AnnAssign)
+                and (part.value is None or isinstance(part.value, ast.Constant))
+            )
+            for part in node.body
+        )
+        and any(
+            kw.arg == "event" and ast.unparse(kw.value) == node.name
+            for provider in classes
+            if kind_of(provider) == "provider"
+            for kw in provider.keywords
+        )
+    )
 
 
 def _conversion_call(call: ast.Call) -> bool:
@@ -665,6 +718,11 @@ def kind_of(node: ast.ClassDef) -> str | None:
     if not managed and isinstance(over, ast.Name) and over.id in SOURCES:
         return "provider" if keywords == OF_A_PROVIDER else None
     if not managed and isinstance(over, ast.Name) and over.id in SPECIALIZED_PROVIDERS:
+        if over.id == "TimelineProvider":
+            event = next((kw.value for kw in node.keywords if kw.arg == "event"), None)
+            if not isinstance(event, ast.Name):
+                return None
+            keywords.discard("event")
         return "provider" if keywords == OF_A_PROVIDER else None
     if isinstance(over, ast.Name) and over.id == "Provider":
         stated = OF_A_PROVIDER <= keywords <= OF_A_PROVIDER | OF_A_KIND_S_PROVIDER
@@ -840,8 +898,16 @@ class GenericTests(unittest.TestCase):
                 tree = ast.parse(module.read_text(encoding="utf-8"))
                 classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
                 self.assertTrue(classes)
-                for node in classes:
-                    self.assertFalse(node.bases or node.keywords)
+                if binding.name == "voice_library.rs":
+                    self.assertEqual(
+                        [[ast.unparse(base) for base in node.bases] for node in classes],
+                        [["Config"], ["VoiceLibrary"]],
+                    )
+                    self.assertEqual(kind_of(classes[0]), "configuration")
+                    self.assertFalse(classes[1].keywords)
+                else:
+                    for node in classes:
+                        self.assertFalse(node.bases or node.keywords)
                 native = binding.read_text(encoding="utf-8")
                 self.assertNotIn("Vendor for", native)
                 self.assertEqual(reading_the_environment(native), [])
@@ -956,6 +1022,7 @@ class GenericTests(unittest.TestCase):
                         or _is_docstring(node)
                         or _sdk_type_import(node)
                         or _assigns(node, "__all__")
+                        or (module.parent.name == "tts" and _catalogue(node))
                         or (makers and reads_a_webhook(node, vendor_of(tree), makers))
                     )
                 ]
@@ -981,7 +1048,10 @@ class GenericTests(unittest.TestCase):
                         module.parent.name, SPECIALIZED_PROVIDERS[next(iter(specialized))]
                     )
                 provider = next(iter(specialized), "Provider")
-                config = "LocalConfig" if provider == "LocalStreamingProvider" else "Config"
+                local = provider == "LocalStreamingProvider" or (
+                    module.parent.name == "tts" and "_config.LocalConfig" in shared
+                )
+                config = "LocalConfig" if local else "Config"
                 expected = {f"_config.{config}", f"_provider.{provider}"}
                 mixins = ("ManagedServer", "ModelLibrary")
                 if module.parent.name == "classifiers":
@@ -1014,7 +1084,7 @@ class GenericTests(unittest.TestCase):
                     imported_beyond_the_list(
                         tree,
                         classifiers=module.parent.name == "classifiers",
-                        speech=module.parent.name == "stt",
+                        speech=module.parent.name in {"stt", "tts"},
                     ),
                     [],
                 )
@@ -1040,6 +1110,7 @@ class GenericTests(unittest.TestCase):
                 str(kind_of(node))
                 for node in classes
                 if not (speech and _frozen_setting(node, fields))
+                and not (module.parent.name == "tts" and _timeline_event(node, classes))
             )
             # A Telegram vendor states its API alone beside its provider, a
             # Discord vendor its gateway, a Buzz vendor its relay.
@@ -1058,6 +1129,9 @@ class GenericTests(unittest.TestCase):
                 for keyword in node.keywords
             }
             own = OWN_OF_A_KIND.get(module.parent.name, set())
+            if module.parent.name == "tts" and "event" in stated:
+                self.assertTrue(any(_timeline_event(node, classes) for node in classes))
+                own = {"event"}
             self.assertLessEqual(stated - OF_A_PROVIDER, own, vendor)
             for node in classes:
                 with self.subTest(vendor=vendor, name=node.name):
@@ -1218,6 +1292,24 @@ class ChecksBiteTests(unittest.TestCase):
             with self.subTest(found=found, inside="a rule"):
                 tree = self.written(RULE, f"{RULE}        {found}\n")
                 self.assertEqual(imported_beyond_the_list(tree), [found])
+
+    def test_speech_catalogues_and_events_are_only_data(self) -> None:
+        self.assertTrue(_catalogue(ast.parse('VOICES = ("a", "b")').body[0]))
+        self.assertFalse(_catalogue(ast.parse("VOICES = load()").body[0]))
+        self.assertFalse(_catalogue(ast.parse("VOICES = frozenset({load()})").body[0]))
+        self.assertFalse(_catalogue(ast.parse("VOICES = [1, 2]").body[0]))
+        source = """
+@dataclass(frozen=True, slots=True)
+class Event:
+    text: str | None = None
+class Sample(TimelineProvider[C, Event], config=C, event=Event):
+    pass
+"""
+        event, provider = ast.parse(source).body
+        self.assertTrue(_timeline_event(event, [provider]))
+        self.assertFalse(_timeline_event(event, []))
+        event.body.append(ast.parse("def start(): pass").body[0])
+        self.assertFalse(_timeline_event(event, [provider]))
 
     def test_speech_settings_are_only_data(self) -> None:
         for name in ("urllib.request import urlopen", "base64 import *", "socket import socket"):

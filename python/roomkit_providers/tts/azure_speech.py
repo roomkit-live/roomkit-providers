@@ -1,6 +1,6 @@
 """Microsoft Azure Speech synthesis with MAI and Neural voices."""
 
-import re
+from re import match
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
@@ -50,7 +50,7 @@ class AzureSpeechTTSConfig(Config, vendor="azure_speech", urls=("endpoint",), ex
                 or not (url.scheme == "https" or (local and url.scheme == "http"))
             ):
                 raise ValueError("endpoint must use https without credentials or fragments")
-        if not self.language and not re.match(r"^[a-z]{2,3}-[A-Z]{2}-", self.voice):
+        if not self.language and not match(r"^[a-z]{2,3}-[A-Z]{2}-", self.voice):
             raise ValueError("voice names no locale, set language")
         key = self.api_key.get_secret_value()
         if not key or not all(33 <= ord(char) <= 126 for char in key):

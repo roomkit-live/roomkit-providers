@@ -1,16 +1,19 @@
 """Gemini voice design and replication with recorded consent."""
 
 import asyncio
+from base64 import b64decode
 from pathlib import Path
+from urllib.parse import unquote_to_bytes
 
 from pydantic import Field, SecretStr
-from roomkit.providers.utils import parse_data_uri
-from roomkit.voice.tts.library import CustomVoice, VoiceAudio, VoiceLibrary
+from roomkit.models import AudioContent
+from roomkit.voice import CustomVoice, VoiceLibrary
 
 from .. import _native, _process
 from ..llm._failure import failing_as_roomkit
 from ._config import Config
 
+VoiceAudio = AudioContent | bytes | Path
 REPLICATION_SAMPLE_RATE = 24000
 """The only rate Google accepts for replication audio."""
 
@@ -51,7 +54,13 @@ async def _wav(value: VoiceAudio) -> bytes:
         return await asyncio.to_thread(value.read_bytes)
     if not value.url.startswith("data:"):
         raise ValueError("Expected WAV bytes, a local path or a data URL")
-    return parse_data_uri(value.url)[1]
+    header, _, payload = value.url.partition(",")
+    if not payload:
+        raise ValueError("data URI carries no payload")
+    if header.lower().endswith(";base64"):
+        data = "".join(payload.split())
+        return b64decode(data + "=" * (-len(data) % 4), validate=True)
+    return await asyncio.to_thread(unquote_to_bytes, payload)
 
 
 class GeminiVoiceLibrary(VoiceLibrary):
@@ -60,9 +69,7 @@ class GeminiVoiceLibrary(VoiceLibrary):
     def __init__(self, config: GeminiVoiceLibraryConfig) -> None:
         _process.enter()
         _process.start()
-        self._native = _native._GeminiVoiceLibrary(
-            config.model_dump_json(), {"api_key": config.api_key}
-        )
+        self._native = _native._VoiceLibrary(config.model_dump_json(), {"api_key": config.api_key})
 
     @property
     def supports_design(self) -> bool:

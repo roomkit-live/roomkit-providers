@@ -14,6 +14,7 @@
 
 use pyo3::prelude::*;
 
+mod agent_media;
 mod audio_telemetry;
 mod buzz;
 mod buzz_vendor;
@@ -21,7 +22,6 @@ mod classifier;
 mod discord;
 mod discord_vendor;
 mod dynamic;
-mod elevenlabs;
 mod email;
 mod email_vendor;
 mod errors;
@@ -70,6 +70,8 @@ mod tokens;
 mod transport;
 mod tts;
 mod tts_input;
+#[cfg(feature = "testing")]
+mod tts_peer;
 mod vendor;
 mod vendors;
 mod vision;
@@ -105,7 +107,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<stt::SttRecognizer>()?;
     module.add_class::<stt::recording::RecordingRecognizer>()?;
     module.add_class::<stt::SttInput>()?;
-    module.add_function(wrap_pyfunction!(elevenlabs::elevenlabs, module)?)?;
+    module.add_function(wrap_pyfunction!(agent_media::agent_media, module)?)?;
     module.add_class::<fish_atd::Detector>()?;
     vision::register(module)?;
     remote_vision::register(module)?;
