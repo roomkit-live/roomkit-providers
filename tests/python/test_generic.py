@@ -98,6 +98,8 @@ SHARED_MODULES = {
     "bindings/python/src/store/warnings.rs",
     "python/roomkit_providers/realtime/__init__.py",
     "python/roomkit_providers/realtime/_config.py",
+    "python/roomkit_providers/realtime/_duplex_alignment.py",
+    "python/roomkit_providers/realtime/_duplex_dialogue.py",
     "python/roomkit_providers/realtime/_provider.py",
     "bindings/python/src/realtime.rs",
     "bindings/python/src/realtime/notifications.rs",
@@ -350,6 +352,7 @@ LANGUAGE_MODELS = "llm"
 # These standalone clients expose operations outside the RoomKit provider
 # contracts. Each has a dedicated native entry and no vendor factory.
 STANDALONE_CLIENTS = {
+    PACKAGE / "realtime/duplex_cpp.py": BINDING / "duplex.rs",
     PACKAGE / "realtime/fish_atd.py": BINDING / "fish_atd.rs",
     PACKAGE / "elevenlabs.py": BINDING / "elevenlabs.rs",
 }
