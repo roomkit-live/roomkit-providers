@@ -1,4 +1,6 @@
-//! Microsoft Azure MAI transcription. Each stream represents one utterance.
+//! Microsoft Azure MAI recognition and Speech synthesis.
+mod synthesis;
+pub use synthesis::{AzureSpeechTTSConfig, AzureSpeechTTSProvider};
 mod config;
 mod events;
 mod wire;

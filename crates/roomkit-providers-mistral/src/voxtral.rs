@@ -11,18 +11,18 @@ use roomkit::{
     model::AudioContent,
     voice::{
         AudioChunk, SttAudio, SttProvider, TranscriptionResult, TtsContext, TtsProvider,
-        VoiceFuture,
+        VoiceFuture, VoiceInfo, filter_voices,
     },
 };
 
 use roomkit_providers_speech::{
     Audio, collect_wav_bounded, finish_audio,
     remote::{Http, Results},
+    synthesis::{checked, endpoint, send},
 };
 use serde_json::{Value, json};
 
 type Result<T> = std::result::Result<T, ChannelError>;
-const API: &str = "https://api.mistral.ai/v1/audio";
 mod audio;
 mod config;
 mod failure;
@@ -30,15 +30,25 @@ mod live;
 mod recognition;
 mod transcript;
 mod turns;
+mod voices;
 
 pub use config::{VoxtralSTTConfig, VoxtralTurnDetection};
 pub use failure::VoxtralSTTError;
 pub use recognition::VoxtralSTTProvider;
 
 /// Speech generation settings.
-#[derive(Clone)]
+#[derive(Clone, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct VoxtralTTSConfig {
-    key: String,
+    /// Bearer credential, passed separately from the JSON configuration.
+    #[serde(skip)]
+    pub api_key: String,
+    /// Service root without the API version.
+    pub base_url: String,
+    /// Time between response fragments, in seconds.
+    pub timeout: f64,
+    /// Connection budget in seconds.
+    pub connect_timeout: f64,
     /// Speech generation model.
     pub model: String,
     /// Voice ID or preset.
@@ -46,11 +56,19 @@ pub struct VoxtralTTSConfig {
     /// Optional expressiveness multiplier.
     pub expressiveness: Option<f32>,
 }
+impl Default for VoxtralTTSConfig {
+    fn default() -> Self {
+        Self::new("")
+    }
+}
 impl VoxtralTTSConfig {
     /// Select the Mini TTS 3 alias and the standard voice.
     pub fn new(api_key: impl Into<String>) -> Self {
         Self {
-            key: api_key.into(),
+            api_key: api_key.into(),
+            base_url: "https://api.mistral.ai".into(),
+            timeout: 60.,
+            connect_timeout: 5.,
             model: "voxtral-mini-tts-3".into(),
             voice: "voice_478".into(),
             expressiveness: None,
@@ -65,16 +83,21 @@ impl std::fmt::Debug for VoxtralTTSConfig {
     }
 }
 /// Voxtral streamed PCM16 and complete WAV synthesis.
-#[derive(Debug)]
 pub struct VoxtralTTSProvider {
+    voices: tokio::sync::OnceCell<Vec<VoiceInfo>>,
     config: VoxtralTTSConfig,
     http: Http,
     rest: String,
 }
+impl std::fmt::Debug for VoxtralTTSProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VoxtralTTSProvider").finish_non_exhaustive()
+    }
+}
 impl VoxtralTTSProvider {
     /// # Errors
     /// Rejects missing credentials, model or voice and invalid expressiveness.
-    pub fn new(config: VoxtralTTSConfig) -> Result<Self> {
+    pub fn new(mut config: VoxtralTTSConfig) -> Result<Self> {
         if config.model.trim().is_empty()
             || config.voice.trim().is_empty()
             || config
@@ -83,16 +106,42 @@ impl VoxtralTTSProvider {
         {
             return Err("invalid Voxtral speech settings".into());
         }
+        let url = endpoint(&config.base_url)?;
+        if url.query().is_some() {
+            return Err("unexpected query in speech base URL".into());
+        }
+        url.as_str()
+            .trim_end_matches('/')
+            .clone_into(&mut config.base_url);
         Ok(Self {
-            http: Http::new("Bearer", &config.key)?,
+            voices: tokio::sync::OnceCell::new(),
+            http: Http::new("Bearer", &std::mem::take(&mut config.api_key))?
+                .with_timeouts(config.connect_timeout, config.timeout)?,
+            rest: format!("{}/v1/audio/speech", config.base_url),
             config,
-            rest: format!("{API}/speech"),
         })
     }
 }
 impl TtsProvider for VoxtralTTSProvider {
     fn name(&self) -> &'static str {
         "VoxtralTTS"
+    }
+    fn available_voices() -> Vec<VoiceInfo> {
+        voices::presets()
+    }
+    fn list_voices<'a>(
+        &'a self,
+        language: Option<&'a str>,
+        gender: Option<&'a str>,
+        query: Option<&'a str>,
+    ) -> VoiceFuture<'a, Vec<VoiceInfo>> {
+        Box::pin(async move {
+            let items = self
+                .voices
+                .get_or_try_init(|| voices::load(&self.http, &self.config.base_url))
+                .await?;
+            Ok(filter_voices(items.clone(), language, gender, query))
+        })
     }
     fn default_voice(&self) -> Option<&str> {
         Some(&self.config.voice)
@@ -125,14 +174,8 @@ impl TtsProvider for VoxtralTTSProvider {
             if let Some(n) = self.config.expressiveness {
                 body["expressiveness"] = json!(n);
             }
-            let response = self
-                .http
-                .post(&self.rest)
-                .await?
-                .json(&body)
-                .send()
-                .await?
-                .error_for_status()?;
+            let request = self.http.post(&self.rest).await?.json(&body);
+            let response = checked(send(request, self.name()).await?, self.name())?;
             let render = Render {
                 response,
                 buffer: vec![],
@@ -145,6 +188,17 @@ impl TtsProvider for VoxtralTTSProvider {
         finish_audio(audio, 24000)
     }
 }
+fn truncated() -> ChannelError {
+    Box::new(roomkit_ai::ProviderError::new(
+        "truncated Voxtral speech stream",
+        roomkit_ai::ProviderErrorOptions {
+            provider: "VoxtralTTS".into(),
+            retryable: true,
+            ..Default::default()
+        },
+    ))
+}
+
 struct Render {
     response: reqwest::Response,
     buffer: Vec<u8>,
@@ -160,8 +214,9 @@ impl Render {
                 let part = self
                     .response
                     .chunk()
-                    .await?
-                    .ok_or("truncated Voxtral speech stream")?;
+                    .await
+                    .map_err(|_| truncated())?
+                    .ok_or_else(truncated)?;
                 self.buffer.extend_from_slice(&part);
                 continue;
             };

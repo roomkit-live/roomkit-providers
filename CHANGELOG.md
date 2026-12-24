@@ -10,6 +10,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ### Speech synthesis
 
+- Azure Speech, Fluxions and Voxtral stream PCM through the Rust providers
+  and Python bindings. Catch `roomkit.providers.ai.ProviderError` and check
+  `status_code` and `retryable`. Voxtral exposes offline presets and a paged
+  account catalogue. Fluxions refreshes a stale voice ID once on HTTP 404.
+
 - The optional Python adapters for Qwen3-TTS and Vui Nano now live in
   `roomkit_providers.tts.qwen3` and `roomkit_providers.tts.vui`. Their
   `qwen-tts` and `vui` extras install the respective model runtimes. Vui

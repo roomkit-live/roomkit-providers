@@ -6346,6 +6346,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-fluxions"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "futures-util",
+ "roomkit",
+ "roomkit-providers-speech",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "roomkit-providers-gemini"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -6674,6 +6686,7 @@ dependencies = [
  "roomkit-providers-elasticemail",
  "roomkit-providers-elevenlabs",
  "roomkit-providers-fish-audio",
+ "roomkit-providers-fluxions",
  "roomkit-providers-gemini",
  "roomkit-providers-gradium",
  "roomkit-providers-inworld",
@@ -6835,6 +6848,7 @@ dependencies = [
  "futures-util",
  "reqwest 0.13.5",
  "roomkit",
+ "roomkit-ai",
  "roomkit-providers-client",
  "roomkit-providers-http",
  "serde_json",

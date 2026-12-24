@@ -375,6 +375,14 @@
     "OpenTelemetryProvider",
     "PyroscopeProfiler"
   ],
+  "roomkit_providers.tts.azure_speech": [
+    "AzureSpeechTTSConfig",
+    "AzureSpeechTTSProvider"
+  ],
+  "roomkit_providers.tts.fluxions": [
+    "FluxionsTTSConfig",
+    "FluxionsTTSProvider"
+  ],
   "roomkit_providers.tts.neutts": [
     "NeuTTSConfig",
     "NeuTTSProvider"
@@ -387,6 +395,10 @@
     "Qwen3TTSConfig",
     "Qwen3TTSProvider",
     "VoiceCloneConfig"
+  ],
+  "roomkit_providers.tts.voxtral": [
+    "VoxtralTTSConfig",
+    "VoxtralTTSProvider"
   ],
   "roomkit_providers.tts.vui": [
     "VUI_TAGS",

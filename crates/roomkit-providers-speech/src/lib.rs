@@ -39,3 +39,6 @@ pub fn finish_audio(audio: Audio<'_>, rate: u32) -> Audio<'_> {
 
 #[cfg(feature = "remote")]
 pub mod remote;
+
+#[cfg(feature = "remote")]
+pub mod synthesis;

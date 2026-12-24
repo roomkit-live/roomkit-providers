@@ -71,6 +71,11 @@ class Provider[C](TTSProvider):
         with failing_as_roomkit():
             await self._native.close()
 
+    @classmethod
+    def available_voices(cls) -> list[VoiceInfo]:
+        """Return the offline voice catalogue without credentials or a connection."""
+        return _VOICES.validate_json(_native._Synthesizer.presets(cls._configured_by._vendor))
+
     async def list_voices(
         self, *, language: str | None = None, gender: str | None = None, query: str | None = None
     ) -> list[VoiceInfo]:

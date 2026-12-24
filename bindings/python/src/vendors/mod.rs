@@ -34,6 +34,7 @@ mod apple_vision;
 mod azure;
 mod azure_image;
 mod azure_mai_stt;
+mod azure_speech_tts;
 mod bedrock;
 mod bedrock_realtime;
 mod bot_discord;
@@ -45,6 +46,7 @@ mod deepseek;
 mod elasticemail_email;
 mod facebook_messenger;
 mod fish_audio_realtime;
+mod fluxions_tts;
 mod gemini;
 mod gemini_classifiers;
 mod gemini_image;
@@ -99,6 +101,7 @@ mod vertex;
 mod vllm;
 mod voicemeup_sms;
 mod voxtral_stt;
+mod voxtral_tts;
 mod webhook_http;
 mod xai;
 mod xai_image;
@@ -213,6 +216,9 @@ pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
 /// Speech synthesizers registered by the Python binding.
 pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] = &[
     super::tts::TtsEntry::of::<neutts_tts::NeuTts>(),
+    super::tts::TtsEntry::of::<azure_speech_tts::AzureSpeech>(),
+    super::tts::TtsEntry::of::<fluxions_tts::Fluxions>(),
+    super::tts::TtsEntry::of::<voxtral_tts::Voxtral>(),
     super::tts::TtsEntry::of::<phonon_tts::Phonon>(),
     super::tts::TtsEntry::of::<zonos_tts::Zonos>(),
 ];

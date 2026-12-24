@@ -29,3 +29,13 @@ is final. The default handshake and final timeouts are each 10 seconds.
 If capture fails after audio was sent, keep consuming the stream. It can
 yield a final transcript before returning the original input error. Handle
 service failures as `AzureMAISTTError` in Rust and `STTError` in Python.
+
+## Speech synthesis
+
+`AzureSpeechTTSProvider::new(AzureSpeechTTSConfig::new(key, region))`
+uses the regional Speech resource. To use a custom synthesis endpoint,
+supply its full HTTPS URL and clear the region. The provider escapes
+text before applying the selected voice, style and speaking rate in SSML.
+
+Python exposes both types in `roomkit_providers.tts.azure_speech`.
+Pass `api_key=` and either `region=` or `endpoint=`.

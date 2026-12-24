@@ -13,23 +13,34 @@ use pyo3::{
 };
 use roomkit::{
     ChannelError,
-    voice::{AudioChunk, TtsProvider},
+    voice::{AudioChunk, TtsProvider, VoiceInfo},
 };
 use roomkit_providers_client::items::{Items, items, next};
 use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc};
+
+fn failure(error: ChannelError, label: &str) -> Failure {
+    match error.downcast::<roomkit_ai::ProviderError>() {
+        Ok(service) => Failure::from(*service),
+        Err(other) => Failure::refused(&other.to_string(), label),
+    }
+}
 
 type Provider = Arc<dyn TtsProvider>;
 type Builder = fn(&str, Keys) -> Result<Provider, String>;
 
 pub(crate) trait TtsVendor {
     const NAME: &'static str;
+    fn presets() -> Vec<VoiceInfo> {
+        Vec::new()
+    }
     fn build(config: &str, keys: Keys) -> Result<Provider, String>;
 }
 
 pub(crate) struct TtsEntry {
     name: &'static str,
     build: Builder,
+    presets: fn() -> Vec<VoiceInfo>,
 }
 
 impl TtsEntry {
@@ -37,6 +48,7 @@ impl TtsEntry {
         Self {
             name: V::NAME,
             build: V::build,
+            presets: V::presets,
         }
     }
 }
@@ -55,6 +67,15 @@ impl Synthesizer {
 
 #[pymethods]
 impl Synthesizer {
+    #[staticmethod]
+    fn presets(vendor: &str) -> PyResult<String> {
+        let entry = crate::vendors::TTS_VENDORS
+            .iter()
+            .find(|v| v.name == vendor)
+            .ok_or_else(|| PyValueError::new_err("unknown speech synthesizer"))?;
+        serde_json::to_string(&(entry.presets)()).map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
     #[new]
     fn new(vendor: &str, config: &str, secrets: &Bound<'_, PyDict>) -> PyResult<Self> {
         fork::ensure_unforked()?;
@@ -81,18 +102,14 @@ impl Synthesizer {
     fn warmup<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let tts = Arc::clone(self.provider()?);
         runtime::call(py, self.provider()?.name(), async move {
-            tts.warmup()
-                .await
-                .map_err(|e| Failure::refused(&e.to_string(), tts.name()))
+            tts.warmup().await.map_err(|e| failure(e, tts.name()))
         })
     }
 
     fn close<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let tts = Arc::clone(self.provider()?);
         runtime::call(py, self.provider()?.name(), async move {
-            tts.close()
-                .await
-                .map_err(|e| Failure::refused(&e.to_string(), tts.name()))
+            tts.close().await.map_err(|e| failure(e, tts.name()))
         })
     }
 
@@ -108,7 +125,7 @@ impl Synthesizer {
             let voices = tts
                 .list_voices(language.as_deref(), gender.as_deref(), query.as_deref())
                 .await
-                .map_err(|e| Failure::refused(&e.to_string(), tts.name()))?;
+                .map_err(|e| failure(e, tts.name()))?;
             serde_json::to_string(&voices).map_err(|e| Failure::refused(&e.to_string(), tts.name()))
         })
     }
@@ -124,7 +141,7 @@ impl Synthesizer {
             let audio = tts
                 .synthesize(&text, voice.as_deref())
                 .await
-                .map_err(|e| Failure::refused(&e.to_string(), tts.name()))?;
+                .map_err(|e| failure(e, tts.name()))?;
             Ok((
                 audio.url,
                 audio.mime_type,
@@ -202,7 +219,7 @@ impl TtsStream {
             let frame = next(&mut reader.output)
                 .await
                 .ok_or_else(|| Failure::refused("missing final speech frame", &label))?
-                .map_err(|e| Failure::refused(&e.to_string(), &label))?;
+                .map_err(|e| failure(e, &label))?;
             reader.needs_text = frame.is_none();
             Ok(frame.map(|f| {
                 (

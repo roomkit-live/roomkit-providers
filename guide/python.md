@@ -1261,6 +1261,38 @@ covers device selection, Vulkan builds and WAV transcription.
 
 The optional `parakeet` build exposes `roomkit_providers.stt.parakeet.ParakeetMultitalkerSTTProvider`. Give it the Multitalker TDT model directory and the Sortformer ONNX path. A voice channel with a local VAD submits each completed passage and publishes the words attributed to each speaker. Independent bindings have their own speaker labels. See the [provider guide](../crates/roomkit-providers-nemotron/README.md#python) for installation and a channel example.
 
+## Remote speech synthesis
+
+Install `roomkit-providers>=0.13.0`. The configuration and provider names
+stay the same. Replace imports from `roomkit.voice.tts` with the matching
+module and pass settings by name.
+
+| Service | Python module |
+| --- | --- |
+| Azure Speech | `roomkit_providers.tts.azure_speech` |
+| Fluxions | `roomkit_providers.tts.fluxions` |
+| Voxtral | `roomkit_providers.tts.voxtral` |
+
+```python
+import os
+
+from roomkit.providers.ai import ProviderError
+from roomkit_providers.tts.voxtral import VoxtralTTSConfig, VoxtralTTSProvider
+
+tts = VoxtralTTSProvider(VoxtralTTSConfig(api_key=os.environ["MISTRAL_API_KEY"]))
+
+async def play(text, output):
+    try:
+        async for chunk in tts.synthesize_stream(text):
+            await output(chunk)
+    except ProviderError as exc:
+        print(exc.provider, exc.status_code, exc.retryable)
+        raise
+```
+
+The status is `None` if there was no HTTP response. A 429 or a server error
+can be retried. Check how much audio has already played before retrying.
+
 ## Local speech synthesis
 
 The [Phonon provider](../crates/roomkit-providers-phonon/README.md#python)

@@ -23,6 +23,8 @@ pub type Results<'a> = BoxStream<'a, Result<TranscriptionResult>>;
 
 /// Reusable authenticated HTTP requests. Keep secrets out of errors and redirects.
 pub struct Http {
+    header: reqwest::header::HeaderName,
+    read_timeout: Option<Duration>,
     auth: reqwest::header::HeaderValue,
     connect_timeout: Option<Duration>,
     client: OnceCell<reqwest::Client>,
@@ -37,12 +39,30 @@ impl Http {
     /// # Errors
     /// Rejects missing credentials or invalid header characters.
     pub fn new(scheme: &str, key: &str) -> Result<Self> {
+        Self::with_header(reqwest::header::AUTHORIZATION, scheme, key)
+    }
+    /// Use a custom credential header, with an optional scheme.
+    ///
+    /// # Errors
+    /// Rejects empty keys and invalid header characters.
+    pub fn with_header(
+        header: reqwest::header::HeaderName,
+        scheme: &str,
+        key: &str,
+    ) -> Result<Self> {
         if key.is_empty() || !key.bytes().all(|b| b.is_ascii_graphic()) {
             return Err("invalid speech API key".into());
         }
-        let mut auth = reqwest::header::HeaderValue::from_str(&format!("{scheme} {key}"))?;
+        let value = if scheme.is_empty() {
+            key.to_owned()
+        } else {
+            format!("{scheme} {key}")
+        };
+        let mut auth = reqwest::header::HeaderValue::from_str(&value)?;
         auth.set_sensitive(true);
         Ok(Self {
+            header,
+            read_timeout: None,
             auth,
             connect_timeout: None,
             client: OnceCell::new(),
@@ -58,6 +78,32 @@ impl Http {
     /// # Errors
     /// Fails if the system TLS configuration is unavailable.
     pub async fn post(&self, url: &str) -> Result<reqwest::RequestBuilder> {
+        self.request(reqwest::Method::POST, url).await
+    }
+    /// Fetch an authenticated catalogue.
+    ///
+    /// # Errors
+    /// Fails if the system TLS configuration is unavailable.
+    pub async fn get(&self, url: &str) -> Result<reqwest::RequestBuilder> {
+        self.request(reqwest::Method::GET, url).await
+    }
+    /// Set separate connection and inactivity budgets in seconds.
+    ///
+    /// # Errors
+    /// Rejects non-positive or unrepresentable timeouts.
+    pub fn with_timeouts(mut self, connect: f64, read: f64) -> Result<Self> {
+        fn seconds(value: f64) -> Result<Duration> {
+            let duration = Duration::try_from_secs_f64(value)?;
+            if duration.is_zero() || Instant::now().checked_add(duration).is_none() {
+                return Err("invalid speech timeout".into());
+            }
+            Ok(duration)
+        }
+        self.connect_timeout = Some(seconds(connect)?);
+        self.read_timeout = Some(seconds(read)?);
+        Ok(self)
+    }
+    async fn request(&self, method: reqwest::Method, url: &str) -> Result<reqwest::RequestBuilder> {
         let client = self
             .client
             .get_or_try_init(|| async {
@@ -68,18 +114,22 @@ impl Http {
                 } else {
                     builder
                 };
+                let builder = if let Some(timeout) = self.read_timeout {
+                    builder.read_timeout(timeout)
+                } else {
+                    builder.timeout(Duration::from_secs(90))
+                };
                 Ok::<_, ChannelError>(
                     builder
                         .tls_backend_preconfigured(tls)
                         .redirect(reqwest::redirect::Policy::none())
-                        .timeout(Duration::from_secs(90))
                         .build()?,
                 )
             })
             .await?;
         Ok(client
-            .post(url)
-            .header(reqwest::header::AUTHORIZATION, self.auth.clone()))
+            .request(method, url)
+            .header(self.header.clone(), self.auth.clone()))
     }
 }
 
