@@ -353,11 +353,19 @@ pub(super) struct TtsStream(
 impl TtsStream {
     fn supply(&self, delta: Option<String>) -> PyResult<()> {
         fork::ensure_unforked()?;
-        self.2
+        let input = self
+            .2
             .get()
-            .ok_or_else(|| PyRuntimeError::new_err("speech stream released"))?
-            .try_send(delta)
-            .map_err(|_| PyRuntimeError::new_err("speech input closed"))
+            .ok_or_else(|| PyRuntimeError::new_err("speech stream released"))?;
+        // A provider can finish or fail while Python awaits the requested
+        // token. In that case next() owns the terminal result, including any
+        // service error. A late token must not replace it with a send error.
+        match input.try_send(delta) {
+            Ok(()) | Err(mpsc::error::TrySendError::Closed(_)) => Ok(()),
+            Err(mpsc::error::TrySendError::Full(_)) => {
+                Err(PyRuntimeError::new_err("speech input already supplied"))
+            }
+        }
     }
 
     fn next<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {

@@ -26,6 +26,7 @@ from roomkit.voice.base import AudioChunk
 from roomkit.voice.pipeline import AudioPipelineConfig, MockVADProvider
 from roomkit.voice.pipeline.vad.base import VADEvent, VADEventType
 from roomkit.voice.stt.mock import MockSTTProvider
+from roomkit_providers.llm._failure import ProviderFailure
 from roomkit_providers.tts.fish_audio import (
     FishAudioTTSConfig,
     FishAudioTTSProvider,
@@ -187,6 +188,28 @@ class TestFailures:
         async with _server(drop) as url:
             with pytest.raises(ProviderError, match="before the end of the audio"):
                 await _speak(_provider(url), "Yes.")
+
+    async def test_late_eof_does_not_mask_a_provider_failure(self) -> None:
+        # The application has started pulling the next token. Let the
+        # server disconnect before Python supplies that final input.
+        close = asyncio.Event()
+
+        async def drop(ws: ServerConnection) -> None:
+            await ws.recv()
+            await ws.recv()
+            await close.wait()
+            await ws.close()
+
+        async with _server(drop) as url, asyncio.timeout(5):
+            stream = _provider(url)._native.stream(None, None, None, None)
+            assert await stream.next() is None
+            stream.supply("Yes.")
+            assert await stream.next() is None
+            close.set()
+            (failure,) = await asyncio.gather(stream.next(), return_exceptions=True)
+            stream.supply(None)
+            assert isinstance(failure, ProviderFailure)
+            assert "before the end of the audio" in str(failure)
 
     async def test_a_refused_handshake_carries_its_status(self) -> None:
         def refuse(connection: Any, request: Request) -> Response:
