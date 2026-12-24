@@ -87,6 +87,12 @@ impl Http {
     pub async fn get(&self, url: &str) -> Result<reqwest::RequestBuilder> {
         self.request(reqwest::Method::GET, url).await
     }
+
+    /// # Errors
+    /// Returns an error if the authenticated client cannot be built.
+    pub async fn delete(&self, url: &str) -> Result<reqwest::RequestBuilder> {
+        self.request(reqwest::Method::DELETE, url).await
+    }
     /// Set separate connection and inactivity budgets in seconds.
     ///
     /// # Errors

@@ -74,7 +74,7 @@ roomkit-providers-python-forms = { version = "0.1.0-alpha.1", path = "../python-
 roomkit-providers-anthropic = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-anthropic", features = ["replay"] }
 roomkit-providers-uzu = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-uzu" }
 roomkit-providers-llamacpp = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-llamacpp", features = ["replay"] }
-roomkit-providers-gemini = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-gemini", features = ["replay", "live", "stt"] }
+roomkit-providers-gemini = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-gemini", features = ["replay", "live", "stt", "tts"] }
 roomkit-providers-jev = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-jev" }
 roomkit-providers-mlx = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-mlx" }
 roomkit-providers-system-one = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-system-one" }

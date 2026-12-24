@@ -73,6 +73,7 @@ mod tts_input;
 mod vendor;
 mod vendors;
 mod vision;
+mod voice_library;
 mod whatsapp_personal;
 
 #[pymodule]
@@ -111,6 +112,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<realtime::Provider>()?;
     module.add_class::<realtime::Session>()?;
     module.add_class::<tts::Synthesizer>()?;
+    module.add_class::<voice_library::Library>()?;
     module.add_class::<tts::TtsStream>()?;
     vendor::register(module)?;
     image_vendor::register(module)?;

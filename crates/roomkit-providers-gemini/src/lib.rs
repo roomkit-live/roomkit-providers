@@ -53,6 +53,10 @@ mod request;
 mod stream;
 #[cfg(feature = "stt")]
 pub mod stt;
+#[cfg(feature = "tts")]
+pub mod tts;
+#[cfg(feature = "tts")]
+pub use tts::{GeminiTTSConfig, GeminiTTSProvider, GeminiVoiceLibrary, GeminiVoiceLibraryConfig};
 mod vertex;
 mod vision;
 

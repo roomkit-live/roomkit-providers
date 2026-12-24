@@ -1270,10 +1270,20 @@ module and pass settings by name.
 | Service | Python module |
 | --- | --- |
 | Azure Speech | `roomkit_providers.tts.azure_speech` |
+| ElevenLabs | `roomkit_providers.tts.elevenlabs` |
+| Fish Audio | `roomkit_providers.tts.fish_audio` |
 | Fluxions | `roomkit_providers.tts.fluxions` |
+| Gemini | `roomkit_providers.tts.gemini` |
+| Gemini voice management and consent statements | `roomkit_providers.tts.gemini_library` |
+| Gradium | `roomkit_providers.tts.gradium` |
 | Grok | `roomkit_providers.tts.grok` |
 | Rime | `roomkit_providers.tts.rime` |
 | Voxtral | `roomkit_providers.tts.voxtral` |
+
+For Gemini voice replication supply separate sample and consent recordings
+as 24 kHz, 16-bit mono WAVs. A rejected consent raises
+`roomkit.voice.VoiceConsentError`. Handle it separately from transient
+service failures, even when the service reports HTTP 500.
 
 ```python
 import os

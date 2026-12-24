@@ -48,6 +48,7 @@ class Service(unittest.IsolatedAsyncioTestCase):
                 self.wfile.write(b"0\r\n\r\n")
 
             do_POST = do_GET
+            do_DELETE = do_GET
 
         server = ThreadingHTTPServer(("127.0.0.1", 0), Peer)
         self.url = f"http://127.0.0.1:{server.server_port}"

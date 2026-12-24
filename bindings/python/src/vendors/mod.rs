@@ -55,6 +55,7 @@ mod gemini_image;
 mod gemini_realtime;
 mod gemini_recording_stt;
 mod gemini_transcribe_stt;
+mod gemini_tts;
 mod gemini_vision;
 mod gradium_stt;
 pub(crate) mod gradium_tts;
@@ -234,6 +235,7 @@ pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] = &[
     super::tts::TtsEntry::of::<elevenlabs_tts::ElevenLabs>(),
     super::tts::TtsEntry::of::<gradium_tts::Gradium>(),
     super::tts::TtsEntry::of::<fish_audio_tts::FishAudio>(),
+    super::tts::TtsEntry::of::<gemini_tts::Gemini>(),
     super::tts::TtsEntry::of::<phonon_tts::Phonon>(),
     super::tts::TtsEntry::of::<zonos_tts::Zonos>(),
 ];

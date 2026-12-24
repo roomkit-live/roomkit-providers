@@ -22,7 +22,7 @@ type Voices = BTreeMap<String, String>;
 use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc};
 
-fn failure(error: ChannelError, label: &str) -> Failure {
+pub(crate) fn failure(error: ChannelError, label: &str) -> Failure {
     if let Some(err) = error.downcast_ref::<reqwest::Error>() {
         return transport_failure(label, err.status(), err.is_connect() || err.is_timeout());
     }

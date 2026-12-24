@@ -391,6 +391,14 @@
     "FluxionsTTSConfig",
     "FluxionsTTSProvider"
   ],
+  "roomkit_providers.tts.gemini": [
+    "GeminiTTSConfig",
+    "GeminiTTSProvider"
+  ],
+  "roomkit_providers.tts.gemini_library": [
+    "GeminiVoiceLibrary",
+    "GeminiVoiceLibraryConfig"
+  ],
   "roomkit_providers.tts.gradium": [
     "GradiumDialogueEvent",
     "GradiumTTSConfig",

@@ -13,6 +13,7 @@ keywords = ["llm", "ai", "provider", "gemini", "google"]
 categories = ["api-bindings"]
 
 [features]
+tts = ["dep:hound", "dep:roomkit-providers-http", "roomkit-providers-speech/remote", "tokio/fs"]
 # For a replay of recorded cases outside this crate's tests, a binding's:
 # a provider's requests are sent to a local fake of its endpoint, its clock
 # is set and its waits are kept instead of taken. Not for a host: nothing
@@ -34,6 +35,7 @@ stt = [
 ]
 
 [dependencies]
+hound = { workspace = true, optional = true }
 roomkit-providers-speech = { path = "../roomkit-providers-speech", optional = true }
 roomkit-providers-http = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }

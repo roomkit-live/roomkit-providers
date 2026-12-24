@@ -10,6 +10,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ### Speech synthesis
 
+- Gemini uses the Interactions API for files, streamed audio and two-speaker
+  scripts. The native voice library validates recordings before upload and
+  reports consent refusals separately. Import from `roomkit_providers.tts.gemini`
+  and `roomkit_providers.tts.gemini_library`.
+
 - Fish Audio supports HTTP rendering, live MessagePack text input,
   a searchable voice catalogue and scripts for up to four speakers.
   Import the Python classes from `roomkit_providers.tts.fish_audio`.
@@ -148,6 +153,11 @@ User-visible changes in the Python package and Rust workspace.
   retryability in `STTError` without exposing the request URL or response body.
 
 ### Speech synthesis
+
+- Gemini uses the Interactions API for files, streamed audio and two-speaker
+  scripts. The native voice library validates recordings before upload and
+  reports consent refusals separately. Import from `roomkit_providers.tts.gemini`
+  and `roomkit_providers.tts.gemini_library`.
 
 - [NeuTTS Mini](crates/roomkit-providers-neutts/README.md) speaks nine
   languages on this machine from Rust and Python. It opens the library of
