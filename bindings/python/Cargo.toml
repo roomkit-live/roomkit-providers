@@ -1,7 +1,7 @@
 [package]
 name = "roomkit-providers-python"
 description = "Optional Python bindings for the RoomKit model providers"
-version = "0.13.0"
+version = "0.14.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
@@ -46,6 +46,7 @@ roomkit-providers-gradium = { path = "../../crates/roomkit-providers-gradium" }
 roomkit-providers-inworld = { path = "../../crates/roomkit-providers-inworld" }
 roomkit-providers-bedrock = { path = "../../crates/roomkit-providers-bedrock" }
 roomkit-providers-apple-vision = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-apple-vision" }
+roomkit-providers-agc = { path = "../../crates/roomkit-providers-agc" }
 roomkit-providers-audio-telemetry = { path = "../../crates/roomkit-providers-audio-telemetry" }
 roomkit-providers-mlx-audio = { path = "../../crates/roomkit-providers-mlx-audio" }
 roomkit-providers-transcribe-cpp = { path = "../../crates/roomkit-providers-transcribe-cpp" }

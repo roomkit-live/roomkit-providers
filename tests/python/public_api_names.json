@@ -216,6 +216,57 @@
   "roomkit_providers.orchestration": [
     "RedisStatusBackend"
   ],
+  "roomkit_providers.pipeline.aec": [
+    "SpeexAECProvider",
+    "WebRTCAECProvider"
+  ],
+  "roomkit_providers.pipeline.aec.speex": [
+    "SpeexAECProvider"
+  ],
+  "roomkit_providers.pipeline.aec.webrtc": [
+    "WebRTCAECProvider"
+  ],
+  "roomkit_providers.pipeline.agc": [
+    "WebRTCAGCProvider"
+  ],
+  "roomkit_providers.pipeline.denoiser": [
+    "AICousticsDenoiserConfig",
+    "AICousticsDenoiserProvider",
+    "RNNoiseDenoiserProvider",
+    "SherpaOnnxDenoiserConfig",
+    "SherpaOnnxDenoiserProvider",
+    "WebRTCNoiseSuppressorProvider"
+  ],
+  "roomkit_providers.pipeline.denoiser.aicoustics": [
+    "AICousticsDenoiserConfig",
+    "AICousticsDenoiserProvider"
+  ],
+  "roomkit_providers.pipeline.denoiser.rnnoise": [
+    "RNNoiseDenoiserProvider"
+  ],
+  "roomkit_providers.pipeline.denoiser.sherpa_onnx": [
+    "SherpaOnnxDenoiserConfig",
+    "SherpaOnnxDenoiserProvider"
+  ],
+  "roomkit_providers.pipeline.denoiser.webrtc": [
+    "WebRTCNoiseSuppressorProvider"
+  ],
+  "roomkit_providers.pipeline.turn": [
+    "SmartTurnConfig",
+    "SmartTurnDetector"
+  ],
+  "roomkit_providers.pipeline.turn.smart_turn": [
+    "SmartTurnConfig",
+    "SmartTurnDetector"
+  ],
+  "roomkit_providers.pipeline.vad": [
+    "SherpaOnnxVADConfig",
+    "SherpaOnnxVADProvider"
+  ],
+  "roomkit_providers.pipeline.vad.sherpa_onnx": [
+    "SherpaOnnxVADConfig",
+    "SherpaOnnxVADProvider"
+  ],
   "roomkit_providers.rcs.telnyx": [
     "TelnyxRCS",
     "TelnyxRCSConfig",

@@ -4,6 +4,21 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.14.0 — 2026-12-24
+
+### Audio processing
+
+- Python applications can use WebRTC AGC2 and its peak limiter through
+  `roomkit_providers.pipeline.agc.WebRTCAGCProvider`. Each input stream
+  keeps its own gain history. The wheel includes the native implementation.
+- Rust applications can depend on `roomkit-providers-agc` without bringing
+  in audio device drivers. The existing import through
+  `roomkit-providers-local-audio` with `webrtc-agc` still works.
+- Eight Python adapters are now available under `roomkit_providers.pipeline`.
+  They cover TEN-VAD and Silero, GTCRN and DPDFNet, WebRTC echo cancellation
+  and noise suppression, Speex, RNNoise, ai|coustics and Smart Turn. See the
+  [installation and import guide](guide/python.md#audio-pipeline).
+
 ## 0.13.0 — 2026-12-24
 
 - Rust callers of Anthropic that replace their last message in every request,

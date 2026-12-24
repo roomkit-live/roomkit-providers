@@ -1,0 +1,15 @@
+{
+  "aec/__init__.py": null,
+  "aec/speex.py": null,
+  "aec/webrtc.py": null,
+  "denoiser/__init__.py": null,
+  "denoiser/_onnx_metadata.py": null,
+  "denoiser/aicoustics.py": "AIC_SDK_LICENSE",
+  "denoiser/rnnoise.py": "HOMEBREW_PREFIX",
+  "denoiser/sherpa_onnx.py": null,
+  "denoiser/webrtc.py": null,
+  "turn/__init__.py": null,
+  "turn/smart_turn.py": null,
+  "vad/__init__.py": null,
+  "vad/sherpa_onnx.py": null
+}

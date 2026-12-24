@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "roomkit-providers"
-version = "0.13.0"
+version = "0.14.0"
 description = "RoomKit providers for AI, messaging and voice, implemented in Rust"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -40,6 +40,11 @@ neutts = ["neutts>=2,<3"]
 qwen-tts = ["qwen-tts>=0.1"]
 vui = ["vui-tts>=1.2.3,<1.3; python_full_version < '3.13'"]
 sherpa-onnx = ["sherpa-onnx-core==2.0.4"]
+sherpa-pipeline = ["sherpa-onnx==2.0.4", "sherpa-onnx-core==2.0.4; platform_machine != 'armv7l'"]
+aicoustics = ["aic-sdk>=2.1"]
+rnnoise = ["pyrnnoise>=0.4.3", "av!=19.1.0"]
+webrtc-aec = ["aec-audio-processing>=0.1"]
+smart-turn = ["onnxruntime>=1.20", "transformers>=5.5"]
 pocket-tts = ["sherpa-onnx-core==2.0.4"]
 opentelemetry = ["opentelemetry-api>=1.20", "opentelemetry-sdk>=1.20"]
 pyroscope = ["pyroscope-io>=1.0"]

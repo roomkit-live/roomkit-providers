@@ -1,5 +1,4 @@
 //! WebRTC adaptive digital gain, independent of echo cancellation and device I/O.
-use super::lock;
 use roomkit::{
     ChannelError,
     voice::{AgcProvider, AudioFrame},
@@ -12,6 +11,12 @@ use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
 };
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 #[derive(Debug, Default)]
 struct Sessions {
@@ -209,5 +214,4 @@ fn append_with_gain(data: &mut Vec<u8>, samples: &[i16], gain: f64) {
 }
 
 #[cfg(test)]
-#[path = "agc_tests.rs"]
 mod tests;

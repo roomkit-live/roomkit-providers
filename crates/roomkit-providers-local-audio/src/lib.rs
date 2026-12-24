@@ -1,8 +1,6 @@
 //! Realtime PCM audio on the local microphone and speaker.
 #[cfg(feature = "webrtc-agc")]
-mod agc;
-#[cfg(feature = "webrtc-agc")]
-pub use agc::WebRtcAgcProvider;
+pub use roomkit_providers_agc::WebRtcAgcProvider;
 mod callbacks;
 mod delivery;
 mod device;

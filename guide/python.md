@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.4.0
+python -m pip install roomkit-providers==0.14.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -46,6 +46,50 @@ installation supports text messages, contact lookup and one-to-one audio and vid
 
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
+
+## Audio pipeline
+
+Install the extras for the stages you run. The eight adapters use their
+Python or system libraries. WebRTC AGC2 runs in Rust through Sonora and
+requires no extra. For example, combine adaptive gain with TEN-VAD.
+
+```bash
+python -m pip install "roomkit-providers[sherpa-pipeline]>=0.14.0"
+python -m roomkit.local_models download ten-vad
+```
+
+```python
+from roomkit.voice.pipeline import AudioPipelineConfig
+from roomkit_providers.pipeline.agc import WebRTCAGCProvider
+from roomkit_providers.pipeline.vad import SherpaOnnxVADConfig, SherpaOnnxVADProvider
+
+pipeline = AudioPipelineConfig(
+    agc=WebRTCAGCProvider(),
+    vad=SherpaOnnxVADProvider(SherpaOnnxVADConfig.from_local_model("ten-vad")),
+)
+```
+
+| Stage | Import from | Optional dependency |
+| --- | --- | --- |
+| `WebRTCAGCProvider` | `roomkit_providers.pipeline.agc` | Included in the wheel |
+| `WebRTCAECProvider` | `roomkit_providers.pipeline.aec` | `webrtc-aec` |
+| `SpeexAECProvider` | `roomkit_providers.pipeline.aec` | System `libspeexdsp` |
+| `WebRTCNoiseSuppressorProvider` | `roomkit_providers.pipeline.denoiser` | `webrtc-aec` |
+| `RNNoiseDenoiserProvider` | `roomkit_providers.pipeline.denoiser` | System `librnnoise` or `rnnoise` |
+| `AICousticsDenoiserProvider` | `roomkit_providers.pipeline.denoiser` | `aicoustics` |
+| `SherpaOnnxDenoiserProvider` | `roomkit_providers.pipeline.denoiser` | `sherpa-pipeline` |
+| `SherpaOnnxVADProvider` | `roomkit_providers.pipeline.vad` | `sherpa-pipeline` |
+| `SmartTurnDetector` | `roomkit_providers.pipeline.turn` | `smart-turn` |
+
+Import each configuration from the same module as its provider.
+The `sherpa-pipeline` extra installs both Sherpa Python and its matching
+2.0.4 runtime. For native STT or TTS alone, use `sherpa-onnx`.
+
+The gain stage accepts aligned mono or stereo PCM16 at 8, 16, 32, 44.1
+or 48 kHz. If you process frames directly, pass the same stream identifier
+to `process(frame, stream)` throughout a call and `reset(stream)` on hangup.
+Use `close()` once all streams have ended. Keep gain disabled in the echo
+canceller when using a separate controller.
 
 ## Tracing and profiling
 

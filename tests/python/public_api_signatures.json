@@ -947,6 +947,101 @@
     "subscribe": ["async def", "callback"],
     "unsubscribe": ["async def", "callback"]
   },
+  "roomkit_providers.pipeline.aec.SpeexAECProvider": {
+    "__bases__": ["bases", "roomkit.voice.pipeline.aec.base.AECProvider"],
+    "__init__": ["def", "frame_size=320", "filter_length=3200", "sample_rate=16000"],
+    "close": ["def"],
+    "feed_reference": ["def", "frame", "stream"],
+    "name": ["property"],
+    "process": ["def", "frame", "stream"],
+    "reset": ["def", "stream"]
+  },
+  "roomkit_providers.pipeline.aec.WebRTCAECProvider": {
+    "__bases__": ["bases", "roomkit.voice.pipeline.aec.base.AECProvider"],
+    "__init__": ["def", "sample_rate=16000", "channels=1", "stream_delay_ms=0", "enable_ns=False", "enable_agc=False"],
+    "close": ["def"],
+    "feed_reference": ["def", "frame", "stream"],
+    "name": ["property"],
+    "process": ["def", "frame", "stream"],
+    "reset": ["def", "stream"],
+    "set_active": ["def", "active"],
+    "set_stream_active": ["def", "stream", "active"],
+    "set_stream_delay_ms": ["def", "delay_ms"],
+    "stream_delay_ms": ["property"]
+  },
+  "roomkit_providers.pipeline.agc.WebRTCAGCProvider": {
+    "__bases__": ["bases", "roomkit.voice.pipeline.agc.base.AGCProvider"],
+    "__init__": ["def"],
+    "close": ["def"],
+    "name": ["property"],
+    "process": ["def", "frame", "stream"],
+    "reset": ["def", "stream"]
+  },
+  "roomkit_providers.pipeline.denoiser.AICousticsDenoiserConfig": {
+    "__init__": ["def", "model='quail-vf-2.0-l-16khz'", "model_dir='./models'", "license_key=''", "enhancement_level=0.8", "num_channels=1", "sample_rate=16000"]
+  },
+  "roomkit_providers.pipeline.denoiser.AICousticsDenoiserProvider": {
+    "__bases__": ["bases", "roomkit.voice.pipeline.denoiser.base.DenoiserProvider"],
+    "__init__": ["def", "config=None"],
+    "close": ["def"],
+    "name": ["property"],
+    "process": ["def", "frame", "stream"],
+    "reset": ["def", "stream"]
+  },
+  "roomkit_providers.pipeline.denoiser.RNNoiseDenoiserProvider": {
+    "__bases__": ["bases", "roomkit.voice.pipeline.denoiser.base.DenoiserProvider"],
+    "__init__": ["def", "sample_rate=16000"],
+    "close": ["def"],
+    "name": ["property"],
+    "process": ["def", "frame", "stream"],
+    "reset": ["def", "stream"]
+  },
+  "roomkit_providers.pipeline.denoiser.SherpaOnnxDenoiserConfig": {
+    "__bases__": ["bases", "roomkit.local_models._config.FromLocalModel"],
+    "__init__": ["def", "model=''", "num_threads=1", "provider='cpu'", "context_frames=3", "silence_threshold=0.005", "model_type='gtcrn'"]
+  },
+  "roomkit_providers.pipeline.denoiser.SherpaOnnxDenoiserProvider": {
+    "__bases__": ["bases", "roomkit.voice.pipeline.denoiser.base.DenoiserProvider"],
+    "__init__": ["def", "config"],
+    "close": ["def"],
+    "model_sample_rate": ["property"],
+    "name": ["property"],
+    "process": ["def", "frame", "stream"],
+    "reset": ["def", "stream"]
+  },
+  "roomkit_providers.pipeline.denoiser.WebRTCNoiseSuppressorProvider": {
+    "__bases__": ["bases", "roomkit.voice.pipeline.denoiser.base.DenoiserProvider"],
+    "__init__": ["def", "sample_rate=16000", "channels=1"],
+    "close": ["def"],
+    "name": ["property"],
+    "process": ["def", "frame", "stream"],
+    "reset": ["def", "stream"]
+  },
+  "roomkit_providers.pipeline.turn.SmartTurnConfig": {
+    "__bases__": ["bases", "roomkit.local_models._config.FromLocalModel"],
+    "__init__": ["def", "model_path", "threshold=0.5", "num_threads=1", "provider='cpu'", "fallback_on_no_audio=True", "max_consecutive_failures=3"]
+  },
+  "roomkit_providers.pipeline.turn.SmartTurnDetector": {
+    "__bases__": ["bases", "roomkit.voice.pipeline.turn.base.TurnDetector"],
+    "__init__": ["def", "config"],
+    "close": ["def"],
+    "evaluate": ["def", "context"],
+    "name": ["property"],
+    "warmup": ["def"]
+  },
+  "roomkit_providers.pipeline.vad.SherpaOnnxVADConfig": {
+    "__bases__": ["bases", "roomkit.local_models._config.FromLocalModel"],
+    "__init__": ["def", "model=''", "model_type='ten'", "threshold=0.35", "silence_threshold_ms=500", "min_speech_duration_ms=250", "speech_pad_ms=1000", "max_speech_duration=20.0", "energy_silence_rms=20.0", "sherpa_min_silence_duration=0.05", "sherpa_min_speech_duration=0.1", "sample_rate=16000", "num_threads=1", "provider='cpu'"]
+  },
+  "roomkit_providers.pipeline.vad.SherpaOnnxVADProvider": {
+    "__bases__": ["bases", "roomkit.voice.pipeline.vad.base.VADProvider"],
+    "__init__": ["def", "config"],
+    "close": ["def"],
+    "configure": ["def", "config"],
+    "name": ["property"],
+    "process": ["def", "frame", "stream"],
+    "reset": ["def", "stream"]
+  },
   "roomkit_providers.rcs.telnyx.TelnyxRCS": {
     "__bases__": ["bases", "roomkit.providers.rcs.base.RCSProvider"],
     "__init__": ["def", "config", "public_key=None"],

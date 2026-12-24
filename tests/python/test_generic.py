@@ -82,6 +82,9 @@ SHARED_MODULES = {
     "python/roomkit_providers/_process.py",
     "python/roomkit_providers/_unheld.py",
     "python/roomkit_providers/audio_telemetry.py",
+    "python/roomkit_providers/pipeline/agc.py",
+    "python/roomkit_providers/pipeline/_pcm.py",
+    "python/roomkit_providers/pipeline/__init__.py",
     "python/roomkit_providers/knowledge/__init__.py",
     "python/roomkit_providers/store/__init__.py",
     "python/roomkit_providers/store/_errors.py",
@@ -170,6 +173,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/whatsapp/personal/text.py",
     "python/roomkit_providers/whatsapp/personal/video.py",
     "python/roomkit_providers/whatsapp/personal/voice.py",
+    "bindings/python/src/agc.rs",
     "bindings/python/src/audio_telemetry.rs",
     "bindings/python/src/buzz.rs",
     "bindings/python/src/buzz_vendor.rs",
@@ -371,6 +375,14 @@ ADAPTERS = {
 }
 
 
+# Local DSP adapters can locate native libraries and read an SDK license.
+# They have no HTTP transport and are separate from the client adapters.
+PIPELINE = {
+    PACKAGE / "pipeline" / path: key
+    for path, key in json.loads((TESTS / "pipeline_modules.json").read_text("utf-8")).items()
+}
+
+
 def package_modules() -> dict[str, Path]:
     """The vendors' modules of the package, by vendor as the binding names
     it: the public modules of each kind."""
@@ -383,6 +395,7 @@ def package_modules() -> dict[str, Path]:
         if not module.name.startswith("_")
         and module not in STANDALONE_CLIENTS
         and module not in ADAPTERS
+        and module != PACKAGE / "pipeline/agc.py"
     }
 
 
@@ -415,6 +428,7 @@ def found_shared() -> set[str]:
     """Every file of the package and of the binding that is no vendor's."""
     own = {*package_modules().values(), *binding_modules().values(), ROOT / VENDOR_LIST}
     own.update(ADAPTERS)
+    own.update(PIPELINE)
     own.update(STANDALONE_CLIENTS)
     own.update(STANDALONE_CLIENTS.values())
     package = [*PACKAGE.rglob("*.py"), *PACKAGE.rglob("*.pyi")]
@@ -875,6 +889,21 @@ class GenericTests(unittest.TestCase):
         # module's name too.
         alone = {"acme_image": PACKAGE / "image/acme.py"}
         self.assertIn("acme", names_of(alone, {"acme_image": BINDING / "vendors/acme_image.rs"}))
+
+    def test_local_audio_adapters_only_read_their_documented_environment(self) -> None:
+        reads = set()
+        for path in PIPELINE:
+            tree = ast.parse(path.read_text("utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.Import, ast.ImportFrom)):
+                    modules = [item.name for item in node.names]
+                    if isinstance(node, ast.ImportFrom):
+                        modules.append(node.module or "")
+                    for name in modules:
+                        self.assertNotIn(name.split(".")[0], {"httpx2", "httpx", "_native"})
+                if isinstance(node, ast.Call) and ast.unparse(node.func) == "os.environ.get":
+                    reads.add((path, ast.literal_eval(node.args[0])))
+        self.assertEqual(reads, {(path, key) for path, key in PIPELINE.items() if key})
 
     def test_adapters_neither_create_transports_nor_read_environment(self) -> None:
         for path in ADAPTERS:

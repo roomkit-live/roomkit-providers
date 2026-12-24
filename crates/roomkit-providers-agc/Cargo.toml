@@ -1,0 +1,18 @@
+[package]
+name = "roomkit-providers-agc"
+description = "Adaptive digital gain for RoomKit PCM audio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+include = ["/LICENSE", "/README.md", "/src", "/tests"]
+
+[dependencies]
+roomkit = { workspace = true }
+sonora = { workspace = true }
+
+[lints]
+workspace = true

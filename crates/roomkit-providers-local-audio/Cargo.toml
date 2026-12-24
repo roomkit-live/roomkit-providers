@@ -12,9 +12,10 @@ include = ["/LICENSE", "/README.md", "/src", "/tests"]
 
 [features]
 webrtc-aec = ["dep:sonora"]
-webrtc-agc = ["dep:sonora"]
+webrtc-agc = ["dep:roomkit-providers-agc"]
 
 [dependencies]
+roomkit-providers-agc = { path = "../roomkit-providers-agc", optional = true }
 sonora = { workspace = true, optional = true }
 bytes = { workspace = true }
 cpal = { workspace = true }

@@ -7508,6 +7508,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-agc"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "roomkit",
+ "sonora",
+]
+
+[[package]]
 name = "roomkit-providers-anthropic"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -7946,6 +7954,7 @@ dependencies = [
  "cpal 0.17.3",
  "futures-util",
  "roomkit",
+ "roomkit-providers-agc",
  "roomkit-realtime",
  "serde_json",
  "sonora",
