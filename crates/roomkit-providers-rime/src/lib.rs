@@ -1,5 +1,7 @@
 //! Single-utterance Rime speech recognition for RoomKit.
 //! Send one utterance at a time, with a local VAD or explicit end of input.
+mod synthesis;
+pub use synthesis::{RimeTTSConfig, RimeTTSProvider};
 mod audio;
 mod config;
 mod wire;

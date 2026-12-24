@@ -1271,6 +1271,8 @@ module and pass settings by name.
 | --- | --- |
 | Azure Speech | `roomkit_providers.tts.azure_speech` |
 | Fluxions | `roomkit_providers.tts.fluxions` |
+| Grok | `roomkit_providers.tts.grok` |
+| Rime | `roomkit_providers.tts.rime` |
 | Voxtral | `roomkit_providers.tts.voxtral` |
 
 ```python

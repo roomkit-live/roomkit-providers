@@ -383,6 +383,11 @@
     "FluxionsTTSConfig",
     "FluxionsTTSProvider"
   ],
+  "roomkit_providers.tts.grok": [
+    "GROK_VOICES",
+    "GrokTTSConfig",
+    "GrokTTSProvider"
+  ],
   "roomkit_providers.tts.neutts": [
     "NeuTTSConfig",
     "NeuTTSProvider"
@@ -395,6 +400,10 @@
     "Qwen3TTSConfig",
     "Qwen3TTSProvider",
     "VoiceCloneConfig"
+  ],
+  "roomkit_providers.tts.rime": [
+    "RimeTTSConfig",
+    "RimeTTSProvider"
   ],
   "roomkit_providers.tts.voxtral": [
     "VoxtralTTSConfig",

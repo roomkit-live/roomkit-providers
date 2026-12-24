@@ -32,3 +32,12 @@ limits an utterance to 120 seconds and 16 MiB of converted audio.
 Closing a provider cancels its active streams. An input error discards the
 incomplete turn. Applications can inspect `RimeSTTError.kind` in Rust and
 `STTError.error_type` in Python and log the optional `request_id`.
+
+## Speech synthesis
+
+Use `RimeTTSProvider::new(RimeTTSConfig::new(key))` for Coda. Set
+`model` to `mistv3` for Mist. Each turn has an independent WebSocket.
+Closing a stream cancels that turn. Closing the provider cancels all
+active turns. The public voice catalogue is fetched without credentials.
+
+Python exposes both types in `roomkit_providers.tts.rime`.

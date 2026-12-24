@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import aclosing
 from typing import ClassVar
@@ -114,22 +115,37 @@ class Provider[C](TTSProvider):
     ) -> AsyncIterator[AudioChunk]:
         _process.enter()
         stream = self._native.stream(text, voice)
-        delta = None
+        pending = None
+        read = None
         try:
             while True:
                 _process.enter()
                 with failing_as_roomkit():
-                    frame = await stream.next(delta)
+                    if pending is None:
+                        frame = await stream.next()
+                    else:
+                        # A slow next token must not delay incoming audio. Only
+                        # pull the source when the native provider asks for it.
+                        read = asyncio.ensure_future(stream.next())
+                        await asyncio.wait((read, pending), return_when=asyncio.FIRST_COMPLETED)
+                        if pending.done():
+                            stream.supply(pending.result())
+                            pending = None
+                        frame = await read
+                        read = None
                 if frame is None:
-                    if source is None:
+                    if source is None or pending is not None:
                         raise RuntimeError("unexpected speech input request")
-                    delta = await anext(source, None)
+                    pending = asyncio.ensure_future(anext(source, None))
                     continue
-                delta = None
                 chunk = AudioChunk(*frame)
                 yield chunk
                 if chunk.is_final:
                     return
         finally:
-            # Release the native reader even if an exception retains this frame.
+            tasks = [task for task in (read, pending) if task is not None]
+            for task in tasks:
+                task.cancel()
+            if tasks:
+                await asyncio.gather(*tasks, return_exceptions=True)
             del stream

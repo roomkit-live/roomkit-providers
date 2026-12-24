@@ -6398,6 +6398,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-grok"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "reqwest 0.13.5",
+ "roomkit",
+ "roomkit-providers-client",
+ "roomkit-providers-speech",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "roomkit-providers-http"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -6689,6 +6704,7 @@ dependencies = [
  "roomkit-providers-fluxions",
  "roomkit-providers-gemini",
  "roomkit-providers-gradium",
+ "roomkit-providers-grok",
  "roomkit-providers-inworld",
  "roomkit-providers-jev",
  "roomkit-providers-llamacpp",
@@ -6774,6 +6790,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-tungstenite",
+ "uuid",
 ]
 
 [[package]]

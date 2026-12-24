@@ -41,6 +41,19 @@ pub async fn dial_with_header(
     header: Option<(&'static str, &str)>,
     provider: &str,
 ) -> Result<Socket, roomkit::ChannelError> {
+    dial_with_protocol(url, header, None, provider).await
+}
+
+/// Authenticate a WebSocket and optionally negotiate a protocol.
+///
+/// # Errors
+/// Fails when the peer refuses the upgrade or a required protocol.
+pub async fn dial_with_protocol(
+    url: &str,
+    header: Option<(&'static str, &str)>,
+    protocol: Option<&'static str>,
+    provider: &str,
+) -> Result<Socket, roomkit::ChannelError> {
     let mut request = url
         .into_client_request()
         .map_err(|_| format!("invalid {provider} WebSocket URL"))?;
@@ -49,6 +62,11 @@ pub async fn dial_with_header(
             HeaderValue::from_str(credential).map_err(|_| format!("invalid {provider} API key"))?;
         auth.set_sensitive(true);
         request.headers_mut().insert(header, auth);
+    }
+    if let Some(name) = protocol {
+        request
+            .headers_mut()
+            .insert("sec-websocket-protocol", HeaderValue::from_static(name));
     }
     let connector = if request.uri().scheme_str() == Some("wss") {
         let tls = tokio::task::spawn_blocking(roomkit_providers_http::tls_config).await??;

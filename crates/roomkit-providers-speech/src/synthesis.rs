@@ -26,9 +26,10 @@ pub fn endpoint(url: &str) -> Result<Url> {
     Ok(parsed)
 }
 
-fn failure(label: &str, status: Option<u16>, retryable: bool) -> ChannelError {
+/// A service failure without credentials, URLs, prompt or raw response.
+pub fn failure(label: &str, status: Option<u16>, retryable: bool) -> ChannelError {
     let message = status.map_or_else(
-        || format!("{label} connection failed"),
+        || format!("{label} synthesis failed"),
         |code| format!("{label} request failed (HTTP {code})"),
     );
     Box::new(ProviderError::new(

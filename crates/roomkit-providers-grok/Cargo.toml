@@ -1,0 +1,23 @@
+[package]
+name = "roomkit-providers-grok"
+description = "Grok speech synthesis for RoomKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+roomkit.workspace = true
+roomkit-providers-client = { workspace = true, features = ["realtime"] }
+reqwest.workspace = true
+base64.workspace = true
+roomkit-providers-speech = { path = "../roomkit-providers-speech", features = ["remote"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+futures-util.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+
+[lints]
+workspace = true

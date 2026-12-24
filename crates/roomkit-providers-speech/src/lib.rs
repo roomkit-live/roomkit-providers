@@ -42,3 +42,6 @@ pub mod remote;
 
 #[cfg(feature = "remote")]
 pub mod synthesis;
+
+#[cfg(feature = "remote")]
+pub mod duplex;

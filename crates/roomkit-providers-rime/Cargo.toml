@@ -1,6 +1,6 @@
 [package]
 name = "roomkit-providers-rime"
-description = "Rime speech recognition over WebSocket for RoomKit"
+description = "Rime speech recognition and synthesis over WebSocket for RoomKit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-roomkit-providers-speech = { path = "../roomkit-providers-speech" }
+roomkit-providers-speech = { path = "../roomkit-providers-speech", features = ["remote"] }
+uuid = { workspace = true, features = ["v4"] }
 roomkit.workspace = true
 roomkit-ai.workspace = true
 hound.workspace = true

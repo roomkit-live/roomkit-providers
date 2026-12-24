@@ -219,3 +219,53 @@ class Service(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(b"".join(f.data for f in frames), b"abcd")
         self.assertEqual([f.is_final for f in frames].count(True), 1)
         self.assertTrue(frames[-1].is_final)
+
+    async def test_grok_complete_and_streaming_formats(self):
+        from roomkit_providers.tts.grok import GROK_VOICES, GrokTTSConfig, GrokTTSProvider
+
+        self.assertIn("eve", GROK_VOICES)
+        for codec, mime, fmt in [
+            ("pcm", "audio/pcm", "pcm_s16le"),
+            ("wav", "audio/wav", "pcm_s16le"),
+            ("mulaw", "audio/basic", "mulaw"),
+            ("alaw", "audio/alaw", "alaw"),
+            ("mp3", "audio/mpeg", "mp3"),
+        ]:
+            provider = GrokTTSProvider(
+                GrokTTSConfig(api_key=self.key, base_url=self.url + "/v1", codec=codec)
+            )
+            data = bytes(480)
+            if codec == "wav":
+                data = b"RIFF" + bytes(40) + data
+            self.replies.extend([(200, data), (200, [b"a", b"bcd"])])
+            clip = await provider.synthesize("Test.", voice="ara")
+            self.assertEqual(clip.mime_type, mime)
+            self.assertEqual(clip.duration_seconds, 0.01 if codec in ("pcm", "wav") else None)
+            path, headers, body = self.requests[-1]
+            self.assertEqual(path, "/v1/tts")
+            self.assertEqual(headers["Authorization"], f"Bearer {self.key}")
+            self.assertEqual(json.loads(body)["voice_id"], "ara")
+            output = json.loads(body)["output_format"]
+            self.assertEqual(output["codec"], codec)
+            self.assertEqual("bit_rate" in output, codec == "mp3")
+            frames = [f async for f in provider.synthesize_stream("Test.")]
+            self.assertEqual(b"".join(f.data for f in frames), b"abcd")
+            self.assertEqual({f.format for f in frames}, {fmt})
+            self.assertTrue(frames[-1].is_final)
+            self.assertEqual(
+                json.loads(self.requests[-1][2])["output_format"]["codec"],
+                "pcm" if codec == "wav" else codec,
+            )
+            await provider.close()
+
+    async def test_grok_status_and_retryability(self):
+        from roomkit_providers.tts.grok import GrokTTSConfig, GrokTTSProvider
+
+        provider = GrokTTSProvider(GrokTTSConfig(api_key=self.key, base_url=self.url))
+        for status in (400, 429, 500):
+            self.replies.append((status, self.key.encode()))
+            with self.assertRaises(ProviderError) as caught:
+                await anext(provider.synthesize_stream("Test."))
+            self.assertEqual(caught.exception.status_code, status)
+            self.assertEqual(caught.exception.retryable, status != 400)
+            self.assertNotIn(self.key, str(caught.exception))

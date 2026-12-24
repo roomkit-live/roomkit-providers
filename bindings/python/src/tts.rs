@@ -155,16 +155,18 @@ impl Synthesizer {
         let tts = Arc::clone(self.provider()?);
         let label = tts.name().to_owned();
         let (tx, mut rx) = mpsc::channel(1);
+        let (demand, requested) = mpsc::channel(1);
         let output = items(move |out| async move {
             let mut audio = if let Some(ref text) = text {
                 tts.synthesize_stream(text, voice.as_deref(), None)
             } else {
-                let request = &out;
-                let input = items(|input| async move {
+                let input = items(move |input| async move {
                     loop {
-                        // Yield control to the Python text iterator. On the next
-                        // pull its answer is in the one-place mailbox.
-                        request.give(Ok(None)).await;
+                        // The audio stream may produce a frame while Python
+                        // waits for this delta. Never share the output slot.
+                        if demand.send(()).await.is_err() {
+                            break;
+                        }
                         let Some(Some(delta)) = rx.recv().await else {
                             break;
                         };
@@ -174,33 +176,42 @@ impl Synthesizer {
                 tts.synthesize_stream_input(Box::pin(input), voice.as_deref(), None)
             };
             while let Some(frame) = next(&mut audio).await {
-                out.give(frame.map(Some)).await;
+                out.give(frame).await;
             }
         });
         Ok(TtsStream(
-            Kept::new(Arc::new(Mutex::new(Reader {
-                output,
-                tx,
-                needs_text: false,
-            }))),
+            Kept::new(Arc::new(Mutex::new(Reader { output, requested }))),
             label,
+            Kept::new(tx),
         ))
     }
 }
 
 struct Reader {
-    output: Items<'static, Result<Option<AudioChunk>, ChannelError>>,
-    tx: mpsc::Sender<Option<String>>,
-    needs_text: bool,
+    output: Items<'static, Result<AudioChunk, ChannelError>>,
+    requested: mpsc::Receiver<()>,
 }
 
 /// Owns the pending stream. Dropping the last reference cancels synthesis.
 #[pyclass(frozen, name = "_TtsStream", module = "roomkit_providers._native")]
-pub(super) struct TtsStream(Kept<Arc<Mutex<Reader>>>, String);
+pub(super) struct TtsStream(
+    Kept<Arc<Mutex<Reader>>>,
+    String,
+    Kept<mpsc::Sender<Option<String>>>,
+);
 
 #[pymethods]
 impl TtsStream {
-    fn next<'py>(&self, py: Python<'py>, delta: Option<String>) -> PyResult<Bound<'py, PyAny>> {
+    fn supply(&self, delta: Option<String>) -> PyResult<()> {
+        fork::ensure_unforked()?;
+        self.2
+            .get()
+            .ok_or_else(|| PyRuntimeError::new_err("speech stream released"))?
+            .try_send(delta)
+            .map_err(|_| PyRuntimeError::new_err("speech input closed"))
+    }
+
+    fn next<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         fork::ensure_unforked()?;
         let reader = Arc::clone(
             self.0
@@ -210,27 +221,21 @@ impl TtsStream {
         let label = self.1.clone();
         runtime::call(py, &self.1, async move {
             let mut reader = reader.lock().await;
-            if reader.needs_text {
-                reader
-                    .tx
-                    .try_send(delta)
-                    .map_err(|_| Failure::refused("speech input closed", &label))?;
+            let Reader { output, requested } = &mut *reader;
+            let f = tokio::select! {
+                Some(()) = requested.recv() => return Ok(None),
+                frame = next(output) => frame,
             }
-            let frame = next(&mut reader.output)
-                .await
-                .ok_or_else(|| Failure::refused("missing final speech frame", &label))?
-                .map_err(|e| failure(e, &label))?;
-            reader.needs_text = frame.is_none();
-            Ok(frame.map(|f| {
-                (
-                    f.data.to_vec(),
-                    f.sample_rate,
-                    f.channels,
-                    f.format,
-                    f.timestamp_ms,
-                    f.is_final,
-                )
-            }))
+            .ok_or_else(|| Failure::refused("missing final speech frame", &label))?
+            .map_err(|e| failure(e, &label))?;
+            Ok(Some((
+                f.data.to_vec(),
+                f.sample_rate,
+                f.channels,
+                f.format,
+                f.timestamp_ms,
+                f.is_final,
+            )))
         })
     }
 }

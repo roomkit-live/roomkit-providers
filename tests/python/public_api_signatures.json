@@ -1851,6 +1851,26 @@
     "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
     "warmup": ["async def"]
   },
+  "roomkit_providers.tts.grok.GrokTTSConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "voice_id='eve'", "language='en'", "codec='pcm'", "sample_rate=24000", "bit_rate=128000", "base_url='https://api.x.ai/v1'", "ws_url='wss://api.x.ai/v1/tts'", "timeout=60", "connect_timeout=5"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.tts.grok.GrokTTSProvider": {
+    "__bases__": ["bases", "roomkit.voice.tts.base.TTSProvider"],
+    "__init__": ["def", "config=None"],
+    "available_voices": ["classmethod"],
+    "close": ["async def"],
+    "default_voice": ["property"],
+    "list_voices": ["async def", "*", "language=None", "gender=None", "query=None"],
+    "name": ["property"],
+    "supports_sentence_synthesis": ["property"],
+    "supports_streaming_input": ["property"],
+    "synthesize": ["async def", "text", "*", "voice=None"],
+    "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],
+    "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
+    "warmup": ["async def"]
+  },
   "roomkit_providers.tts.neutts.NeuTTSConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "library=''", "model=None", "language='en'", "voice=None", "voices=None", "neural_engine='background'", "threads=None", "seed=None"],
@@ -1907,6 +1927,26 @@
   },
   "roomkit_providers.tts.qwen3.VoiceCloneConfig": {
     "__init__": ["def", "ref_audio", "ref_text"]
+  },
+  "roomkit_providers.tts.rime.RimeTTSConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "model='coda'", "voice_id='astra'", "language='en'", "sample_rate=16000", "time_scale_factor=1", "timeout_s=60.0", "connect_timeout_s=10.0", "websocket_url=None"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.tts.rime.RimeTTSProvider": {
+    "__bases__": ["bases", "roomkit.voice.tts.base.TTSProvider"],
+    "__init__": ["def", "config=None"],
+    "available_voices": ["classmethod"],
+    "close": ["async def"],
+    "default_voice": ["property"],
+    "list_voices": ["async def", "*", "language=None", "gender=None", "query=None"],
+    "name": ["property"],
+    "supports_sentence_synthesis": ["property"],
+    "supports_streaming_input": ["property"],
+    "synthesize": ["async def", "text", "*", "voice=None"],
+    "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],
+    "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
+    "warmup": ["async def"]
   },
   "roomkit_providers.tts.voxtral.VoxtralTTSConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],

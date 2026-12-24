@@ -10,6 +10,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ### Speech synthesis
 
+- Grok and Rime can now stream audio while waiting for more text from
+  Python. Grok supports complete files over HTTP and live text over a
+  WebSocket. Rime supports Coda and Mist v3, per-call cancellation and a
+  public voice catalogue.
 - Azure Speech, Fluxions and Voxtral stream PCM through the Rust providers
   and Python bindings. Catch `roomkit.providers.ai.ProviderError` and check
   `status_code` and `retryable`. Voxtral exposes offline presets and a paged

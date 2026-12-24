@@ -12,7 +12,9 @@ pub use recovery::Reopening;
 use roomkit_realtime::RealtimeToolArguments;
 use serde_json::Value;
 pub use sessions::{Connection, Sessions};
-pub use socket::{Socket, UpgradeRefusal, dial, dial_with_header, send, websocket_url};
+pub use socket::{
+    Socket, UpgradeRefusal, dial, dial_with_header, dial_with_protocol, send, websocket_url,
+};
 pub use transport::{Incoming, Transport};
 // Limit both the live command channel and the commands awaiting a new socket.
 const COMMAND_CAPACITY: usize = 64;

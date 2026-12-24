@@ -55,6 +55,7 @@ mod gemini_recording_stt;
 mod gemini_transcribe_stt;
 mod gemini_vision;
 mod gradium_stt;
+mod grok_tts;
 mod inworld_stt;
 mod jev_classifiers;
 mod kimi;
@@ -85,6 +86,7 @@ mod polargrid;
 mod qwen;
 mod relay_buzz;
 mod rime_stt;
+mod rime_tts;
 mod sendgrid_email;
 mod sherpa_onnx_stt;
 mod sinch_sms;
@@ -219,6 +221,8 @@ pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] = &[
     super::tts::TtsEntry::of::<azure_speech_tts::AzureSpeech>(),
     super::tts::TtsEntry::of::<fluxions_tts::Fluxions>(),
     super::tts::TtsEntry::of::<voxtral_tts::Voxtral>(),
+    super::tts::TtsEntry::of::<rime_tts::Rime>(),
+    super::tts::TtsEntry::of::<grok_tts::Grok>(),
     super::tts::TtsEntry::of::<phonon_tts::Phonon>(),
     super::tts::TtsEntry::of::<zonos_tts::Zonos>(),
 ];

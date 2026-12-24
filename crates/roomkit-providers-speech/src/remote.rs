@@ -104,8 +104,23 @@ impl Http {
         Ok(self)
     }
     async fn request(&self, method: reqwest::Method, url: &str) -> Result<reqwest::RequestBuilder> {
-        let client = self
-            .client
+        Ok(self
+            .client()
+            .await?
+            .request(method, url)
+            .header(self.header.clone(), self.auth.clone()))
+    }
+
+    /// Query a public catalogue without sending the service key.
+    ///
+    /// # Errors
+    /// Fails if the system TLS configuration is unavailable.
+    pub async fn public_get(&self, url: &str) -> Result<reqwest::RequestBuilder> {
+        Ok(self.client().await?.get(url))
+    }
+
+    async fn client(&self) -> Result<&reqwest::Client> {
+        self.client
             .get_or_try_init(|| async {
                 let tls = tokio::task::spawn_blocking(roomkit_providers_http::tls_config).await??;
                 let builder = reqwest::Client::builder();
@@ -126,10 +141,7 @@ impl Http {
                         .build()?,
                 )
             })
-            .await?;
-        Ok(client
-            .request(method, url)
-            .header(self.header.clone(), self.auth.clone()))
+            .await
     }
 }
 
