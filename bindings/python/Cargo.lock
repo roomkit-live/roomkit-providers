@@ -6368,6 +6368,8 @@ dependencies = [
  "roomkit-auth",
  "roomkit-core",
  "roomkit-providers-client",
+ "roomkit-providers-http",
+ "roomkit-providers-speech",
  "roomkit-realtime",
  "serde",
  "serde_json",
@@ -6660,7 +6662,7 @@ dependencies = [
 
 [[package]]
 name = "roomkit-providers-python"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "futures-core",
  "futures-util",

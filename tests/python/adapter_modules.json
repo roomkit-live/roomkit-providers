@@ -3,5 +3,6 @@
   "classifiers/_borrowed_openai.py",
   "classifiers/_borrowed_typesafe.py",
   "realtime/duplex.py",
+  "stt/gemini.py",
   "whatsapp/twilio.py"
 ]

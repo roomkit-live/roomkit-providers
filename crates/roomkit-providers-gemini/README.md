@@ -37,6 +37,20 @@ Choose `minimal` for latency-sensitive routing. A turn's `reasoning_effort`
 overrides the configured level. Set `thinking_budget` to zero to request
 reasoning off. The default model remains `gemini-3.8-flash`.
 
+## Speech recognition
+
+Enable the `stt` feature for standalone recognition. In the `stt` module
+use `GeminiTranscribeProvider` with `GeminiTranscribeConfig::new(key)`
+to stream mono PCM16 using the RoomKit `SttProvider` trait. The default
+model is `gemini-3.5-transcribe-live`.
+
+For a recording, construct `GeminiSTTProvider` with
+`GeminiSTTConfig::new(key)` and call `transcribe_recording` with
+`Recording::Path` or `Recording::Audio`. The default `gemini-3.8-flash`
+returns speaker turns. Set the model to `gemini-transcribe-1` for timed
+words. Large files use temporary Files API uploads with best-effort
+deletion. Only trusted application paths should use `Recording::Path`.
+
 ## Gemini Live voice
 
 Enable the `live` Cargo feature to use `live::GeminiLiveProvider` with a

@@ -25,7 +25,17 @@ live = [
     "roomkit-providers-client/realtime",
 ]
 
+# Standalone speech recognition, independent of conversational Live sessions.
+stt = [
+    "dep:tokio-tungstenite", "roomkit-providers-client/realtime",
+    "dep:roomkit-providers-speech", "dep:roomkit-providers-http",
+    "tokio/fs", "tokio/io-util", "tokio/macros", "tokio/sync", "tokio/time",
+    "reqwest/stream",
+]
+
 [dependencies]
+roomkit-providers-speech = { path = "../roomkit-providers-speech", optional = true }
+roomkit-providers-http = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }
 roomkit-realtime = { workspace = true, optional = true }
 tokio-tungstenite = { workspace = true, optional = true }

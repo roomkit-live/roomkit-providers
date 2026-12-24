@@ -103,6 +103,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classifier::PythonClassifier>()?;
     module.add_class::<media::Media>()?;
     module.add_class::<stt::SttRecognizer>()?;
+    module.add_class::<stt::recording::RecordingRecognizer>()?;
     module.add_class::<stt::SttInput>()?;
     module.add_function(wrap_pyfunction!(elevenlabs::elevenlabs, module)?)?;
     module.add_class::<fish_atd::Detector>()?;

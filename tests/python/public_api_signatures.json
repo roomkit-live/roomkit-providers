@@ -1476,6 +1476,57 @@
     "transcribe_stream": ["async gen def", "audio_stream", "*", "language=None"],
     "warmup": ["async def"]
   },
+  "roomkit_providers.stt.gemini.GeminiSTTConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "model='gemini-3.8-flash'", "language=None", "diarize=True", "prompt=None", "timeout=600.0", "max_inline_bytes=15728640", "connect_timeout=5.0", "mode='verbatim'", "custom_vocabulary=<factory>", "word_timestamps=True", "speaker_segments=False", "base_url='https://generativelanguage.googleapis.com/v1beta'"],
+    "model_post_init": ["def", "context", "/"],
+    "supported_languages": ["classmethod"]
+  },
+  "roomkit_providers.stt.gemini.GeminiSTTProvider": {
+    "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "name": ["property"],
+    "supports_diarization": ["property"],
+    "supports_streaming": ["property"],
+    "transcribe": ["async def", "audio", "*", "language=None"],
+    "transcribe_recording": ["async def", "source"]
+  },
+  "roomkit_providers.stt.gemini.GeminiTranscribeConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "model='gemini-3.5-transcribe-live'", "language_codes=<factory>", "custom_vocabulary=<factory>", "mode='VERBATIM'", "timeout=60.0", "connect_timeout=5.0", "base_url='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent'"],
+    "model_post_init": ["def", "context", "/"],
+    "supported_languages": ["classmethod"]
+  },
+  "roomkit_providers.stt.gemini.GeminiTranscribeProvider": {
+    "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "keeps_stream_across_turns": ["property"],
+    "name": ["property"],
+    "open_diarization_session": ["def"],
+    "supports_batch_previews": ["property"],
+    "supports_diarization": ["property"],
+    "supports_language_override": ["property"],
+    "supports_segmented_diarization": ["property"],
+    "supports_speech_end": ["property"],
+    "supports_streaming": ["property"],
+    "transcribe": ["async def", "audio", "*", "language=None"],
+    "transcribe_stream": ["async gen def", "audio_stream", "*", "language=None"],
+    "warmup": ["async def"]
+  },
+  "roomkit_providers.stt.gemini.GeminiTranscript": {
+    "__init__": ["def", "language", "segments", "words=<factory>"],
+    "plain_text": ["property"],
+    "speaker_segments": ["def"],
+    "text": ["property"]
+  },
+  "roomkit_providers.stt.gemini.GeminiTranscriptSegment": {
+    "__init__": ["def", "speaker", "start", "end", "text"]
+  },
+  "roomkit_providers.stt.gemini.GeminiTranscriptWord": {
+    "__init__": ["def", "text", "start", "end", "speaker=None"]
+  },
   "roomkit_providers.stt.gradium.GradiumSTTConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "api_key", "region='us'", "model_name='default'", "input_format='pcm'", "language=None", "json_config=None", "connect_buffer_ms=0", "delay_in_frames=7", "vad_threshold=0.5", "vad_steps=3", "timeout_s=10.0"],

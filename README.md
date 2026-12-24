@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.11.0
+python -m pip install roomkit-providers==0.12.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -43,6 +43,10 @@ reads text and its location from selected video frames on the device.
 For [Amazon Nova 2.5 Sonic](guide/python.md#amazon-nova-25-sonic), import
 `NovaSonicConfig` and `NovaSonicProvider` from `roomkit_providers.realtime.bedrock`.
 The bidirectional voice stream uses AWS credentials and supports French voices.
+
+For [Gemini speech recognition](guide/python.md#gemini-speech-recognition),
+use `GeminiTranscribeProvider` for live captions or `GeminiSTTProvider`
+for recordings. Both are in `roomkit_providers.stt.gemini`.
 
 For [Gemini Live voice in Python](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md#gemini-live-voice),
 import `GeminiLiveConfig` and `GeminiLiveProvider` from `roomkit_providers.realtime.gemini`.

@@ -51,6 +51,8 @@ mod provider;
 mod replay;
 mod request;
 mod stream;
+#[cfg(feature = "stt")]
+pub mod stt;
 mod vertex;
 mod vision;
 

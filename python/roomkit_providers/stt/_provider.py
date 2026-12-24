@@ -5,12 +5,13 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable
 from contextlib import suppress
 from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 from time import perf_counter
 from typing import Any, ClassVar, Literal
+from urllib.parse import unquote, urlsplit
 
 from roomkit.models import AudioContent
 from roomkit.voice import AudioChunk, AudioFrame, SpeakerSegment, STTProvider, TranscriptionResult
@@ -18,6 +19,7 @@ from roomkit.voice import AudioChunk, AudioFrame, SpeakerSegment, STTProvider, T
 from .. import _native, _process
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, LocalConfig
+from ._transcript import Transcript, TranscriptSegment, TranscriptWord
 
 
 def _result(event: dict[str, Any]) -> TranscriptionResult:
@@ -165,6 +167,97 @@ class EmbeddedProvider[C: Config](Provider[C]):
                 transcript_mode=transcript_mode,
             )
         )
+
+
+def _request(
+    client: _native.RecordingRecognizer, source: str | Path | AudioContent | AudioChunk | AudioFrame
+) -> Awaitable[str]:
+    if isinstance(source, (AudioChunk, AudioFrame)):
+        if getattr(source, "sample_width", 2) != 2 or getattr(source, "format", "pcm") not in (
+            "pcm",
+            "pcm_s16le",
+        ):
+            raise ValueError("expected decoded PCM16")
+        return client.pcm(source.data, source.sample_rate, source.channels)
+    elif isinstance(source, AudioContent):
+        return client.uri(source.url, source.mime_type)
+    elif isinstance(source, str) and source.startswith(("data:", "http:", "https:")):
+        return client.uri(source, "audio/wav")
+    elif isinstance(source, (str, Path)):
+        if isinstance(source, str) and source.startswith("file:"):
+            if urlsplit(source).netloc not in ("", "localhost"):
+                raise ValueError("expected a local recording path")
+            source = Path(unquote(urlsplit(source).path))
+        return client.path(Path(source))
+    else:
+        raise TypeError("expected audio or a recording path")
+
+
+class RecordingProvider[C: Config](STTProvider):
+    """A recognizer with a complete recording and timed transcript interface."""
+
+    _config: ClassVar[type[Config]]
+
+    def __init_subclass__(cls, *, config: type[Config]) -> None:
+        super().__init_subclass__()
+        cls._config = config
+
+    def __init__(self, config: C) -> None:
+        if not isinstance(config, self._config):
+            raise TypeError("expected this recognizer's configuration")
+        _process.enter()
+        _native.SttRecognizer.require(config._vendor)
+        _process.start()
+        self._native: _native.RecordingRecognizer | None = _native.RecordingRecognizer(
+            config._vendor,
+            config.model_dump_json(),
+            getattr(config, config._key).get_secret_value(),
+        )
+        self._segments = getattr(config, "speaker_segments", False)
+
+    @property
+    def name(self) -> str:
+        return self._config._service_name
+
+    @property
+    def supports_streaming(self) -> bool:
+        return False
+
+    @property
+    def supports_diarization(self) -> bool:
+        return self._segments
+
+    async def transcribe(
+        self, audio: AudioContent | AudioChunk | AudioFrame, *, language: str | None = None
+    ) -> TranscriptionResult:
+        """Return the spoken text and optionally the speaker turns."""
+        transcript = await self.transcribe_recording(audio)
+        return TranscriptionResult(
+            text=transcript.plain_text,
+            language=transcript.language or None,
+            segments=transcript.speaker_segments() if self._segments else [],
+        )
+
+    async def transcribe_recording(
+        self, source: str | Path | AudioContent | AudioChunk | AudioFrame
+    ) -> Transcript:
+        """Use a trusted local path, a Files URI, inline audio or decoded PCM16."""
+        _process.enter()
+        client = self._native
+        if client is None:
+            raise RuntimeError("the recognizer is closed")
+        with failing_as_roomkit():
+            value = await _request(client, source)
+        result = json.loads(value)
+        return Transcript(
+            language=result["language"],
+            segments=[TranscriptSegment(**turn) for turn in result["segments"]],
+            words=[TranscriptWord(**word) for word in result["words"]],
+        )
+
+    async def close(self) -> None:
+        _process.enter()
+        self._native = None
 
 
 class StreamingProvider[C: Config](Provider[C]):

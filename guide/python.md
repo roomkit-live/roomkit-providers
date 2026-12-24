@@ -1072,6 +1072,44 @@ once and use the independent [Phonon provider](../crates/roomkit-providers-phono
 uvx --from huggingface-hub hf download gradium/phonon-31m-en config.json tokenizer.json model.q8.gguf default-voice.safetensors
 ```
 
+## Gemini speech recognition
+
+Use the Live recognizer for mono PCM16 from a microphone. It returns interim
+and final captions. Set `language_codes` for hints or pass `language=` on
+the call to override them. In SMART mode the service can revise earlier text.
+
+```python
+import os
+from roomkit_providers.stt.gemini import (
+    GeminiSTTConfig, GeminiSTTProvider,
+    GeminiTranscribeConfig, GeminiTranscribeProvider,
+)
+
+key = os.environ["GEMINI_API_KEY"]
+live = GeminiTranscribeProvider(GeminiTranscribeConfig(api_key=key))
+recordings = GeminiSTTProvider(GeminiSTTConfig(
+    api_key=key, model="gemini-transcribe-1", speaker_segments=True,
+))
+```
+
+In an async function, iterate over `live.transcribe_stream(chunks)` or
+use `await recordings.transcribe_recording(path)` for a whole file.
+Close each client with `await client.close()` when done.
+The Live default is `gemini-3.5-transcribe-live`. You can also select
+`gemini-transcribe-live-1`. For recordings the default `gemini-3.8-flash`
+accepts a prompt and returns speaker turns. The dedicated recognizers
+`gemini-3.5-transcribe` and `gemini-transcribe-1` accept no prompt and
+return timed words by default. For SMART mode or custom vocabulary on a
+dedicated recognizer, disable both `word_timestamps` and `diarize`.
+Vocabulary also needs a language.
+
+Trusted file paths above 15 MiB use a temporary Gemini Files upload by
+default. The client requests deletion after transcription, including on
+service errors. Inline audio and existing Google Files URIs never trigger
+deletion. An `AudioContent` URL cannot open local paths. Pass a trusted
+`Path` directly to read a local file. Service failures raise
+`roomkit_providers.stt.STTError` with status and retryability when available.
+
 ## Azure MAI speech recognition
 
 Use the [Azure MAI recognizer](../crates/roomkit-providers-azure/README.md)

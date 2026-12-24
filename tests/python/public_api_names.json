@@ -304,6 +304,23 @@
     "DeepgramSTTConfig",
     "DeepgramSTTProvider"
   ],
+  "roomkit_providers.stt.gemini": [
+    "GeminiSTTConfig",
+    "GeminiSTTProvider",
+    "GeminiTranscribeConfig",
+    "GeminiTranscribeProvider",
+    "GeminiTranscript",
+    "GeminiTranscriptSegment",
+    "GeminiTranscriptWord"
+  ],
+  "roomkit_providers.stt.gemini_recording": [
+    "GeminiSTTConfig",
+    "GeminiSTTProvider"
+  ],
+  "roomkit_providers.stt.gemini_transcribe": [
+    "GeminiTranscribeConfig",
+    "GeminiTranscribeProvider"
+  ],
   "roomkit_providers.stt.gradium": [
     "GradiumSTTConfig",
     "GradiumSTTProvider"

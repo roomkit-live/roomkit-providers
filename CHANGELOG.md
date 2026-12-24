@@ -4,7 +4,14 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.12.0 — 2026-12-23
+
 ### Speech recognition
+
+- [Gemini STT](guide/python.md#gemini-speech-recognition) adds live captions
+  and recording transcription in Rust and Python. Recordings can include
+  speaker turns and word timestamps. Explicit file paths above the inline
+  limit use the Files API with automatic cleanup.
 
 - [Azure MAI STT](guide/python.md#azure-mai-speech-recognition) streams PCM
   from Rust and Python and delivers any final transcript before reporting a
