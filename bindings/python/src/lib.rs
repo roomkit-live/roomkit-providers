@@ -20,6 +20,7 @@ mod buzz_vendor;
 mod classifier;
 mod discord;
 mod discord_vendor;
+mod duplex;
 mod dynamic;
 mod elevenlabs;
 mod email;
@@ -77,6 +78,7 @@ mod whatsapp_personal;
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     runtime::install(module)?;
+    module.add_class::<duplex::DuplexCpp>()?;
     module.add_class::<audio_telemetry::Track>()?;
     module.add("_engines", vendors::ENGINES.to_vec())?;
     module.add_class::<provider::PythonProvider>()?;

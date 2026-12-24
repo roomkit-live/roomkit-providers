@@ -20,6 +20,8 @@ pub struct MlxAudioSttOptions {
     pub language: String,
     /// "clean" for normalized text or "verbatim" to retain disfluencies.
     pub transcript_mode: String,
+    /// Include word, start and end (seconds from the beginning of each passage).
+    pub word_timestamps: bool,
     /// Maximum decoder tokens per passage.
     pub max_tokens: u32,
     /// Deadline in seconds for loading or decoding in the worker.
@@ -31,6 +33,7 @@ impl Default for MlxAudioSttOptions {
         Self {
             language: "auto".into(),
             transcript_mode: "clean".into(),
+            word_timestamps: false,
             max_tokens: 256,
             timeout_seconds: 60,
         }
@@ -117,13 +120,16 @@ impl MlxAudioSttProvider {
         })
     }
 
-    async fn run(&self, request: Option<(Bytes, String)>) -> Result<String, MlxAudioError> {
+    async fn run(
+        &self,
+        request: Option<(Bytes, String)>,
+    ) -> Result<TranscriptionResult, MlxAudioError> {
         let mut state = Arc::clone(&self.state).lock_owned().await;
         if state.closed {
             return Err(MlxAudioError::Closed);
         }
         if request.as_ref().is_some_and(|(pcm, _)| pcm.is_empty()) {
-            return Ok(String::new());
+            return Ok(TranscriptionResult::new(""));
         }
         let config = Arc::clone(&self.config);
         // Acquire the slot before spawning. A cancelled queued request never runs.
@@ -142,7 +148,7 @@ impl MlxAudioSttProvider {
                     .await
                     .map_err(|_| MlxAudioError::Timeout)??
             } else {
-                String::new()
+                TranscriptionResult::new("")
             };
             state.worker = Some(worker);
             Ok(result)
@@ -204,8 +210,7 @@ impl SttProvider for MlxAudioSttProvider {
     ) -> VoiceFuture<'a, TranscriptionResult> {
         Box::pin(async move {
             let code = language(requested.unwrap_or(&self.config.options.language))?;
-            let text = self.run(Some((samples(audio)?, code))).await?;
-            Ok(TranscriptionResult::new(text))
+            Ok(self.run(Some((samples(audio)?, code))).await?)
         })
     }
 
@@ -254,6 +259,10 @@ mod tests {
     #[test]
     fn defaults_and_language_overrides() {
         let options = MlxAudioSttOptions::default();
+        assert!(!options.word_timestamps);
+        let timed: MlxAudioSttOptions =
+            serde_json::from_str(r#"{"word_timestamps":true}"#).unwrap();
+        assert!(timed.word_timestamps);
         assert_eq!(options.language, "auto");
         assert_eq!(options.transcript_mode, "clean");
         assert_eq!((options.max_tokens, options.timeout_seconds), (256, 60));

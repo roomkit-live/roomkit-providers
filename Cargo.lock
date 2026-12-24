@@ -7680,6 +7680,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-duplex-cpp"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "roomkit-providers-elasticemail"
 version = "0.1.0-alpha.1"
 dependencies = [

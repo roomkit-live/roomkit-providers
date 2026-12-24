@@ -233,6 +233,14 @@
     "NovaSonicConfig",
     "NovaSonicProvider"
   ],
+  "roomkit_providers.realtime.duplex": [
+    "DuplexAIEngine",
+    "DuplexEngine",
+    "DuplexProvider"
+  ],
+  "roomkit_providers.realtime.duplex_cpp": [
+    "DuplexCppEngine"
+  ],
   "roomkit_providers.realtime.fish_atd": [
     "FishAtd"
   ],

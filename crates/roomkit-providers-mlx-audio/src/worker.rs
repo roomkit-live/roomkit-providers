@@ -1,4 +1,5 @@
 use super::{Config, MlxAudioError};
+use roomkit::{model::Metadata, voice::TranscriptionResult};
 use serde::Deserialize;
 use std::process::Stdio;
 use tokio::{
@@ -16,9 +17,17 @@ pub(super) struct Worker {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Reply {
-    Ready { ready: bool },
-    Text { text: String },
-    Error { error: String },
+    Ready {
+        ready: bool,
+    },
+    Text {
+        text: String,
+        #[serde(default)]
+        words: Vec<Metadata>,
+    },
+    Error {
+        error: String,
+    },
 }
 
 const PIPE: MlxAudioError = MlxAudioError::Worker("connection lost");
@@ -33,6 +42,7 @@ impl Worker {
             .arg(&config.model)
             .arg(&config.options.transcript_mode)
             .arg(config.options.max_tokens.to_string())
+            .arg(config.options.word_timestamps.to_string())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -78,7 +88,7 @@ impl Worker {
         &mut self,
         pcm: &[u8],
         language: &str,
-    ) -> Result<String, MlxAudioError> {
+    ) -> Result<TranscriptionResult, MlxAudioError> {
         let header = serde_json::json!({"language": language, "bytes": pcm.len()});
         self.input
             .write_all(format!("{header}\n").as_bytes())
@@ -86,7 +96,11 @@ impl Worker {
             .map_err(|_| PIPE)?;
         self.input.write_all(pcm).await.map_err(|_| PIPE)?;
         match self.reply().await? {
-            Reply::Text { text } => Ok(text),
+            Reply::Text { text, words } => {
+                let mut result = TranscriptionResult::new(text);
+                result.words = words;
+                Ok(result)
+            }
             Reply::Ready { .. } | Reply::Error { .. } => Err(PROTOCOL),
         }
     }

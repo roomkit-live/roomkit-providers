@@ -13,6 +13,7 @@ class _MLXAudioConfig(Config, vendor="mlx_audio"):
     python_executable: str
     language: str
     transcript_mode: Literal["clean", "verbatim"]
+    word_timestamps: bool = False
     max_tokens: int
     timeout_seconds: int
 
@@ -22,5 +23,6 @@ class MLXAudioSTTProvider(WorkerProvider[_MLXAudioConfig], config=_MLXAudioConfi
 
     Use a local model directory and the absolute path of an interpreter with
     mlx-audio installed. VoiceChannel can replay partial audio for live previews
-    when a local VAD supplies the end of each utterance.
+    when a local VAD supplies the end of each utterance. With word_timestamps=True,
+    words include word, start and end in seconds relative to the passage.
     """

@@ -20,7 +20,7 @@ def write(message):
     output.flush()
 
 
-def main(directory, mode, limit):
+def main(directory, mode, limit, word_timestamps):
     try:
         import numpy as np
         from mlx_audio.stt import load
@@ -36,6 +36,8 @@ def main(directory, mode, limit):
             return
         model = load(model_dir)
         options = {"sample_rate": 16000, "transcript_mode": mode}
+        if word_timestamps:
+            options["word_timestamps"] = True
         # Force the lazy weights and first Metal kernels before the first utterance.
         model.generate(np.zeros(16000, dtype=np.float32), language="auto", max_tokens=4, **options)
     except Exception:
@@ -55,11 +57,18 @@ def main(directory, mode, limit):
             audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
             result = model.generate(audio, language=header["language"], max_tokens=limit, **options)
             # Cohere's language field echoes the prompt, including "auto".
-            write({"text": result.text.strip()})
+            message = {"text": result.text.strip()}
+            if word_timestamps:
+                message["words"] = [
+                    {"word": item["word"], "start": float(item["start"]), "end": float(item["end"])}
+                    for segment in result.segments
+                    for item in segment.get("words", [])
+                ]
+            write(message)
         except Exception:
             write({"error": "inference"})
             return
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], int(sys.argv[3]))
+    main(sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4] == "true")
