@@ -38,9 +38,11 @@ from roomkit_providers.realtime.duplex import DuplexProvider
 from roomkit_providers.realtime.duplex_cpp import DuplexCppEngine
 
 engine = DuplexCppEngine(model=gguf, library=libduplex, kit=duplexkit)
-provider = DuplexProvider(engine, stt, tts, vad, aligner=aligner)
+provider = DuplexProvider(engine, stt, tts, vad, aligner=aligner, transport=transport)
 ```
 
+- Passer le même transport au provider et au canal pour une sortie avec mémoire tampon. Le transport doit confirmer les blocs lus via `on_audio_played` et indiquer le nombre d’octets lus dans `played_bytes`, y compris pour un bloc silencieux. La confirmation du dernier bloc ou `playback_ended` clôt la lecture. Sans ce paramètre, le provider suppose une sortie synchrone et attend la décision sur toute parole détectée en cours de lecture.
+- Un nouveau début de parole annule un segment abandonné par le VAD. Les passages de plus de 30 secondes dépassent la capacité du transcripteur MLX. Le provider les écarte et signale une erreur de durée.
 - Fournir un `STTProvider` capable de transcrire des passages PCM16 mono à 16 kHz. L’aligneur facultatif doit fournir les champs `word` et `end` en secondes.
 - Le `TTSProvider` fournit du PCM16 mono à fréquence stable. Le fournisseur adapte la sortie à 24 kHz.
 - Un autre moteur doit implémenter [DuplexEngine](../../python/roomkit_providers/realtime/duplex.py) et gérer les révisions, les décisions de chevauchement et la correction de mémoire. Pour un `AIProvider` stateless de RoomKit, utiliser `DuplexAIEngine(provider)` à la place de `DuplexCppEngine`. Cet adaptateur envoie uniquement les demandes finales, conserve 12 tours par défaut et corrige l’historique après la coupure. Il attend la fin de la nouvelle demande sauf en cas d’arrêt explicite. Le choix du modèle détermine où sont traités les textes. Le lanceur fourni demeure local.

@@ -19,7 +19,10 @@ from roomkit.voice.tts.phonon import PhononTTSConfig, PhononTTSProvider
 from roomkit_providers.realtime.duplex import DuplexProvider
 from roomkit_providers.realtime.duplex_cpp import DuplexCppEngine
 
-PROMPT = "Tu es un assistant vocal. Réponds en français en une seule phrase brève."
+PROMPT = (
+    "Tu es un assistant vocal. Réponds en français en une seule phrase brève. "
+    "Si la personne demande un seul mot, prononce uniquement ce mot."
+)
 
 
 def log_text(_: VoiceSession, text: str, role: str, final: bool) -> None:
@@ -73,19 +76,6 @@ async def run(args: argparse.Namespace) -> None:
             raise RuntimeError("Cohere n’a renvoyé aucun horodatage.")
         if args.trace:
             print("Horodatages Cohere", sample.words)
-        provider = DuplexProvider(
-            brain,
-            stt,
-            tts,
-            vad,
-            aligner=aligner,
-            trace=print if args.trace else None,
-            echo_floor=0 if args.casque or args.test else 50,
-        )
-        provider.on_transcription(log_text)
-        provider.on_speech_start(lambda _: print("Je t’écoute…"))
-        provider.on_speech_end(lambda _: print("Parole terminée."))
-        provider.on_error(lambda _, code, message: print(f"{code} — {message}"))
         if args.test:
             transport = ClockedTransport()
         else:
@@ -111,6 +101,21 @@ async def run(args: argparse.Namespace) -> None:
                 mute_mic_during_playback=False,
                 rt_prebuffer_ms=60,
             )
+
+        provider = DuplexProvider(
+            brain,
+            stt,
+            tts,
+            vad,
+            aligner=aligner,
+            transport=transport,
+            trace=print if args.trace else None,
+            echo_floor=0 if args.casque or args.test else 50,
+        )
+        provider.on_transcription(log_text)
+        provider.on_speech_start(lambda _: print("Je t’écoute…"))
+        provider.on_speech_end(lambda _: print("Parole terminée."))
+        provider.on_error(lambda _, code, message: print(f"{code} — {message}"))
 
         kit = await stack.enter_async_context(RoomKit())
         channel = RealtimeVoiceChannel(

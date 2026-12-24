@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import math
 import re
+from decimal import Decimal
 from typing import Any
 
-from roomkit.voice import DuplexPlayback
+from ._duplex_compat import DuplexPlayback
 
 _WORD = re.compile(r"\w+")
 # A hyphenated word must finish before it can be committed to memory.
@@ -75,7 +76,7 @@ def heard_prefix(text: str, words: list[dict[str, Any]], played_ms: int) -> str:
         count += len(parts)
         previous = end
         if parts and count in ends:
-            playback.mark(text[: ends[count]], math.ceil(end * 1000))
+            playback.mark(text[: ends[count]], math.ceil(Decimal(str(end)) * 1000))
     return playback.heard(played_ms)
 
 

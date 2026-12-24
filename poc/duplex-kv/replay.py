@@ -3,13 +3,28 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import wave
+from decimal import Decimal
 from pathlib import Path
 from time import monotonic
 
 from roomkit.voice import AudioFrame, VoiceSession
 from roomkit.voice.realtime.mock import MockRealtimeTransport
 from roomkit_providers.realtime.duplex import DuplexProvider
+
+_NUMBERS = "zéro un deux trois quatre cinq six sept huit neuf dix".split()
+
+
+def numbers(text: str) -> list[int]:
+    """Read complete counting tokens, accepting digits and French words."""
+    result = []
+    for token in re.findall(r"\w+", text.casefold()):
+        if token.isdecimal():
+            result.append(int(token))
+        elif token in _NUMBERS:
+            result.append(_NUMBERS.index(token))
+    return result
 
 
 class ClockedTransport(MockRealtimeTransport):
@@ -18,6 +33,13 @@ class ClockedTransport(MockRealtimeTransport):
     def __init__(self):
         super().__init__()
         self.played = []
+        self.acknowledged = 0
+        self.interrupted_at = 0
+
+    def interrupt(self, session):
+        self.interrupted_at = self.acknowledged // 48
+        self.acknowledged = 0
+        super().interrupt(session)
 
     @property
     def supports_playback_callback(self):
@@ -29,6 +51,7 @@ class ClockedTransport(MockRealtimeTransport):
 
     async def send_audio(self, session, audio):
         await super().send_audio(session, audio)
+        self.acknowledged += len(audio)
         for callback in self.played:
             callback(
                 session,
@@ -36,6 +59,7 @@ class ClockedTransport(MockRealtimeTransport):
             )
 
     def end_of_response(self, session):
+        self.acknowledged = 0
         for callback in self.played:
             callback(
                 session, AudioFrame(data=b"", sample_rate=24000, metadata={"playback_ended": True})
@@ -52,7 +76,7 @@ def read_pcm(path: Path) -> bytes:
 async def check(
     root: Path,
     models: Path,
-    transport: MockRealtimeTransport,
+    transport: ClockedTransport,
     session: VoiceSession,
     provider: DuplexProvider,
 ) -> None:
@@ -97,10 +121,21 @@ async def check(
     if not initial.position or not replies[0].endswith("…"):
         raise RuntimeError(f"Position de coupure absente {replies}")
     print(f"Coupure à {initial.position} ms de lecture.")
+    if initial.position != transport.interrupted_at:
+        raise RuntimeError("Position de coupure différente de la mesure du transport.")
+    completed = numbers(
+        " ".join(
+            word["word"]
+            for word in initial.words
+            if Decimal(str(word["end"])) * 1000 <= transport.interrupted_at
+        )
+    )
+    if not completed or completed != numbers(replies[0]) or completed[-1] >= 10:
+        raise RuntimeError(f"Comptage entendu différent de la transcription {completed} {replies}")
     await play("fin")
     await until(lambda: len(replies) >= 2)
-    last = replies[0].rstrip("…").split()[-1]
-    if last not in replies[1] or last == "dix":
+    last = completed[-1]
+    if numbers(replies[1]) != [last]:
         raise RuntimeError(f"Reprise incorrecte {replies}")
     print(f"Mémoire vérifiée après la coupure au mot « {last} ».")
     await play("count")

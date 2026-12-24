@@ -42,7 +42,7 @@ impl Worker {
             .arg(&config.model)
             .arg(&config.options.transcript_mode)
             .arg(config.options.max_tokens.to_string())
-            .arg(config.options.word_timestamps.to_string())
+            .arg(config.word_timestamps.to_string())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

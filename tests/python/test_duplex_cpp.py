@@ -26,8 +26,9 @@ class StreamingKVBrain:
         yield dict(event='done', text=self.prefix + self.text)
     def overlap_begin(self, **kwargs):
         self.overlap_active = True
+        self.heard = kwargs["ai_spoken"]
     def overlap_push_probe(self, text):
-        return {'action': 'YIELD'}
+        return {'action': 'YIELD' if self.heard else 'HOLD'}
     def overlap_end(self):
         self.overlap_active = False
     def turn_sync_interrupt(self, action, spoken_text):
@@ -58,6 +59,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await request("answer", "onze."), "À onze.")
         with self.assertRaises(ProviderError):
             await request("sync", "À dix")
+        self.assertEqual(await request("overlap", "attends", heard="", rest="À onze."), "HOLD")
         self.assertEqual(await request("overlap", "stop", heard="À", rest=" onze."), "YIELD")
         await request("end_overlap")
         await request("sync", "À")

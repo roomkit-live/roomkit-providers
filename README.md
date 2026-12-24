@@ -793,9 +793,9 @@ The generic HTTP webhook provider (`WebhookHttp`): a room's message posted as JS
 
 The [French voice agent](poc/duplex-kv/README.md) combines Cohere Transcribe 2,
 a local GGUF model through duplex.cpp, and Phonon. It keeps listening while
-speaking and trims an interrupted answer to the last confirmed word. It needs
-a RoomKit Python checkout exporting `DuplexTurn` and `DuplexPlayback`. The
-guide describes the macOS setup, the optional word aligner, and the two
+speaking and trims an interrupted answer to the last confirmed word. The provider uses
+`DuplexTurn` and `DuplexPlayback` from the SDK when available. A compatibility
+module supports older SDKs back to RoomKit 0.123. The guide describes the macOS setup, the optional word aligner, and the two
 replays that run without opening real audio devices.
 
 ## Try a Fish Audio Realtime voice conversation

@@ -1033,7 +1033,7 @@
   },
   "roomkit_providers.realtime.duplex.DuplexProvider": {
     "__bases__": ["bases", "roomkit.voice.realtime.provider.RealtimeVoiceProvider"],
-    "__init__": ["def", "engine", "stt", "tts", "vad", "*", "aligner=None", "echo_floor=0", "trace=None"],
+    "__init__": ["def", "engine", "stt", "tts", "vad", "*", "aligner=None", "transport=None", "echo_floor=0", "trace=None"],
     "close": ["async def"],
     "connect": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "input_sample_rate=16000", "output_sample_rate=24000", "server_vad=True", "provider_config=None"],
     "debug": ["def", "message"],

@@ -50,8 +50,11 @@ def execute(brain, request, config):
                 return event["text"]
         raise RuntimeError("Missing answer")
     elif op == "overlap":
-        if not brain.overlap_active:
-            brain.overlap_begin(ai_spoken=request["heard"], ai_remaining=request["rest"])
+        # DuplexKit snapshots this split at overlap_begin. Each probe carries
+        # a cumulative hypothesis, so replay it against the updated snapshot.
+        if brain.overlap_active:
+            brain.overlap_end()
+        brain.overlap_begin(ai_spoken=request["heard"], ai_remaining=request["rest"])
         result = brain.overlap_push_probe(text=text)
         return result.get("action") or "HOLD"
     elif op == "end_overlap":

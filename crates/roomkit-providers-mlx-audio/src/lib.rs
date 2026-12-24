@@ -20,8 +20,6 @@ pub struct MlxAudioSttOptions {
     pub language: String,
     /// "clean" for normalized text or "verbatim" to retain disfluencies.
     pub transcript_mode: String,
-    /// Include word, start and end (seconds from the beginning of each passage).
-    pub word_timestamps: bool,
     /// Maximum decoder tokens per passage.
     pub max_tokens: u32,
     /// Deadline in seconds for loading or decoding in the worker.
@@ -33,7 +31,6 @@ impl Default for MlxAudioSttOptions {
         Self {
             language: "auto".into(),
             transcript_mode: "clean".into(),
-            word_timestamps: false,
             max_tokens: 256,
             timeout_seconds: 60,
         }
@@ -68,6 +65,7 @@ struct Config {
     model: PathBuf,
     python: PathBuf,
     options: MlxAudioSttOptions,
+    word_timestamps: bool,
 }
 
 #[derive(Debug, Default)]
@@ -94,6 +92,20 @@ impl MlxAudioSttProvider {
         python_executable: PathBuf,
         options: MlxAudioSttOptions,
     ) -> Result<Self, MlxAudioError> {
+        Self::new_with_word_timestamps(model_dir, python_executable, options, false)
+    }
+
+    /// Configure optional word boundaries in seconds from each passage's start.
+    /// Keeps existing struct literals and the untimed constructor compatible.
+    ///
+    /// # Errors
+    /// Returns the same configuration errors as [`Self::new`].
+    pub fn new_with_word_timestamps(
+        model_dir: PathBuf,
+        python_executable: PathBuf,
+        options: MlxAudioSttOptions,
+        word_timestamps: bool,
+    ) -> Result<Self, MlxAudioError> {
         if model_dir.as_os_str().is_empty() || !python_executable.is_absolute() {
             return Err(MlxAudioError::Configuration(
                 "model directory and absolute Python executable required",
@@ -115,6 +127,7 @@ impl MlxAudioSttProvider {
                 model: model_dir,
                 python: python_executable,
                 options,
+                word_timestamps,
             }),
             state: Arc::default(),
         })
@@ -259,10 +272,21 @@ mod tests {
     #[test]
     fn defaults_and_language_overrides() {
         let options = MlxAudioSttOptions::default();
-        assert!(!options.word_timestamps);
-        let timed: MlxAudioSttOptions =
-            serde_json::from_str(r#"{"word_timestamps":true}"#).unwrap();
-        assert!(timed.word_timestamps);
+        assert!(!recognizer(options.clone()).unwrap().config.word_timestamps);
+        let old_literal = MlxAudioSttOptions {
+            language: "fr".into(),
+            transcript_mode: "verbatim".into(),
+            max_tokens: 256,
+            timeout_seconds: 60,
+        };
+        let timed = MlxAudioSttProvider::new_with_word_timestamps(
+            "model".into(),
+            std::env::current_exe().unwrap(),
+            old_literal,
+            true,
+        )
+        .unwrap();
+        assert!(timed.config.word_timestamps);
         assert_eq!(options.language, "auto");
         assert_eq!(options.transcript_mode, "clean");
         assert_eq!((options.max_tokens, options.timeout_seconds), (256, 60));

@@ -99,6 +99,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/realtime/__init__.py",
     "python/roomkit_providers/realtime/_config.py",
     "python/roomkit_providers/realtime/_duplex_alignment.py",
+    "python/roomkit_providers/realtime/_duplex_compat.py",
     "python/roomkit_providers/realtime/_duplex_dialogue.py",
     "python/roomkit_providers/realtime/_provider.py",
     "bindings/python/src/realtime.rs",
