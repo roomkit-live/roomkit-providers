@@ -19,6 +19,7 @@ from roomkit.voice.tts.phonon import PhononTTSConfig, PhononTTSProvider
 from roomkit_providers.realtime.duplex import DuplexProvider
 from roomkit_providers.realtime.duplex_cpp import DuplexCppEngine
 
+MAX_TOKENS = 128  # Le comptage de 1 à 30 en toutes lettres dépasse 80 jetons.
 PROMPT = (
     "Tu es un assistant vocal. Réponds en français en une seule phrase brève. "
     "Si la personne demande un seul mot, prononce uniquement ce mot."
@@ -41,6 +42,7 @@ async def run(args: argparse.Namespace) -> None:
             args.model or models / "gemma-4-E4B_q4_0-it.gguf",
             models / "build/libduplex.dylib",
             models / "DuplexKit",
+            max_tokens=MAX_TOKENS,
         )
         stack.push_async_callback(brain.close)
         stt = MLXAudioSTTProvider(

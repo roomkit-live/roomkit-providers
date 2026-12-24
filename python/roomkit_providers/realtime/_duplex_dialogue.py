@@ -16,6 +16,9 @@ _WORD = re.compile(r"\w+")
 _BACKCHANNEL = PhraseBackchannelDetector(
     (*FRENCH_BACKCHANNELS, "ouï", "ouioui", "ouiouioui"), max_words=6
 )
+# These brief prompts are acknowledgements while the assistant is talking,
+# but ask for a new response once the speaker has drained.
+_RESUME = re.compile(r"\b(?:continue|continuez|vas[- ]y|allez[- ]y)\b", re.I)
 _STOP = {"stop", "arrêt", "arrête", "arrêtes", "attends", "attend", "pause", "silence", "chut"}
 
 
@@ -47,7 +50,7 @@ def _echo(text: str, recent: list[str]) -> bool:
     return any(reference[i : i + len(rest)] == rest for i in range(len(reference) - len(rest) + 1))
 
 
-def overlap_text(text: str, recent: list[str], *, final: bool) -> str:
+def overlap_text(text: str, recent: list[str], *, final: bool, finished: bool = False) -> str:
     """Restrict the filter to overlapping speech. Commands have priority."""
     for match in _WORD.finditer(text):
         if match.group().casefold() in _STOP:
@@ -55,7 +58,8 @@ def overlap_text(text: str, recent: list[str], *, final: bool) -> str:
             if not tokens(before) or acknowledgement(before) or _echo(before, recent):
                 return text[match.start() :]
             return text
-    if acknowledgement(text, final=final) or _echo(text, recent):
+    resume = finished and final and _RESUME.search(text)
+    if (not resume and acknowledgement(text, final=final)) or _echo(text, recent):
         return ""
     return text
 

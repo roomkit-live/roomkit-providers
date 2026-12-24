@@ -334,3 +334,86 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait_for(asyncio.gather(connecting, closing), 1)
         self.assertIsNone(provider.session)
         self.assertIsNone(provider.worker)
+
+
+class EndOfPlaybackTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.engine = AsyncMock()
+        self.stt = AsyncMock()
+        self.session = SimpleNamespace(id="tail")
+        self.provider = DuplexProvider(
+            self.engine, self.stt, Synthesizer(), Mock(), transport=BufferedTransport()
+        )
+        await self.provider.connect(self.session)
+        self.addAsyncCleanup(self.provider.close)
+        self.reply = self.provider.active = Reply(
+            "J'étais à quatorze.",
+            [
+                {"word": "J'étais", "start": 0, "end": 0.5},
+                {"word": "à", "start": 0.5, "end": 0.7},
+                {"word": "quatorze", "start": 0.7, "end": 1.2},
+            ],
+            sent=57600,
+            sent_all=True,
+            output_ended=True,
+        )
+        self.requests = []
+        self.texts = []
+        self.provider.on_transcription(lambda s, text, role, final: self.texts.append((role, text)))
+        self.drain_on_vote = False
+        self.engine.request.side_effect = self.request
+
+    async def request(self, op, text="", **kwargs):
+        self.requests.append((op, text))
+        if op == "overlap" and self.drain_on_vote:
+            await self.provider._finish(self.session, self.reply)
+        return {"overlap": "CONTINUE", "answer": "Quinze, seize."}.get(op, "")
+
+    async def recognize(self, *texts, drain_at=None):
+        turn = Utterance(bytearray(32000), during=self.reply)
+        remaining = iter(enumerate(texts))
+
+        async def transcribe(audio):
+            index, text = next(remaining)
+            if index == drain_at:
+                await self.provider._finish(self.session, self.reply)
+            if not turn.final:
+                turn.final = index == len(texts) - 2
+                turn.ready.set()
+            return SimpleNamespace(text=text)
+
+        self.stt.transcribe.side_effect = transcribe
+        turn.final = len(texts) == 1
+        turn.ready.set()
+        self.provider.queue.put_nowait(turn)
+        await asyncio.wait_for(self.provider.queue.join(), 1)
+        self.assertIsNone(self.provider.failed)
+        self.assertFalse(self.reply.cut)
+        self.assertNotIn("sync", [op for op, _ in self.requests])
+
+    async def test_resume_spoken_at_the_end_of_the_answer_is_not_lost(self):
+        resume = "Ok, tu peux continuer."
+        await self.recognize("Oui.", "Ok, du coup...", resume, resume, drain_at=0)
+        self.assertEqual(self.texts, [("assistant", self.reply.text), ("user", resume)])
+        self.assertEqual([t for op, t in self.requests if op == "answer"], [resume])
+        self.assertNotIn("overlap", [op for op, _ in self.requests])
+
+    async def test_continue_vote_returning_after_drain_cannot_veto_a_final_request(self):
+        self.drain_on_vote = True
+        await self.recognize("Quelle était ma question ?")
+        self.assertEqual([op for op, _ in self.requests], ["overlap", "end_overlap", "answer"])
+
+    async def test_short_resume_is_a_request_once_the_response_finishes(self):
+        await self.recognize("Ok, continue.", drain_at=0)
+        self.assertIn(("answer", "Ok, continue."), self.requests)
+
+    async def test_late_acknowledgements_and_echo_are_still_ignored(self):
+        for final in ("Oui, oui.", "Ok.", "À quatorze."):
+            await self.recognize("Ok, du coup...", final, drain_at=0)
+        self.assertEqual(self.texts, [("assistant", self.reply.text)])
+        self.assertFalse(any(op in {"answer", "preview"} for op, _ in self.requests))
+
+    async def test_keep_counting_when_the_agent_is_still_speaking(self):
+        await self.recognize("Ok, tu peux continuer.")
+        self.assertIs(self.provider.active, self.reply)
+        self.assertEqual([op for op, _ in self.requests], ["overlap", "end_overlap"])

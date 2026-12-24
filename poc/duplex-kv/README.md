@@ -29,7 +29,9 @@ L’agent assemble les composants dans [agent.py](agent.py). Le [fournisseur](..
 
 Le [filtre français](../../python/roomkit_providers/realtime/_duplex_dialogue.py) laisse passer « oui, oui » et distingue « oui, mais… ». Un arrêt explicite interrompt la lecture dès sa transcription. Une hypothèse provisoire doit être confirmée par une seconde décision avec le même début de demande. L’agent utilise le mode interruptible du canal (`full_duplex=False`) afin que RoomKit vide la sortie et signale la position lue.
 
-Phonon synthétise la réponse entière avant la lecture. Une seconde instance Cohere transcrit cette sortie avec `word_timestamps=True`. À la coupure, le moteur conserve le texte original jusqu’au dernier mot dont la fin précède ou égale la position de lecture. En l’absence d’une position ou d’un alignement fiable, le préfixe peut être vide. Les horodatages restent des estimations. Le décalage entre « dix » et « onze » peut donc encore survenir.
+Si la parole commence pendant les derniers mots de la réponse, le provider continue de filtrer l’écho et les acquiescements. Une fois la lecture terminée, il traite la demande finale sans attendre de décision de chevauchement. « Ok, tu peux continuer » permet ainsi de reprendre au nombre suivant dès la première demande.
+
+L’exemple autorise 128 jetons par réponse pour permettre un comptage de un à trente en toutes lettres. Phonon synthétise la réponse entière avant la lecture. Une seconde instance Cohere transcrit cette sortie avec `word_timestamps=True`. À la coupure, le moteur conserve le texte original jusqu’au dernier mot dont la fin précède ou égale la position de lecture. En l’absence d’une position ou d’un alignement fiable, le préfixe peut être vide. Les horodatages restent des estimations. Le décalage entre « dix » et « onze » peut donc encore survenir.
 
 ## Changer de composant
 

@@ -342,6 +342,7 @@ class DuplexProvider(RealtimeVoiceProvider):
         decision = DuplexTurn()
         accepted = False
         previewed = False
+        probed = False
         latest = ""
         while True:
             try:
@@ -371,13 +372,18 @@ class DuplexProvider(RealtimeVoiceProvider):
             if previous is not None:
                 # Re-evaluate each cumulative hypothesis, including revisions after a cut.
                 recent = recent_words(previous.words, previous.sent // 48, len(audio.data) // 32)
-                text = overlap_text(text, recent, final=final)
+                # The onset still matters for echo filtering after playback drains.
+                # Only a response still playing can ask us to keep speaking.
+                finished = self.active is not previous and not previous.cut
+                text = overlap_text(text, recent, final=final, finished=finished)
                 if turn.final and not final and not explicit_stop(text):
                     continue
                 if not text:
                     decision.observe("keep", "", final)
                 elif not accepted:
-                    if previous.cut or explicit_stop(text):
+                    if finished:
+                        take_turn = final
+                    elif previous.cut or explicit_stop(text):
                         # An explicit stop does not wait for a second STT pass or model vote.
                         take_turn = decision.observe("stop", "", final)
                         if not previous.cut:
@@ -387,14 +393,20 @@ class DuplexProvider(RealtimeVoiceProvider):
                         action = await self.engine.request(
                             "overlap", text, heard=heard, rest=previous.text[len(heard) :]
                         )
-                        self.debug(f"Chevauchement  {action}")
-                        take_turn = decision.observe(
-                            "yield" if give_floor(text, action, final) else "wait",
-                            " ".join(tokens(text)[:2]),
-                            final,
-                        )
+                        probed = True
+                        if self.active is not previous:
+                            # Playback ended while the model was voting. Its vote
+                            # no longer applies, even if it just returned CONTINUE.
+                            take_turn = final
+                        else:
+                            self.debug(f"Chevauchement  {action}")
+                            take_turn = decision.observe(
+                                "yield" if give_floor(text, action, final) else "wait",
+                                " ".join(tokens(text)[:2]),
+                                final,
+                            )
                     if take_turn:
-                        await self._accept(session, previous)
+                        await self._accept(session, previous if probed else None)
                         accepted = True
             elif turn.final and not final:
                 continue
@@ -410,8 +422,9 @@ class DuplexProvider(RealtimeVoiceProvider):
                 break
 
         if not accepted:
-            if previous is not None and not previous.cut:
+            if probed and previous is not None and not previous.cut:
                 await self.engine.request("end_overlap")
+            if previous is not None and self.active is previous and not previous.cut:
                 self.debug(f"Lecture maintenue  {latest}")
             return
         await self._fire(self._speech_end_callbacks, session)
