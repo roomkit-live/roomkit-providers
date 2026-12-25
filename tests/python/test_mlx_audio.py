@@ -39,6 +39,10 @@ def load(directory):
     print("loading model")
     with (directory / "loads").open("a") as log:
         log.write("x")
+    if (directory / "legacy").exists():
+        def plain_generate(audio, language, sample_rate, max_tokens, transcript_mode):
+            return SimpleNamespace(text="sans repères")
+        return SimpleNamespace(generate=plain_generate)
     def generate(audio, language, sample_rate, max_tokens, transcript_mode, word_timestamps=False):
         assert sample_rate == 16000
         if audio is None:
@@ -79,6 +83,13 @@ class MLXAudioTests(unittest.IsolatedAsyncioTestCase):
         (self.directory / "config.json").write_text(json.dumps({"model_type": "cohere_asr_v2"}))
         self.provider = MLXAudioSTTProvider(self.directory, self.python, language="fr-CA")
         self.addAsyncCleanup(self.provider.close)
+
+    async def test_default_worker_accepts_models_without_a_timestamp_parameter(self):
+        (self.directory / "legacy").touch()
+        await self.provider.warmup()
+        result = await self.provider.transcribe(AudioChunk(data=bytes(32000)))
+        self.assertEqual(result.text, "sans repères")
+        self.assertEqual(result.words, [])
 
     async def test_optional_word_timestamps_cross_the_native_bridge(self):
         audio = AudioChunk(data=bytes(32000))
