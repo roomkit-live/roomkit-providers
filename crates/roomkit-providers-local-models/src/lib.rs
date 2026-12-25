@@ -27,12 +27,13 @@ use std::{
 pub const MODELS_DIR_ENV: &str = "ROOMKIT_MODELS_DIR";
 
 /// What each kind of model is for.
-pub const KINDS: [&str; 5] = [
+pub const KINDS: [&str; 6] = [
     "sherpa-onnx-stt",
     "sherpa-onnx-tts",
     "sherpa-onnx-vad",
     "sherpa-onnx-denoiser",
     "smart-turn",
+    "nearfield-denoiser",
 ];
 
 /// Why a model could not be found or downloaded.
@@ -168,9 +169,18 @@ struct Catalogue {
 }
 
 static LOCAL_MODELS: LazyLock<Result<Vec<LocalModel>, String>> = LazyLock::new(|| {
-    serde_json::from_str::<Catalogue>(include_str!("../catalog/models.json"))
-        .map(|catalogue| catalogue.models)
-        .map_err(|error| format!("the catalogue of local models does not read: {error}"))
+    let mut models = Vec::new();
+    for catalogue in [
+        // Generated from RoomKit's Python.
+        include_str!("../catalog/models.json"),
+        // Models only the Rust providers run, kept by hand.
+        include_str!("../catalog/native.json"),
+    ] {
+        let catalogue: Catalogue = serde_json::from_str(catalogue)
+            .map_err(|error| format!("the catalogue of local models does not read: {error}"))?;
+        models.extend(catalogue.models);
+    }
+    Ok(models)
 });
 
 /// `$ROOMKIT_MODELS_DIR`, else `roomkit/models` in the user's cache directory.

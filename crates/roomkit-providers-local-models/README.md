@@ -1,6 +1,6 @@
 # roomkit-providers-local-models
 
-Download the models the local speech providers run once, while online, then use them with no network. The catalogue is the one of RoomKit's Python (`roomkit.local_models`): recognizers and synthesizers of sherpa-onnx, voice activity detection, noise suppression and Smart Turn. Each file is pinned to its URL and SHA-256.
+Download the models the local speech providers run once, while online, then use them with no network. The catalogue holds the models of RoomKit's Python (`roomkit.local_models`): recognizers and synthesizers of sherpa-onnx, voice activity detection, noise suppression and Smart Turn. It adds the models only the Rust providers run, such as [Nearfield](../roomkit-providers-nearfield/README.md). Each file is pinned to its URL and SHA-256.
 
 ## From a terminal
 
@@ -29,4 +29,4 @@ Models live in `$ROOMKIT_MODELS_DIR`, else in `$XDG_CACHE_HOME/roomkit/models`, 
 
 The weights belong to their authors, under their own terms. Some are for noncommercial use, such as the Kroko exports. Read a model's terms before you use or distribute it.
 
-`make python-local-models-catalogue` rewrites `catalog/models.json` from RoomKit's Python.
+`make python-local-models-catalogue` rewrites `catalog/models.json` from RoomKit's Python. The models only Rust runs are in `catalog/native.json`, kept by hand.

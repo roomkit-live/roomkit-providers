@@ -7,7 +7,9 @@ fn model(name: &str) -> &'static LocalModel {
 #[test]
 fn every_model_of_the_catalogue_is_one_a_provider_can_be_given() {
     let models = list_local_models(None).unwrap();
-    assert!(models.len() >= 22);
+    assert!(models.len() >= 24);
+    let names: std::collections::BTreeSet<_> = models.iter().map(|model| &model.name).collect();
+    assert_eq!(names.len(), models.len(), "two models share a directory");
     for model in models {
         assert!(KINDS.contains(&model.kind.as_str()), "{}", model.name);
         assert!(!model.files.is_empty() && !model.paths.is_empty());

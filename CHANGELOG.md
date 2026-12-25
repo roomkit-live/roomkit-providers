@@ -4,6 +4,13 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+### Local voice processing
+
+- Rust applications can keep the voice nearest to the microphone with
+  [Nearfield](crates/roomkit-providers-nearfield/README.md), on one CPU
+  thread and without a voice sample. Download `nearfield-fast-v2.3.1` or
+  `nearfield-best-v2.3` with `roomkit-local-models`.
+
 ## 0.16.0 — 2026-12-25
 
 - Python applications can import `LocalAudioBackend` and `LocalMicSource`

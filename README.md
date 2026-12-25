@@ -746,6 +746,7 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-phonon`](crates/roomkit-providers-phonon/README.md) | Local Phonon speech synthesis with automatic sentence delivery and 24 kHz audio in Rust and Python |
 | [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming recognition with semantic VAD, interruptible synthesis and two- or three-speaker dialogue |
 | [`crates/roomkit-providers-local-models`](crates/roomkit-providers-local-models/README.md) | Find and download the local models the speech providers run, from a program or a terminal (`roomkit-local-models`), in the directory RoomKit's Python uses |
+| [`crates/roomkit-providers-nearfield`](crates/roomkit-providers-nearfield/README.md) | Local isolation of the voice nearest to the microphone with Nearfield, without a voice sample |
 | [`crates/roomkit-providers-sherpa-onnx`](crates/roomkit-providers-sherpa-onnx/README.md) | Local streaming and offline STT with sherpa-onnx and 16 kHz DPDFNet2 noise suppression or VoxLock speaker isolation |
 | `crates/roomkit-providers-sendgrid` | The SendGrid email provider (`SendGrid`): a room's message sent through the v3 Mail Send API, its configuration (`SendGridConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-elasticemail` | The Elastic Email provider (`ElasticEmail`): a room's message sent as the form of the v2 API, its configuration (`ElasticEmailConfig`), and the wire cases it replays |
@@ -1119,7 +1120,9 @@ For a second person speaking near the microphone, select `DENOISE=voxlock`
 and install the [VoxLock weights](crates/roomkit-providers-sherpa-onnx/README.md#voxlock-speaker-isolation).
 Run `voice_channel --enrol` once and read the displayed passage aloud. The example saves your microphone reference in `~/roomkit-audio/references/voxlock.wav` and reuses it on later runs. You can select a different WAV with `VOXLOCK_VOICE_SAMPLE`. If the reference is missing, the example warns and continues without speaker isolation.
 Alternatively, set `VOXLOCK_ENROLLMENT=auto` to learn the voice in each conversation. Speak alone for the first three seconds of detected speech. The saved WAV is used again when you switch back to `saved` (the default).
-Both denoisers process audio before local VAD or provider-driven STT.
+To keep the nearest voice without recording a reference, build with the `nearfield` feature,
+download `nearfield-fast-v2.3.1` and set `DENOISE=nearfield`. See the [Nearfield guide](crates/roomkit-providers-nearfield/README.md) for its two models and limits.
+Every denoiser processes audio before local VAD or provider-driven STT.
 
 Set `VOICE_AGC=simple` to use RoomKit's reference controller, or `VOICE_AGC=webrtc`
 to use the local-audio provider's WebRTC AGC2 (build the example with `webrtc-agc`).
@@ -1130,7 +1133,7 @@ With `DEBUG_TAPS_DIR=./debug_audio`, listen to the same passage in `01_raw` and
 the effect of noise reduction on that take. With denoising off, both contain the same samples.
 
 To listen to the same microphone take on both sides of the denoiser, set
-`DEBUG_TAPS_DIR=./debug_audio` alongside `DENOISE=dpdfnet` or `DENOISE=voxlock`. The example prints
+`DEBUG_TAPS_DIR=./debug_audio` alongside `DENOISE=dpdfnet`, `DENOISE=voxlock` or `DENOISE=nearfield`. The example prints
 a fresh take directory. `headset_01_raw.wav` contains microphone audio after
 the transport AEC. `headset_04_post_denoiser.wav` contains the matching audio
 sent to VAD or STT, including the model's processing delay. Stop with Ctrl+C

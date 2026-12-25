@@ -1,0 +1,34 @@
+{
+ "models": [
+  {
+   "name": "nearfield-fast-v2.3.1",
+   "kind": "nearfield-denoiser",
+   "description": "Near-voice isolation, Nearfield v2.3.1 fast, 16 kHz, streaming, 48 ms delay",
+   "size_mb": 3,
+   "files": [
+    {
+     "url": "https://github.com/Ground-State-Foundry/nearfield/releases/download/v2.3.1/nearfield-v2.3.1.onnx",
+     "sha256": "9dc6dfd7ad45b22b20a5de58bb56bcd3865faabc2afc8b6c3ef8a2d6833c293d"
+    }
+   ],
+   "paths": {
+    "model": "nearfield-v2.3.1.onnx"
+   }
+  },
+  {
+   "name": "nearfield-best-v2.3",
+   "kind": "nearfield-denoiser",
+   "description": "Near-voice isolation, Nearfield v2.3 best, 16 kHz, streaming, 80 ms delay",
+   "size_mb": 3,
+   "files": [
+    {
+     "url": "https://github.com/Ground-State-Foundry/nearfield/releases/download/v2.3.1/nearfield-v2.3-best.onnx",
+     "sha256": "ce966bc8c050c7a6cbbdab4b2fc831b4e19df259ea8a6bc1d2c0cf90e3c2053f"
+    }
+   ],
+   "paths": {
+    "model": "nearfield-v2.3-best.onnx"
+   }
+  }
+ ]
+}

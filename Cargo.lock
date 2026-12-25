@@ -8079,6 +8079,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-nearfield"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "ort",
+ "ort-sys",
+ "realfft",
+ "roomkit",
+ "roomkit-providers-ort",
+ "sha2 0.11.3",
+ "sherpa-onnx-sys",
+ "tracing",
+]
+
+[[package]]
 name = "roomkit-providers-nemotron"
 version = "0.1.0-alpha.1"
 dependencies = [
