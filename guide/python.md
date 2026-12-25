@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.15.0
+python -m pip install roomkit-providers==0.16.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -46,6 +46,49 @@ installation supports text messages, contact lookup and one-to-one audio and vid
 
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
+
+## Local microphone and speakers
+
+Install the optional device driver on the machine that owns the microphone.
+On Linux, install the PortAudio runtime from your distribution as well.
+
+```bash
+python -m pip install "roomkit-providers[local-audio]>=0.16.0"
+```
+
+```python
+from roomkit_providers.local_audio import LocalAudioBackend, LocalMicSource
+
+# A single session can let the backend open its own microphone.
+backend = LocalAudioBackend(input_device=0, output_device=0)
+```
+
+For a wake listener and a voice session on the same microphone, start one
+source. Record a mark at the start of speech and use it to replay the start
+of the request to the session.
+
+```python
+async def listen_until_done(on_frame, done):
+    source = LocalMicSource(backlog_seconds=10)
+    backend = LocalAudioBackend(source=source)
+    backend.on_audio_received(on_frame)
+    source.start()
+    try:
+        mark = source.mark()
+        # The wake listener can now decide whether to open the session.
+        session = await backend.connect(
+            "room", "listener", "voice", metadata={"capture_since": mark}
+        )
+        await backend.start_listening(session)
+        await done.wait()
+    finally:
+        await backend.close()
+        source.stop()
+```
+
+Pass an echo canceller with `aec=` to use the played audio as a reference.
+An application that starts a shared source also stops it after its last
+subscriber leaves. Closing a session only detaches its own subscription.
 
 ## Audio pipeline
 

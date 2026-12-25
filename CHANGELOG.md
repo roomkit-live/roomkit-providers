@@ -4,6 +4,13 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.16.0 — 2026-12-25
+
+- Python applications can import `LocalAudioBackend` and `LocalMicSource`
+  from [`roomkit_providers.local_audio`](guide/python.md#local-microphone-and-speakers).
+  The `local-audio` extra adds the optional sounddevice driver for shared
+  microphone capture, wake-word replay, speaker playback and echo cancellation.
+
 ## 0.15.0 — 2026-12-25
 
 ### Local voice processing

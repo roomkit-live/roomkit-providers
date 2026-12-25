@@ -199,6 +199,10 @@
     "XAI",
     "XAIConfig"
   ],
+  "roomkit_providers.local_audio": [
+    "LocalAudioBackend",
+    "LocalMicSource"
+  ],
   "roomkit_providers.media": [
     "VideoGenerationProvider",
     "VideoJob",
