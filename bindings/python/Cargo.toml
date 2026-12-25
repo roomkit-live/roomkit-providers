@@ -1,7 +1,7 @@
 [package]
 name = "roomkit-providers-python"
 description = "Optional Python bindings for the RoomKit model providers"
-version = "0.14.0"
+version = "0.15.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"

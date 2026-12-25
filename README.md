@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.14.0
+python -m pip install roomkit-providers==0.15.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -339,6 +339,11 @@ install `roomkit-providers[sherpa-onnx]` and import `SherpaOnnxSTTConfig`
 and `SherpaOnnxSTTProvider` from `roomkit_providers.stt.sherpa_onnx`.
 One recognizer supports streaming transducers or offline Parakeet TDT,
 Whisper and Moonshine v2, depending on the selected export.
+
+For [speaker identification and wake phrases](guide/python.md#audio-pipeline),
+install `roomkit-providers[sherpa-pipeline]`. Python exposes these local
+adapters in `roomkit_providers.pipeline.diarization` and
+`roomkit_providers.pipeline.wake`.
 
 [Azure MAI STT](crates/roomkit-providers-azure/README.md) streams speech to
 Microsoft Foundry with local turn detection in [Python](guide/python.md#azure-mai-speech-recognition) and Rust.

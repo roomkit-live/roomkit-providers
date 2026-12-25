@@ -251,6 +251,14 @@
   "roomkit_providers.pipeline.denoiser.webrtc": [
     "WebRTCNoiseSuppressorProvider"
   ],
+  "roomkit_providers.pipeline.diarization": [
+    "SherpaOnnxDiarizationConfig",
+    "SherpaOnnxDiarizationProvider"
+  ],
+  "roomkit_providers.pipeline.diarization.sherpa_onnx": [
+    "SherpaOnnxDiarizationConfig",
+    "SherpaOnnxDiarizationProvider"
+  ],
   "roomkit_providers.pipeline.turn": [
     "SmartTurnConfig",
     "SmartTurnDetector"
@@ -266,6 +274,14 @@
   "roomkit_providers.pipeline.vad.sherpa_onnx": [
     "SherpaOnnxVADConfig",
     "SherpaOnnxVADProvider"
+  ],
+  "roomkit_providers.pipeline.wake": [
+    "SherpaOnnxWakeWordConfig",
+    "SherpaOnnxWakeWordDetector"
+  ],
+  "roomkit_providers.pipeline.wake.sherpa_onnx": [
+    "SherpaOnnxWakeWordConfig",
+    "SherpaOnnxWakeWordDetector"
   ],
   "roomkit_providers.rcs.telnyx": [
     "TelnyxRCS",

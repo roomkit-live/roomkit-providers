@@ -4,6 +4,17 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.15.0 — 2026-12-25
+
+### Local voice processing
+
+- Python applications can identify enrolled speakers with
+  `roomkit_providers.pipeline.diarization` and listen for French Kroko wake
+  phrases with `roomkit_providers.pipeline.wake`. Both use the existing
+  [`sherpa-pipeline` extra](guide/python.md#audio-pipeline).
+- Removing a speaker also removes the cached voice embedding after the
+  engine confirms removal. Diagnostic scores no longer include names.
+
 ### Messaging
 
 - WhatsApp Personal uses a newer revision of its Rust client. It fixes the

@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.14.0
+python -m pip install roomkit-providers==0.15.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -49,12 +49,12 @@ For local inference on Apple Silicon, install the arm64 wheel and select a model
 
 ## Audio pipeline
 
-Install the extras for the stages you run. The eight adapters use their
+Install the extras for the stages you run. The optional adapters use their
 Python or system libraries. WebRTC AGC2 runs in Rust through Sonora and
 requires no extra. For example, combine adaptive gain with TEN-VAD.
 
 ```bash
-python -m pip install "roomkit-providers[sherpa-pipeline]>=0.14.0"
+python -m pip install "roomkit-providers[sherpa-pipeline]>=0.15.0"
 python -m roomkit.local_models download ten-vad
 ```
 
@@ -79,11 +79,28 @@ pipeline = AudioPipelineConfig(
 | `AICousticsDenoiserProvider` | `roomkit_providers.pipeline.denoiser` | `aicoustics` |
 | `SherpaOnnxDenoiserProvider` | `roomkit_providers.pipeline.denoiser` | `sherpa-pipeline` |
 | `SherpaOnnxVADProvider` | `roomkit_providers.pipeline.vad` | `sherpa-pipeline` |
+| `SherpaOnnxDiarizationProvider` | `roomkit_providers.pipeline.diarization` | `sherpa-pipeline` |
+| `SherpaOnnxWakeWordDetector` | `roomkit_providers.pipeline.wake` | `sherpa-pipeline` |
 | `SmartTurnDetector` | `roomkit_providers.pipeline.turn` | `smart-turn` |
 
 Import each configuration from the same module as its provider.
 The `sherpa-pipeline` extra installs both Sherpa Python and its matching
 2.0.4 runtime. For native STT or TTS alone, use `sherpa-onnx`.
+
+For speaker identification, pass a Sherpa speaker embedding model to
+`SherpaOnnxDiarizationConfig(model=...)`. Use `extract_embedding(pcm, 16000)`
+on a sample from each speaker, then `enroll_speaker(name, embedding)`.
+Configure the provider as the pipeline's `diarization` stage alongside a VAD.
+Use 16 kHz mono PCM16. Each stream has its own speech buffer. Enrollments
+are shared across streams on that provider, so use one instance per room.
+An unmatched voice returns `speaker_id=None`.
+
+For a French wake phrase, install the
+[noncommercial Kroko model](../crates/roomkit-providers-sherpa-onnx/README.md#wake-phrases)
+with `python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06`.
+Pass `SherpaOnnxWakeWordDetector.kroko_fr(["hey nova"])` to the SDK's
+`WakeWordListener`. The detector accepts mono or stereo PCM16. Call
+`reset(stream)` before changing the input rate of a stream.
 
 The gain stage accepts aligned mono or stereo PCM16 at 8, 16, 32, 44.1
 or 48 kHz. If you process frames directly, pass the same stream identifier

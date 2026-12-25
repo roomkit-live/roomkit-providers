@@ -1017,6 +1017,22 @@
     "process": ["def", "frame", "stream"],
     "reset": ["def", "stream"]
   },
+  "roomkit_providers.pipeline.diarization.SherpaOnnxDiarizationConfig": {
+    "__init__": ["def", "model", "num_threads=1", "provider='cpu'", "search_threshold=0.5", "min_speech_ms=500"]
+  },
+  "roomkit_providers.pipeline.diarization.SherpaOnnxDiarizationProvider": {
+    "__bases__": ["bases", "roomkit.voice.pipeline.diarization.base.DiarizationProvider"],
+    "__init__": ["def", "config"],
+    "clear_speakers": ["def"],
+    "close": ["def"],
+    "enroll_speaker": ["def", "name", "embedding"],
+    "extract_embedding": ["def", "pcm_bytes", "sample_rate"],
+    "name": ["property"],
+    "process": ["def", "frame", "stream"],
+    "register_speaker": ["def", "name", "embeddings"],
+    "remove_speaker": ["def", "name"],
+    "reset": ["def", "stream"]
+  },
   "roomkit_providers.pipeline.turn.SmartTurnConfig": {
     "__bases__": ["bases", "roomkit.local_models._config.FromLocalModel"],
     "__init__": ["def", "model_path", "threshold=0.5", "num_threads=1", "provider='cpu'", "fallback_on_no_audio=True", "max_consecutive_failures=3"]
@@ -1041,6 +1057,19 @@
     "name": ["property"],
     "process": ["def", "frame", "stream"],
     "reset": ["def", "stream"]
+  },
+  "roomkit_providers.pipeline.wake.SherpaOnnxWakeWordConfig": {
+    "__init__": ["def", "max_distance=0.125", "boost=1.5"]
+  },
+  "roomkit_providers.pipeline.wake.SherpaOnnxWakeWordDetector": {
+    "__bases__": ["bases", "roomkit.voice.wake.base.WakeWordDetector"],
+    "__init__": ["def", "recognizer", "phrases", "config"],
+    "close": ["def"],
+    "kroko_fr": ["classmethod", "phrases", "config=None", "*", "directory=None"],
+    "name": ["property"],
+    "process": ["def", "frame", "stream"],
+    "reset": ["def", "stream"],
+    "validate_phrase": ["staticmethod", "phrase"]
   },
   "roomkit_providers.rcs.telnyx.TelnyxRCS": {
     "__bases__": ["bases", "roomkit.providers.rcs.base.RCSProvider"],
