@@ -1,4 +1,4 @@
-"""Audio transports, including video on the same SIP or RTP connection."""
+"""Audio transports, including video on the same SIP, RTP or WebRTC connection."""
 
 from __future__ import annotations
 
@@ -12,6 +12,9 @@ if TYPE_CHECKING:
         BuzzHuddleWatcher,
         huddle_announcement_parser,
     )
+    from ._fastrtc import FastRTCVoiceBackend, mount_fastrtc_voice
+    from ._fastrtc_transport import FastRTCRealtimeTransport, mount_fastrtc_realtime
+    from ._fastrtc_video import FastRTCVideoBackend, mount_fastrtc_av
     from ._pacer import OutboundAudioPacer
     from ._rtp import RTPVoiceBackend
     from ._rtp_video import RTPVideoBackend
@@ -29,6 +32,9 @@ _MODULES = {
     "AuthResolver": "_sip_auth",
     "BuzzHuddleBackend": "_buzz_huddle",
     "BuzzHuddleWatcher": "_buzz_huddle",
+    "FastRTCRealtimeTransport": "_fastrtc_transport",
+    "FastRTCVideoBackend": "_fastrtc_video",
+    "FastRTCVoiceBackend": "_fastrtc",
     "InviteFilter": "_sip_auth",
     "InviteFilterDecision": "_sip_auth",
     "KIND_HUDDLE_STARTED": "_buzz_huddle",
@@ -49,12 +55,18 @@ _MODULES = {
     "WebTransportBackend": "_webtransport",
     "WebTransportConnectRequest": "_webtransport",
     "huddle_announcement_parser": "_buzz_huddle",
+    "mount_fastrtc_av": "_fastrtc_video",
+    "mount_fastrtc_realtime": "_fastrtc_transport",
+    "mount_fastrtc_voice": "_fastrtc",
 }
 
 __all__ = [
     "AuthResolver",
     "BuzzHuddleBackend",
     "BuzzHuddleWatcher",
+    "FastRTCRealtimeTransport",
+    "FastRTCVideoBackend",
+    "FastRTCVoiceBackend",
     "InviteFilter",
     "InviteFilterDecision",
     "KIND_HUDDLE_STARTED",
@@ -75,6 +87,9 @@ __all__ = [
     "WebTransportBackend",
     "WebTransportConnectRequest",
     "huddle_announcement_parser",
+    "mount_fastrtc_av",
+    "mount_fastrtc_realtime",
+    "mount_fastrtc_voice",
 ]
 
 

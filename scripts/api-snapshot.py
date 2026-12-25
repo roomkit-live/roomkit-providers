@@ -57,7 +57,16 @@ def main() -> None:
         environment = work / "venv"
         run("uv", "venv", "--python", sys.executable, str(environment), cwd=work)
         python = environment / "bin" / "python"
-        run("uv", "pip", "install", "--python", str(python), str(wheel), requirement, cwd=work)
+        run(
+            "uv",
+            "pip",
+            "install",
+            "--python",
+            str(python),
+            f"{wheel}[fastrtc]",
+            requirement,
+            cwd=work,
+        )
         writer = str(root / "tests/python/api_signatures.py")
         directory = str(root / "tests/python")
         run(str(python), "-I", writer, "write", "roomkit_providers", directory, cwd=work)

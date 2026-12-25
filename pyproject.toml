@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "roomkit-providers"
-version = "0.18.0"
+version = "0.19.0"
 description = "RoomKit providers for AI, messaging and voice, implemented in Rust"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -19,6 +19,7 @@ license = "MIT AND Unicode-3.0 AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause 
 # extension links derive a table from, and the notices of its dependencies.
 license-files = [
     "LICENSE",
+    "python/roomkit_providers/webrtc/LICENSE",
     "crates/roomkit-providers-http/LICENSE-UNICODE",
     "python/roomkit_providers/licenses/native_dependencies.txt",
 ]
@@ -36,6 +37,22 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
+fastrtc = [
+    "aiortc>=1.6",
+    # cryptography 51.0.0 (OpenSSL 4.1 wheels) stalls aiortc's DTLS handshake:
+    # no peer connection ever connects (RMK-2348). Lift once upstream fixes it.
+    "cryptography<51",
+    # PyAV 19.1.0's AAC encoder never returns on silence then sound at 16 kHz mono.
+    "av>=12.0.0,!=19.1.0",
+    "librosa>=0.10",
+    # Numba (via librosa) does not yet support NumPy 2.5.
+    "numpy>=1.26,<2.5",
+    "anyio>=4.0",
+    # roomkit_providers.webrtc mounts its signalling routes on a FastAPI app, and the
+    # examples serve it with uvicorn.
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+]
 rtp = ["aiortp>=0.7.0"]
 sip = ["aiosipua[rtp]>=0.7.1", "aiortp>=0.7.0"]
 webtransport = ["aioquic>=1.0"]
@@ -94,6 +111,7 @@ cache-keys = [
     { file = "python/roomkit_providers/**/*.py" },
     { file = "python/roomkit_providers/**/*.pyi" },
     { file = "python/roomkit_providers/licenses/native_dependencies.txt" },
+    { file = "python/roomkit_providers/webrtc/LICENSE" },
 ]
 
 [tool.pytest.ini_options]
@@ -101,6 +119,8 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
+# Keep the vendored FastRTC transport close to upstream.
+extend-exclude = ["python/roomkit_providers/webrtc/"]
 target-version = "py312"
 line-length = 100
 include = ["python/**/*.py", "tests/python/**/*.py", "benchmarks/*.py", "scripts/check-python.py", "scripts/native-notices.py", "scripts/artifact_files.py", "scripts/api-snapshot.py", "scripts/roomkit_env.py", "scripts/wheel_paths.py"]

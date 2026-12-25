@@ -2444,6 +2444,60 @@
     "bridge": ["async def", "huddle_id"],
     "start": ["async def"]
   },
+  "roomkit_providers.voice.FastRTCRealtimeTransport": {
+    "__bases__": ["bases", "roomkit.voice.backends.base.VoiceBackend"],
+    "__init__": ["def", "*", "input_sample_rate=16000", "output_sample_rate=24000", "audio_transport='webrtc'"],
+    "accept": ["async def", "session", "connection"],
+    "close": ["async def"],
+    "disconnect": ["async def", "session"],
+    "end_of_response": ["def", "session"],
+    "interrupt": ["def", "session"],
+    "is_playing": ["def", "session"],
+    "name": ["property"],
+    "on_audio_received": ["def", "callback"],
+    "on_client_connected": ["def", "callback"],
+    "on_client_disconnected": ["def", "callback"],
+    "reject_connection": ["async def", "webrtc_id", "*", "message=None"],
+    "send_audio": ["async def", "session", "audio"],
+    "send_message": ["async def", "session", "message"]
+  },
+  "roomkit_providers.voice.FastRTCVideoBackend": {
+    "__bases__": ["bases", "roomkit_providers.voice.FastRTCVoiceBackend", "roomkit.video.backends.av.AudioVideoBackend"],
+    "__init__": ["def", "*", "video_width=640", "video_height=480", "video_queue_maxsize=100", "**kwargs"],
+    "capabilities": ["property"],
+    "close": ["async def"],
+    "connect": ["async def", "room_id", "participant_id", "channel_id", "*", "metadata=None"],
+    "disconnect": ["async def", "session"],
+    "get_session": ["def", "session_id"],
+    "interrupt": ["def", "session"],
+    "list_sessions": ["def", "room_id"],
+    "name": ["property"],
+    "on_audio_received": ["def", "callback"],
+    "on_client_disconnected": ["def", "callback"],
+    "on_session_ready": ["def", "callback"],
+    "send_audio": ["async def", "session", "audio"],
+    "send_audio_sync": ["def", "session", "chunk"],
+    "send_transcription": ["async def", "session", "text", "role='user'"],
+    "video": ["property"]
+  },
+  "roomkit_providers.voice.FastRTCVoiceBackend": {
+    "__bases__": ["bases", "roomkit.voice.backends.base.VoiceBackend"],
+    "__init__": ["def", "*", "input_sample_rate=48000", "output_sample_rate=24000", "audio_format='mulaw'", "audio_queue_maxsize=1000"],
+    "capabilities": ["property"],
+    "close": ["async def"],
+    "connect": ["async def", "room_id", "participant_id", "channel_id", "*", "metadata=None"],
+    "disconnect": ["async def", "session"],
+    "get_session": ["def", "session_id"],
+    "interrupt": ["def", "session"],
+    "list_sessions": ["def", "room_id"],
+    "name": ["property"],
+    "on_audio_received": ["def", "callback"],
+    "on_client_disconnected": ["def", "callback"],
+    "on_session_ready": ["def", "callback"],
+    "send_audio": ["async def", "session", "audio"],
+    "send_audio_sync": ["def", "session", "chunk"],
+    "send_transcription": ["async def", "session", "text", "role='user'"]
+  },
   "roomkit_providers.voice.InviteFilterDecision": {
     "__members__": ["union", "tuple[int, str]", "<class 'NoneType'>"]
   },
@@ -2661,6 +2715,333 @@
   },
   "roomkit_providers.voice.huddle_announcement_parser": {
     "__call__": ["def", "channel_id", "*", "started_after=None"]
+  },
+  "roomkit_providers.voice.mount_fastrtc_av": {
+    "__call__": ["def", "app", "backend", "*", "path='/av'", "session_factory=None", "auth=None", "allow_anonymous=False", "concurrency_limit=1"]
+  },
+  "roomkit_providers.voice.mount_fastrtc_realtime": {
+    "__call__": ["def", "app", "transport", "*", "path='/rtc-realtime'", "auth=None", "rtc_configuration=None", "concurrency_limit=None"]
+  },
+  "roomkit_providers.voice.mount_fastrtc_voice": {
+    "__call__": ["def", "app", "backend", "*", "path='/fastrtc'", "session_factory=None", "auth=None", "allow_anonymous=False", "concurrency_limit=1"]
+  },
+  "roomkit_providers.webrtc.AdditionalOutputs": {
+    "__init__": ["def", "*args"]
+  },
+  "roomkit_providers.webrtc.AsyncAudioVideoStreamHandler": {
+    "__bases__": ["bases", "roomkit_providers.webrtc.AsyncStreamHandler"],
+    "__init__": ["def", "expected_layout='mono'", "output_sample_rate=24000", "output_frame_size=None", "input_sample_rate=48000", "fps=30"],
+    "channel": ["property"],
+    "clear_queue": ["property"],
+    "copy": ["def"],
+    "emit": ["async def"],
+    "fetch_args": ["async def"],
+    "loop": ["property"],
+    "phone_mode": ["property"],
+    "receive": ["async def", "frame"],
+    "resample": ["def", "frame"],
+    "reset": ["def"],
+    "send_message": ["async def", "msg"],
+    "send_message_sync": ["def", "msg"],
+    "set_args": ["def", "args"],
+    "set_channel": ["def", "channel"],
+    "shutdown": ["def"],
+    "start_up": ["async def"],
+    "video_emit": ["async def"],
+    "video_receive": ["async def", "frame"],
+    "wait_for_args": ["async def"],
+    "wait_for_args_sync": ["def"]
+  },
+  "roomkit_providers.webrtc.AsyncStreamHandler": {
+    "__bases__": ["bases", "roomkit_providers.webrtc.tracks.StreamHandlerBase"],
+    "__init__": ["def", "expected_layout='mono'", "output_sample_rate=24000", "output_frame_size=None", "input_sample_rate=48000", "fps=30"],
+    "channel": ["property"],
+    "clear_queue": ["property"],
+    "copy": ["def"],
+    "emit": ["async def"],
+    "fetch_args": ["async def"],
+    "loop": ["property"],
+    "phone_mode": ["property"],
+    "receive": ["async def", "frame"],
+    "resample": ["def", "frame"],
+    "reset": ["def"],
+    "send_message": ["async def", "msg"],
+    "send_message_sync": ["def", "msg"],
+    "set_args": ["def", "args"],
+    "set_channel": ["def", "channel"],
+    "shutdown": ["def"],
+    "start_up": ["async def"],
+    "wait_for_args": ["async def"],
+    "wait_for_args_sync": ["def"]
+  },
+  "roomkit_providers.webrtc.AudioEmitType": {
+    "__members__": ["union", "tuple[int, numpy.ndarray[tuple[typing.Any, ...], numpy.dtype[numpy.int16 | numpy.float32]]]", "tuple[int, numpy.ndarray[tuple[typing.Any, ...], numpy.dtype[numpy.int16 | numpy.float32]], typing.Literal['mono', 'stereo']]", "roomkit_providers.webrtc.AdditionalOutputs", "tuple[tuple[int, numpy.ndarray[tuple[typing.Any, ...], numpy.dtype[numpy.int16 | numpy.float32]]], roomkit_providers.webrtc.utils.AdditionalOutputs]", "roomkit_providers.webrtc.CloseStream", "<class 'NoneType'>"]
+  },
+  "roomkit_providers.webrtc.AudioVideoStreamHandler": {
+    "__bases__": ["bases", "roomkit_providers.webrtc.StreamHandler"],
+    "__init__": ["def", "expected_layout='mono'", "output_sample_rate=24000", "output_frame_size=None", "input_sample_rate=48000", "fps=30"],
+    "channel": ["property"],
+    "clear_queue": ["property"],
+    "copy": ["def"],
+    "emit": ["def"],
+    "fetch_args": ["async def"],
+    "loop": ["property"],
+    "phone_mode": ["property"],
+    "receive": ["def", "frame"],
+    "resample": ["def", "frame"],
+    "reset": ["def"],
+    "send_message": ["async def", "msg"],
+    "send_message_sync": ["def", "msg"],
+    "set_args": ["def", "args"],
+    "set_channel": ["def", "channel"],
+    "shutdown": ["def"],
+    "start_up": ["def"],
+    "video_emit": ["def"],
+    "video_receive": ["def", "frame"],
+    "wait_for_args": ["async def"],
+    "wait_for_args_sync": ["def"]
+  },
+  "roomkit_providers.webrtc.CloseStream": {
+    "__init__": ["def", "msg='Stream closed'"]
+  },
+  "roomkit_providers.webrtc.Stream": {
+    "__bases__": ["bases", "roomkit_providers.webrtc.webrtc_connection_mixin.WebRTCConnectionMixin"],
+    "__init__": ["def", "handler", "*", "additional_outputs_handler=None", "mode='send-receive'", "modality='video'", "concurrency_limit='default'", "time_limit=None", "allow_extra_tracks=False", "rtp_params=None", "rtc_configuration=None", "server_rtc_configuration=None", "track_constraints=None", "additional_inputs=None", "additional_outputs=None", "ui_args=None", "verbose=True"],
+    "clean_up": ["def", "webrtc_id"],
+    "connection_timeout": ["async def", "pc", "webrtc_id", "time_limit"],
+    "convert_to_aiortc_format": ["staticmethod", "rtc_configuration"],
+    "fetch_latest_output": ["async def", "webrtc_id"],
+    "get_rtc_configuration": ["async def"],
+    "handle_incoming_call": ["async def", "request"],
+    "handle_offer": ["async def", "body", "set_outputs"],
+    "mount": ["def", "app", "path=''", "tags=None"],
+    "offer": ["async def", "body"],
+    "output_stream": ["async gen def", "webrtc_id"],
+    "resolve_rtc_configuration": ["async def"],
+    "resolve_server_rtc_configuration": ["async def"],
+    "set_additional_outputs": ["def", "webrtc_id"],
+    "set_input": ["def", "webrtc_id", "*args"],
+    "set_input_gradio": ["def", "webrtc_data", "*args"],
+    "set_input_on_submit": ["def", "webrtc_data", "*args"],
+    "telephone_handler": ["async def", "websocket"],
+    "update_connection": ["async def", "webrtc_data", "desired_state"],
+    "wait_for_time_limit": ["async staticmethod", "pc", "time_limit"],
+    "websocket_offer": ["async def", "websocket"]
+  },
+  "roomkit_providers.webrtc.StreamHandler": {
+    "__bases__": ["bases", "roomkit_providers.webrtc.tracks.StreamHandlerBase"],
+    "__init__": ["def", "expected_layout='mono'", "output_sample_rate=24000", "output_frame_size=None", "input_sample_rate=48000", "fps=30"],
+    "channel": ["property"],
+    "clear_queue": ["property"],
+    "copy": ["def"],
+    "emit": ["def"],
+    "fetch_args": ["async def"],
+    "loop": ["property"],
+    "phone_mode": ["property"],
+    "receive": ["def", "frame"],
+    "resample": ["def", "frame"],
+    "reset": ["def"],
+    "send_message": ["async def", "msg"],
+    "send_message_sync": ["def", "msg"],
+    "set_args": ["def", "args"],
+    "set_channel": ["def", "channel"],
+    "shutdown": ["def"],
+    "start_up": ["def"],
+    "wait_for_args": ["async def"],
+    "wait_for_args_sync": ["def"]
+  },
+  "roomkit_providers.webrtc.UIArgs": {
+    "title": ["key", "optional"],
+    "subtitle": ["key", "optional"],
+    "icon": ["key", "optional"],
+    "icon_button_color": ["key", "optional"],
+    "pulse_color": ["key", "optional"],
+    "icon_radius": ["key", "optional"],
+    "send_input_on": ["key", "optional"],
+    "hide_title": ["key", "optional"],
+    "full_screen": ["key", "optional"]
+  },
+  "roomkit_providers.webrtc.VideoEmitType": {
+    "__members__": ["union", "numpy.ndarray[typing.Any, numpy.dtype[numpy.uint8]]", "numpy.ndarray[typing.Any, numpy.dtype[numpy.uint16]]", "numpy.ndarray[typing.Any, numpy.dtype[numpy.float32]]", "tuple[numpy.ndarray[typing.Any, numpy.dtype[numpy.uint8]] | numpy.ndarray[typing.Any, numpy.dtype[numpy.uint16]] | numpy.ndarray[typing.Any, numpy.dtype[numpy.float32]], roomkit_providers.webrtc.utils.AdditionalOutputs]", "tuple[numpy.ndarray[typing.Any, numpy.dtype[numpy.uint8]] | numpy.ndarray[typing.Any, numpy.dtype[numpy.uint16]] | numpy.ndarray[typing.Any, numpy.dtype[numpy.float32]], roomkit_providers.webrtc.utils.CloseStream]", "roomkit_providers.webrtc.AdditionalOutputs", "roomkit_providers.webrtc.CloseStream"]
+  },
+  "roomkit_providers.webrtc.VideoStreamHandler": {
+    "__init__": ["def", "callable", "fps=30", "skip_frames=False"]
+  },
+  "roomkit_providers.webrtc.WebRTCData": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "webrtc_id", "textbox=''", "audio=None"]
+  },
+  "roomkit_providers.webrtc.WebRTCError": {
+    "__init__": ["def", "message"]
+  },
+  "roomkit_providers.webrtc.WebSocketHandler": {
+    "__init__": ["def", "stream_handler", "set_handler", "clean_up", "additional_outputs_factory"],
+    "emit_with_context": ["def"],
+    "handle_websocket": ["async def", "websocket"],
+    "receive_with_context": ["def", "frame"],
+    "set_args": ["def", "args"]
+  },
+  "roomkit_providers.webrtc.get_current_context": {
+    "__call__": ["def"]
+  },
+  "roomkit_providers.webrtc.stream.Body": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "sdp=None", "candidate=None", "type", "webrtc_id"]
+  },
+  "roomkit_providers.webrtc.tracks.AudioCallback": {
+    "__bases__": ["bases", "aiortc.mediastreams.AudioStreamTrack"],
+    "__init__": ["def", "track", "event_handler", "context", "channel=None", "set_additional_outputs=None"],
+    "clear_queue": ["def"],
+    "event_handler_emit": ["def"],
+    "event_handler_receive": ["def", "frame"],
+    "process_input_frames": ["async def"],
+    "recv": ["async def"],
+    "set_args": ["def", "args"],
+    "set_channel": ["def", "channel"],
+    "start": ["async def"],
+    "stop": ["def"],
+    "wait_for_channel": ["async def"]
+  },
+  "roomkit_providers.webrtc.tracks.ServerToClientAudio": {
+    "__bases__": ["bases", "aiortc.mediastreams.AudioStreamTrack"],
+    "__init__": ["def", "event_handler", "context", "channel=None", "set_additional_outputs=None"],
+    "clear_queue": ["def"],
+    "next": ["def"],
+    "recv": ["async def"],
+    "set_args": ["def", "args"],
+    "set_channel": ["def", "channel"],
+    "start": ["async def"],
+    "stop": ["def"]
+  },
+  "roomkit_providers.webrtc.tracks.ServerToClientVideo": {
+    "__bases__": ["bases", "aiortc.mediastreams.VideoStreamTrack"],
+    "__init__": ["def", "event_handler", "context", "channel=None", "set_additional_outputs=None", "fps=30"],
+    "array_to_frame": ["def", "array"],
+    "next_timestamp": ["async def"],
+    "recv": ["async def"],
+    "set_args": ["def", "args"],
+    "set_channel": ["def", "channel"]
+  },
+  "roomkit_providers.webrtc.tracks.StreamHandlerBase": {
+    "__init__": ["def", "expected_layout='mono'", "output_sample_rate=24000", "output_frame_size=None", "input_sample_rate=48000", "fps=30"],
+    "channel": ["property"],
+    "clear_queue": ["property"],
+    "fetch_args": ["async def"],
+    "loop": ["property"],
+    "phone_mode": ["property"],
+    "resample": ["def", "frame"],
+    "reset": ["def"],
+    "send_message": ["async def", "msg"],
+    "send_message_sync": ["def", "msg"],
+    "set_args": ["def", "args"],
+    "set_channel": ["def", "channel"],
+    "shutdown": ["def"],
+    "wait_for_args": ["async def"],
+    "wait_for_args_sync": ["def"]
+  },
+  "roomkit_providers.webrtc.tracks.VideoCallback": {
+    "__bases__": ["bases", "aiortc.mediastreams.VideoStreamTrack"],
+    "__init__": ["def", "track", "event_handler", "context", "channel=None", "set_additional_outputs=None", "mode='send-receive'", "fps=30", "skip_frames=False"],
+    "accept_input": ["async def"],
+    "accept_input_in_background": ["def"],
+    "add_frame_to_payload": ["def", "args", "frame"],
+    "array_to_frame": ["def", "array"],
+    "next_timestamp": ["async def"],
+    "process_frames": ["async def"],
+    "recv": ["async def"],
+    "set_args": ["def", "args"],
+    "set_channel": ["def", "channel"],
+    "start": ["async def"],
+    "stop": ["def"],
+    "wait_for_channel": ["async def"]
+  },
+  "roomkit_providers.webrtc.tracks.VideoStreamHandler_": {
+    "__bases__": ["bases", "roomkit_providers.webrtc.tracks.VideoCallback"],
+    "__init__": ["def", "track", "event_handler", "context", "channel=None", "set_additional_outputs=None", "mode='send-receive'", "fps=30", "skip_frames=False"],
+    "accept_input": ["async def"],
+    "accept_input_in_background": ["def"],
+    "add_frame_to_payload": ["def", "args", "frame"],
+    "array_to_frame": ["def", "array"],
+    "next_timestamp": ["async def"],
+    "process_frames": ["async def"],
+    "recv": ["async def"],
+    "set_args": ["def", "args"],
+    "set_channel": ["def", "channel"],
+    "start": ["async def"],
+    "stop": ["def"],
+    "wait_for_channel": ["async def"]
+  },
+  "roomkit_providers.webrtc.utils.AudioChunk": {
+    "start": ["key", "required"],
+    "end": ["key", "required"]
+  },
+  "roomkit_providers.webrtc.utils.Context": {
+    "__init__": ["def", "webrtc_id", "websocket=None"]
+  },
+  "roomkit_providers.webrtc.utils.DataChannel": {
+    "send": ["def", "message"]
+  },
+  "roomkit_providers.webrtc.utils.Warning": {
+    "__call__": ["def", "message='Warning issued.'"]
+  },
+  "roomkit_providers.webrtc.utils.WebRTCModel": {
+    "__bases__": ["bases", "pydantic.root_model.RootModel"],
+    "__init__": ["def", "root=PydanticUndefined"]
+  },
+  "roomkit_providers.webrtc.utils.aggregate_bytes_to_16bit": {
+    "__call__": ["def", "chunks_iterator"]
+  },
+  "roomkit_providers.webrtc.utils.async_aggregate_bytes_to_16bit": {
+    "__call__": ["async gen def", "chunks_iterator"]
+  },
+  "roomkit_providers.webrtc.utils.audio_to_float32": {
+    "__call__": ["def", "audio"]
+  },
+  "roomkit_providers.webrtc.utils.audio_to_int16": {
+    "__call__": ["def", "audio"]
+  },
+  "roomkit_providers.webrtc.utils.create_message": {
+    "__call__": ["def", "type", "data"]
+  },
+  "roomkit_providers.webrtc.utils.player_worker_decode": {
+    "__call__": ["async def", "next_frame", "queue", "thread_quit", "channel", "set_additional_outputs", "quit_on_none=False", "sample_rate=48000", "frame_size=960"]
+  },
+  "roomkit_providers.webrtc.utils.split_output": {
+    "__call__": ["def", "data"]
+  },
+  "roomkit_providers.webrtc.utils.wait_for_item": {
+    "__call__": ["async def", "queue", "timeout=0.1"]
+  },
+  "roomkit_providers.webrtc.utils.webrtc_error_handler": {
+    "__call__": ["def", "func"]
+  },
+  "roomkit_providers.webrtc.webrtc_connection_mixin.OutputQueue": {
+    "__init__": ["def", "queue=<factory>", "quit=<factory>"]
+  },
+  "roomkit_providers.webrtc.webrtc_connection_mixin.WebRTCConnectionMixin": {
+    "__init__": ["def"],
+    "clean_up": ["def", "webrtc_id"],
+    "connection_timeout": ["async def", "pc", "webrtc_id", "time_limit"],
+    "convert_to_aiortc_format": ["staticmethod", "rtc_configuration"],
+    "fetch_latest_output": ["async def", "webrtc_id"],
+    "handle_offer": ["async def", "body", "set_outputs"],
+    "output_stream": ["async gen def", "webrtc_id"],
+    "resolve_rtc_configuration": ["async def"],
+    "resolve_server_rtc_configuration": ["async def"],
+    "set_additional_outputs": ["def", "webrtc_id"],
+    "set_input": ["def", "webrtc_id", "*args"],
+    "set_input_gradio": ["def", "webrtc_data", "*args"],
+    "set_input_on_submit": ["def", "webrtc_data", "*args"],
+    "update_connection": ["async def", "webrtc_data", "desired_state"],
+    "wait_for_time_limit": ["async staticmethod", "pc", "time_limit"]
+  },
+  "roomkit_providers.webrtc.websocket.WebSocketDataChannel": {
+    "__bases__": ["bases", "roomkit_providers.webrtc.utils.DataChannel"],
+    "__init__": ["def", "websocket", "loop"],
+    "send": ["def", "message"]
+  },
+  "roomkit_providers.webrtc.websocket.convert_to_mulaw": {
+    "__call__": ["def", "audio_data", "original_rate", "target_rate"]
   },
   "roomkit_providers.whatsapp.personal.Pairing": {
     "__init__": ["def", "device", "session"],

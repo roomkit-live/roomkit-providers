@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.18.0
+python -m pip install roomkit-providers==0.19.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -54,6 +54,9 @@ voice and audio/video channels. Install only the extras your application needs.
 
 | Transport | Install with pip | Import from `roomkit_providers.voice` |
 | --- | --- | --- |
+| WebRTC voice | `roomkit-providers[fastrtc]` | `FastRTCVoiceBackend`, `mount_fastrtc_voice` |
+| WebRTC audio and video | `roomkit-providers[fastrtc]` | `FastRTCVideoBackend`, `mount_fastrtc_av` |
+| WebRTC speech to speech | `roomkit-providers[fastrtc]` | `FastRTCRealtimeTransport`, `mount_fastrtc_realtime` |
 | SIP calls | `roomkit-providers[sip]` | `SIPVoiceBackend`, `SIPVideoBackend`, `SIPRealtimeTransport` |
 | RTP packets | `roomkit-providers[rtp]` | `RTPVoiceBackend`, `RTPVideoBackend` |
 | Twilio Media Streams | `roomkit-providers` | `TwilioWebSocketBackend` |
@@ -73,6 +76,26 @@ For Twilio, bind the WebSocket accepted by your server. The adapter handles
 8 kHz mu-law media and leaves HTTP routing and authentication to the server.
 The Buzz watcher subscribes through the native Buzz relay. It uses
 `buzzkit` for audio only.
+
+### Browser calls
+
+Install `python -m pip install "roomkit-providers[fastrtc]>=0.19.0"`. The
+extra includes the headless FastRTC transport and its FastAPI dependencies.
+It does not install Gradio. Keep your channel, session factory and
+authentication callback when switching imports.
+
+```python
+from roomkit_providers.voice import FastRTCVoiceBackend, mount_fastrtc_voice
+
+backend = FastRTCVoiceBackend()
+mount_fastrtc_voice(app, backend, path="/voice", auth=authenticate)
+```
+
+For a shared microphone and camera connection, use `FastRTCVideoBackend`
+and `mount_fastrtc_av`. For a speech-to-speech model that detects its own
+turns, use `FastRTCRealtimeTransport` and `mount_fastrtc_realtime`.
+Applications that define their own stream handlers can import `Stream`,
+`AsyncStreamHandler` and `current_context` from `roomkit_providers.webrtc`.
 
 ## Local microphone and speakers
 

@@ -262,7 +262,7 @@ def install_and_test(label: str, package: Path, scripted: bool, root: Path, work
     environment = work / label
     run("uv", "venv", "--python", sys.executable, str(environment), cwd=work)
     python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    installed = (str(package), requirement, *TEST_REQUIREMENTS)
+    installed = (f"{package}[fastrtc]", requirement, *TEST_REQUIREMENTS)
     run("uv", "pip", "install", "--python", str(python), *installed, cwd=work)
     check_scripted(python, work, scripted)
     run_tests(python, root, work)

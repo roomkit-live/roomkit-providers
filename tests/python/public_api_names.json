@@ -544,6 +544,9 @@
     "AuthResolver",
     "BuzzHuddleBackend",
     "BuzzHuddleWatcher",
+    "FastRTCRealtimeTransport",
+    "FastRTCVideoBackend",
+    "FastRTCVoiceBackend",
     "InviteFilter",
     "InviteFilterDecision",
     "KIND_HUDDLE_STARTED",
@@ -563,7 +566,76 @@
     "TwilioWebSocketBackend",
     "WebTransportBackend",
     "WebTransportConnectRequest",
-    "huddle_announcement_parser"
+    "huddle_announcement_parser",
+    "mount_fastrtc_av",
+    "mount_fastrtc_realtime",
+    "mount_fastrtc_voice"
+  ],
+  "roomkit_providers.webrtc": [
+    "AdditionalOutputs",
+    "AsyncAudioVideoStreamHandler",
+    "AsyncStreamHandler",
+    "AudioEmitType",
+    "AudioVideoStreamHandler",
+    "CloseStream",
+    "Stream",
+    "StreamHandler",
+    "UIArgs",
+    "VideoEmitType",
+    "VideoStreamHandler",
+    "WebRTCData",
+    "WebRTCError",
+    "WebSocketHandler",
+    "current_context",
+    "get_current_context"
+  ],
+  "roomkit_providers.webrtc.stream": [
+    "Body",
+    "Stream",
+    "UIArgs"
+  ],
+  "roomkit_providers.webrtc.tracks": [
+    "AsyncAudioVideoStreamHandler",
+    "AsyncStreamHandler",
+    "AudioCallback",
+    "AudioVideoStreamHandler",
+    "ServerToClientAudio",
+    "ServerToClientVideo",
+    "StreamHandler",
+    "StreamHandlerBase",
+    "VideoCallback",
+    "VideoStreamHandler",
+    "VideoStreamHandler_"
+  ],
+  "roomkit_providers.webrtc.utils": [
+    "AdditionalOutputs",
+    "AudioChunk",
+    "CloseStream",
+    "Context",
+    "DataChannel",
+    "Warning",
+    "WebRTCData",
+    "WebRTCError",
+    "WebRTCModel",
+    "aggregate_bytes_to_16bit",
+    "async_aggregate_bytes_to_16bit",
+    "audio_to_float32",
+    "audio_to_int16",
+    "create_message",
+    "get_current_context",
+    "player_worker_decode",
+    "split_output",
+    "wait_for_item",
+    "webrtc_error_handler"
+  ],
+  "roomkit_providers.webrtc.webrtc_connection_mixin": [
+    "OutputQueue",
+    "WebRTCConnectionMixin"
+  ],
+  "roomkit_providers.webrtc.websocket": [
+    "WebSocketDataChannel",
+    "WebSocketHandler",
+    "convert_to_mulaw"
   ],
   "roomkit_providers.whatsapp.personal": [
     "Pairing",

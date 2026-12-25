@@ -2,6 +2,15 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.19.0 — 2026-12-25
+
+### Browser calls
+
+- Install `roomkit-providers[fastrtc]` for [WebRTC voice, video and realtime
+  transports](guide/python.md#browser-calls). Import the adapters and FastAPI
+  mount functions from `roomkit_providers.voice`. The headless FastRTC
+  stream handlers are available in `roomkit_providers.webrtc`.
+
 ## 0.18.0 — 2026-12-25
 
 ### Messaging
