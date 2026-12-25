@@ -18,11 +18,18 @@ fn build(config: &str, _key: Option<String>) -> Result<Arc<dyn SttProvider>, Str
     struct Config {
         model_dir: PathBuf,
         python_executable: PathBuf,
+        #[serde(default)]
+        word_timestamps: bool,
         #[serde(flatten)]
         options: MlxAudioSttOptions,
     }
     let config: Config = serde_json::from_str(config).map_err(|_| "invalid MLX Audio config")?;
-    let stt = MlxAudioSttProvider::new(config.model_dir, config.python_executable, config.options)
-        .map_err(|e| e.to_string())?;
+    let stt = MlxAudioSttProvider::new_with_word_timestamps(
+        config.model_dir,
+        config.python_executable,
+        config.options,
+        config.word_timestamps,
+    )
+    .map_err(|e| e.to_string())?;
     Ok(Arc::new(stt))
 }

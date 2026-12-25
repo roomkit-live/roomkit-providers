@@ -743,6 +743,7 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-soniox`](crates/roomkit-providers-soniox/README.md) | Omnio interactions with speech, typed messages, application state and functions |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
 | [`crates/roomkit-providers-transcribe-cpp`](crates/roomkit-providers-transcribe-cpp/README.md) | Embedded Cohere Transcribe 2 and Nano GGUF recognition with CPU, Metal or Vulkan in Rust and Python |
+| [`crates/roomkit-providers-duplex-cpp`](crates/roomkit-providers-duplex-cpp/README.md) | Local DuplexKit engine with a Rust session shared by Python |
 | [`crates/roomkit-providers-mlx-audio`](crates/roomkit-providers-mlx-audio/README.md) | Local Cohere Transcribe 2 and Nano speech recognition with MLX Audio on Apple silicon, in Rust and Python |
 | [`crates/roomkit-providers-zonos`](crates/roomkit-providers-zonos/README.md) | ZONOS3 Mini voice discovery and streaming 44.1 kHz speech in Rust and Python |
 | [`crates/roomkit-providers-neutts`](crates/roomkit-providers-neutts/README.md) | Local NeuTTS Mini speech synthesis in nine languages with 24 kHz audio in Rust and Python |
@@ -800,6 +801,15 @@ The generic HTTP webhook provider (`WebhookHttp`): a room's message posted as JS
 | `scripts/generate_outside_text_tables.py` | Writes the tables the contract reads a text from outside with: what each character reads as in a tag, the classes of characters, and canonical composition |
 | `scripts/generate_python_outside_text.py` | Writes what RoomKit's Python `fence` and `identifier` make of a table of texts and names, which the contract's tests compare with |
 | `scripts/unicode_notice.py` | The notice of the Unicode License V3, which the scripts that read Python's Unicode data write as their crate's `LICENSE-UNICODE` |
+
+## Try a local interruptible voice conversation
+
+The experimental [French voice agent](poc/duplex-kv/README.md) combines Cohere Transcribe 2,
+a local GGUF model through duplex.cpp, and Phonon. It keeps listening while
+speaking and trims an interrupted answer to the last confirmed word. The provider uses
+`DuplexTurn` and `DuplexPlayback` from the SDK when available. A compatibility
+module supports older SDKs back to RoomKit 0.123. The guide describes the macOS setup, the optional word aligner, and the two
+replays that run without opening real audio devices.
 
 ## Try a Fish Audio Realtime voice conversation
 

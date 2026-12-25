@@ -130,6 +130,7 @@ class WorkerProvider[C: Config](Provider[C]):
         *,
         language: str = "auto",
         transcript_mode: Literal["clean", "verbatim"] = "clean",
+        word_timestamps: bool = False,
         max_tokens: int = 256,
         timeout_seconds: int = 60,
     ) -> None:
@@ -139,6 +140,7 @@ class WorkerProvider[C: Config](Provider[C]):
                 python_executable=str(python_executable),
                 language=language,
                 transcript_mode=transcript_mode,
+                word_timestamps=word_timestamps,
                 max_tokens=max_tokens,
                 timeout_seconds=timeout_seconds,
             )

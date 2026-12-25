@@ -12,6 +12,7 @@
   "local_audio/_polled_stream.py",
   "local_audio/_sounddevice.py",
   "local_audio/_speaker_stream.py",
+  "realtime/duplex.py",
   "stt/gemini.py",
   "tts/_vui_session.py",
   "tts/qwen3.py",

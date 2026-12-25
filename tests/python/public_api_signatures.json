@@ -1188,6 +1188,32 @@
     "supports_mid_session_reconfigure": ["property"],
     "supports_tools": ["property"]
   },
+  "roomkit_providers.realtime.duplex.DuplexAIEngine": {
+    "__init__": ["def", "provider", "*", "history_turns=12"],
+    "request": ["async def", "op", "text=''", "*", "heard=''", "rest=''"]
+  },
+  "roomkit_providers.realtime.duplex.DuplexEngine": {
+    "request": ["async def", "op", "text=''", "*", "heard=''", "rest=''"]
+  },
+  "roomkit_providers.realtime.duplex.DuplexProvider": {
+    "__bases__": ["bases", "roomkit.voice.realtime.provider.RealtimeVoiceProvider"],
+    "__init__": ["def", "engine", "stt", "tts", "vad", "*", "aligner=None", "transport=None", "echo_floor=0", "trace=None"],
+    "close": ["async def"],
+    "connect": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "input_sample_rate=16000", "output_sample_rate=24000", "server_vad=True", "provider_config=None"],
+    "debug": ["def", "message"],
+    "disconnect": ["async def", "session"],
+    "inject_text": ["async def", "session", "text", "*", "role='user'", "silent=False"],
+    "interrupt": ["async def", "session"],
+    "name": ["property"],
+    "send_audio": ["async def", "session", "audio"],
+    "submit_tool_result": ["async def", "session", "call_id", "result"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
+  },
+  "roomkit_providers.realtime.duplex_cpp.DuplexCppEngine": {
+    "__init__": ["def", "model", "library", "kit", "*", "python=None", "context_size=12288", "max_tokens=80", "temperature=0.0", "template=None"],
+    "close": ["async def"],
+    "request": ["async def", "op", "text=''", "*", "heard=''", "rest=''"]
+  },
   "roomkit_providers.realtime.fish_atd.FishAtd": {
     "__init__": ["def", "port=9300"],
     "audio": ["async def", "pcm"],
@@ -1736,7 +1762,7 @@
   },
   "roomkit_providers.stt.mlx_audio.MLXAudioSTTProvider": {
     "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
-    "__init__": ["def", "model_dir", "python_executable", "*", "language='auto'", "transcript_mode='clean'", "max_tokens=256", "timeout_seconds=60"],
+    "__init__": ["def", "model_dir", "python_executable", "*", "language='auto'", "transcript_mode='clean'", "word_timestamps=False", "max_tokens=256", "timeout_seconds=60"],
     "close": ["async def"],
     "open_diarization_session": ["def"],
     "supports_batch_previews": ["property"],

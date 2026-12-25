@@ -39,7 +39,7 @@ def load(directory):
     print("loading model")
     with (directory / "loads").open("a") as log:
         log.write("x")
-    def generate(audio, language, sample_rate, max_tokens, transcript_mode):
+    def generate(audio, language, sample_rate, max_tokens, transcript_mode, word_timestamps=False):
         assert sample_rate == 16000
         if audio is None:
             return
@@ -50,6 +50,11 @@ def load(directory):
             until = time.monotonic() + 5
             while not (directory / "release").exists() and time.monotonic() < until:
                 time.sleep(0.01)
+        if word_timestamps:
+            return SimpleNamespace(text="déjà vu", segments=[
+                {"words": [{"word": "déjà", "start": 0, "end": 0.25}]},
+                {"words": [{"word": "vu", "start": 0.4, "end": 0.6}]},
+            ])
         return SimpleNamespace(text=f" {language} {audio} {transcript_mode} {max_tokens} ")
     return SimpleNamespace(generate=generate)
 """
@@ -74,6 +79,22 @@ class MLXAudioTests(unittest.IsolatedAsyncioTestCase):
         (self.directory / "config.json").write_text(json.dumps({"model_type": "cohere_asr_v2"}))
         self.provider = MLXAudioSTTProvider(self.directory, self.python, language="fr-CA")
         self.addAsyncCleanup(self.provider.close)
+
+    async def test_optional_word_timestamps_cross_the_native_bridge(self):
+        audio = AudioChunk(data=bytes(32000))
+        self.assertEqual((await self.provider.transcribe(audio)).words, [])
+        timed = MLXAudioSTTProvider(self.directory, self.python, word_timestamps=True)
+        self.addAsyncCleanup(timed.close)
+        result = await timed.transcribe(audio)
+        self.assertEqual(result.text, "déjà vu")
+        self.assertEqual(
+            result.words,
+            [
+                {"word": "déjà", "start": 0.0, "end": 0.25},
+                {"word": "vu", "start": 0.4, "end": 0.6},
+            ],
+        )
+        self.assertEqual((await timed.transcribe(AudioChunk(data=b""))).words, [])
 
     async def test_recognizes_each_call_in_its_language_and_closes(self):
         provider = self.provider

@@ -65,6 +65,7 @@ struct Config {
     model: PathBuf,
     python: PathBuf,
     options: MlxAudioSttOptions,
+    word_timestamps: bool,
 }
 
 #[derive(Debug, Default)]
@@ -91,6 +92,20 @@ impl MlxAudioSttProvider {
         python_executable: PathBuf,
         options: MlxAudioSttOptions,
     ) -> Result<Self, MlxAudioError> {
+        Self::new_with_word_timestamps(model_dir, python_executable, options, false)
+    }
+
+    /// Configure optional word boundaries in seconds from each passage's start.
+    /// Keeps existing struct literals and the untimed constructor compatible.
+    ///
+    /// # Errors
+    /// Returns the same configuration errors as [`Self::new`].
+    pub fn new_with_word_timestamps(
+        model_dir: PathBuf,
+        python_executable: PathBuf,
+        options: MlxAudioSttOptions,
+        word_timestamps: bool,
+    ) -> Result<Self, MlxAudioError> {
         if model_dir.as_os_str().is_empty() || !python_executable.is_absolute() {
             return Err(MlxAudioError::Configuration(
                 "model directory and absolute Python executable required",
@@ -112,18 +127,22 @@ impl MlxAudioSttProvider {
                 model: model_dir,
                 python: python_executable,
                 options,
+                word_timestamps,
             }),
             state: Arc::default(),
         })
     }
 
-    async fn run(&self, request: Option<(Bytes, String)>) -> Result<String, MlxAudioError> {
+    async fn run(
+        &self,
+        request: Option<(Bytes, String)>,
+    ) -> Result<TranscriptionResult, MlxAudioError> {
         let mut state = Arc::clone(&self.state).lock_owned().await;
         if state.closed {
             return Err(MlxAudioError::Closed);
         }
         if request.as_ref().is_some_and(|(pcm, _)| pcm.is_empty()) {
-            return Ok(String::new());
+            return Ok(TranscriptionResult::new(""));
         }
         let config = Arc::clone(&self.config);
         // Acquire the slot before spawning. A cancelled queued request never runs.
@@ -142,7 +161,7 @@ impl MlxAudioSttProvider {
                     .await
                     .map_err(|_| MlxAudioError::Timeout)??
             } else {
-                String::new()
+                TranscriptionResult::new("")
             };
             state.worker = Some(worker);
             Ok(result)
@@ -204,8 +223,7 @@ impl SttProvider for MlxAudioSttProvider {
     ) -> VoiceFuture<'a, TranscriptionResult> {
         Box::pin(async move {
             let code = language(requested.unwrap_or(&self.config.options.language))?;
-            let text = self.run(Some((samples(audio)?, code))).await?;
-            Ok(TranscriptionResult::new(text))
+            Ok(self.run(Some((samples(audio)?, code))).await?)
         })
     }
 
@@ -254,6 +272,21 @@ mod tests {
     #[test]
     fn defaults_and_language_overrides() {
         let options = MlxAudioSttOptions::default();
+        assert!(!recognizer(options.clone()).unwrap().config.word_timestamps);
+        let old_literal = MlxAudioSttOptions {
+            language: "fr".into(),
+            transcript_mode: "verbatim".into(),
+            max_tokens: 256,
+            timeout_seconds: 60,
+        };
+        let timed = MlxAudioSttProvider::new_with_word_timestamps(
+            "model".into(),
+            std::env::current_exe().unwrap(),
+            old_literal,
+            true,
+        )
+        .unwrap();
+        assert!(timed.config.word_timestamps);
         assert_eq!(options.language, "auto");
         assert_eq!(options.transcript_mode, "clean");
         assert_eq!((options.max_tokens, options.timeout_seconds), (256, 60));

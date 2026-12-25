@@ -27,6 +27,18 @@ starts its worker in offline mode. The worker drops `OPENAI_API_KEY` and
 may still be inherited. Choose a trusted interpreter and model
 directory. Audio stays on the machine.
 
+## Word timestamps
+
+Set `word_timestamps=True` in Python. In Rust, use
+`MlxAudioSttProvider::new_with_word_timestamps(model, python, options, true)`.
+The original constructor and `MlxAudioSttOptions` literals remain compatible.
+Alignment defaults to off.
+The result's `words` array contains the recognized `word` and its `start`
+and `end` in seconds from the beginning of the submitted passage. Preview
+times may change. Empty audio or a passage without aligned words gives an
+empty array. Alignment adds computation and needs the alignment weights
+and tokenizer in the local model directory.
+
 ## Python
 
 Pass mono PCM16 at 16 kHz in an `AudioChunk` or `AudioFrame`, up to 30 seconds
