@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.17.0
+python -m pip install roomkit-providers==0.18.0
 ```
 
 To build from source, run these commands from the repository root.

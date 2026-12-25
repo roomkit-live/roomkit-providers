@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.17.0
+python -m pip install roomkit-providers==0.18.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
