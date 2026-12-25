@@ -40,7 +40,7 @@ cpal = { version = "0.17.3", default-features = false }
 nokhwa = { version = "0.10.11", default-features = false, features = ["input-native"] }
 # Reuse the workspace's image decoder for MJPEG without linking a second native JPEG stack.
 image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
-minifb = { version = "0.28", default-features = false, features = ["x11"] }
+minifb = { version = "0.29", default-features = false, features = ["x11"] }
 swash = "0.2.11"
 fontdb = { version = "0.24", default-features = false, features = ["std", "fs"] }
 tiktoken-rs = "0.12.1"
