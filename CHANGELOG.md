@@ -2,7 +2,15 @@
 
 User-visible changes in the Python package and Rust workspace.
 
-## Unreleased
+## 0.17.0 — 2026-12-25
+
+### Voice transports
+
+- Import [SIP, RTP, WebTransport, Twilio Media Streams and Buzz huddle
+  adapters](guide/python.md#voice-transports) from `roomkit_providers.voice`.
+  SIP and RTP include the video backend for combined calls. The SIP realtime
+  transport shares the same call. The optional drivers stay outside the base
+  installation.
 
 ### Local voice processing
 

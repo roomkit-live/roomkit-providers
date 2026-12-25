@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.16.0
+python -m pip install roomkit-providers==0.17.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -46,6 +46,33 @@ installation supports text messages, contact lookup and one-to-one audio and vid
 
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
+
+## Voice transports
+
+Use the optional Python adapters in `roomkit_providers.voice` with RoomKit's
+voice and audio/video channels. Install only the extras your application needs.
+
+| Transport | Install with pip | Import from `roomkit_providers.voice` |
+| --- | --- | --- |
+| SIP calls | `roomkit-providers[sip]` | `SIPVoiceBackend`, `SIPVideoBackend`, `SIPRealtimeTransport` |
+| RTP packets | `roomkit-providers[rtp]` | `RTPVoiceBackend`, `RTPVideoBackend` |
+| Twilio Media Streams | `roomkit-providers` | `TwilioWebSocketBackend` |
+| WebTransport over HTTP/3 | `roomkit-providers[webtransport]` | `WebTransportBackend`, `WebTransportConnectRequest` |
+| Buzz huddles | `roomkit-providers[buzz]` | `BuzzHuddleBackend`, `BuzzHuddleWatcher` |
+
+```python
+from roomkit_providers.voice import SIPRealtimeTransport, SIPVoiceBackend
+
+phone = SIPVoiceBackend(local_sip_addr=("127.0.0.1", 5060), local_rtp_ip="127.0.0.1")
+transport = SIPRealtimeTransport(phone)
+```
+
+Use `SIPVideoBackend` or `RTPVideoBackend` for a call with video. Each
+includes the audio backend and shares its connection and call lifetime.
+For Twilio, bind the WebSocket accepted by your server. The adapter handles
+8 kHz mu-law media and leaves HTTP routing and authentication to the server.
+The Buzz watcher subscribes through the native Buzz relay. It uses
+`buzzkit` for audio only.
 
 ## Local microphone and speakers
 

@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "roomkit-providers"
-version = "0.16.0"
+version = "0.17.0"
 description = "RoomKit providers for AI, messaging and voice, implemented in Rust"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -36,6 +36,10 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
+rtp = ["aiortp>=0.7.0"]
+sip = ["aiosipua[rtp]>=0.7.1", "aiortp>=0.7.0"]
+webtransport = ["aioquic>=1.0"]
+buzz = ["buzzkit>=0.3.2", "soxr>=0.4"]
 local-audio = ["sounddevice>=0.4"]
 neutts = ["neutts>=2,<3"]
 qwen-tts = ["qwen-tts>=0.1"]

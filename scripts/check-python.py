@@ -223,6 +223,7 @@ def run_tests(python: Path, root: Path, work: Path) -> None:
         str(root / "tests/python/whatsapp"),
         str(root / "tests/python/local_tts"),
         str(root / "tests/python/local_audio"),
+        str(root / "tests/python/voice"),
         str(root / "tests/python/pipeline"),
         cwd=work,
     )

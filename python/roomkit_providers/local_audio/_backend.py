@@ -53,6 +53,7 @@ from roomkit.voice import (
 )
 from roomkit.voice.capture import CaptureMark
 
+from ..voice._support import _play_to_end
 from ._device_clock import CAPTURED_AT
 from ._local_speaker import MAX_BUFFER_SECONDS, LocalSpeaker
 from ._mic_stream import MicStream
@@ -128,22 +129,6 @@ def _stream_latency_ms(stream: Any) -> float | None:
 async def _one_chunk(pcm: bytes, sample_rate: int) -> AsyncIterator[AudioChunk]:
     """Raw PCM played the way a stream is: as its one chunk."""
     yield AudioChunk(data=pcm, sample_rate=sample_rate)
-
-
-async def _play_to_end(task: asyncio.Task[None]) -> bool:
-    """Only a playback interrupt may turn cancellation into a normal return."""
-    caller = asyncio.current_task()
-    requested = caller.cancelling() if caller else 0
-    try:
-        await task
-    except asyncio.CancelledError:
-        if caller and caller.cancelling() > requested:
-            raise
-        return False
-    # A producer can swallow cancellation while unwinding its stream.
-    if caller and caller.cancelling() > requested:
-        raise asyncio.CancelledError
-    return True
 
 
 class LocalAudioBackend(VoiceBackend):
