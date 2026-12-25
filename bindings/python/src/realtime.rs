@@ -1,6 +1,7 @@
 //! A native provider per Python voice session. The bridge carries RoomKit
 //! callbacks on a bounded queue. Only the asyncio task runs Python handlers.
 mod notifications;
+mod parts;
 
 use crate::{
     errors::{Failure, guarded},
@@ -28,25 +29,52 @@ use std::sync::{Arc, PoisonError};
 
 const LABEL: &str = "realtime voice";
 type Backend = Arc<dyn RealtimeVoiceProvider>;
-pub(crate) type Factory = Box<dyn Fn() -> Result<Backend, ChannelError> + Send + Sync>;
+pub(crate) type Factory<P> = Box<dyn Fn() -> Result<Arc<P>, ChannelError> + Send + Sync>;
+type NewSession = Box<dyn Fn() -> Result<Backend, ChannelError> + Send + Sync>;
+type Answer = std::pin::Pin<
+    Box<dyn Future<Output = Result<roomkit_realtime::WebRtcAnswer, ChannelError>> + Send>,
+>;
+pub(crate) type Signaling =
+    Arc<dyn Fn(roomkit_realtime::WebRtcOffer, ConnectOptions) -> Answer + Send + Sync>;
+
+type Configure = fn(&str, Keys) -> Result<(Prepared, Backend), String>;
+
+struct Prepared {
+    create: NewSession,
+    signaling: Option<Signaling>,
+}
 
 pub(crate) trait RealtimeVendor {
     type Provider: RealtimeVoiceProvider;
     const NAME: &'static str;
-    fn configure(json: &str, keys: Keys) -> Result<Factory, String>;
+    fn configure(json: &str, keys: Keys) -> Result<Factory<Self::Provider>, String>;
+
+    fn signaling(_provider: Arc<Self::Provider>) -> Option<Signaling> {
+        None
+    }
 }
 
 pub(crate) struct RealtimeEntry {
     name: &'static str,
     catalog: fn(bool) -> String,
-    configure: fn(&str, Keys) -> Result<Factory, String>,
+    configure: Configure,
 }
 
 impl RealtimeEntry {
     pub(crate) const fn of<V: RealtimeVendor>() -> Self {
         Self {
             name: V::NAME,
-            configure: V::configure,
+            configure: |json, keys| {
+                let create = V::configure(json, keys)?;
+                let provider = create().map_err(|e| e.to_string())?;
+                Ok((
+                    Prepared {
+                        create: Box::new(move || Ok(create()?)),
+                        signaling: V::signaling(Arc::clone(&provider)),
+                    },
+                    provider,
+                ))
+            },
             catalog: |voices| {
                 if voices {
                     json!(V::Provider::available_voices()).to_string()
@@ -68,11 +96,11 @@ fn invalid(error: impl std::fmt::Display) -> PyErr {
     module = "roomkit_providers._native"
 )]
 pub(super) struct Provider {
-    factory: Kept<Factory>,
+    factory: Kept<Prepared>,
     name: String,
     model: String,
     full_duplex: bool,
-    capabilities: (bool, bool, bool),
+    capabilities: (bool, bool, bool, bool),
 }
 
 #[pymethods]
@@ -85,8 +113,8 @@ impl Provider {
                 .iter()
                 .find(|entry| entry.name == vendor)
                 .ok_or_else(|| invalid("unknown realtime voice provider"))?;
-            let factory = (entry.configure)(config, keys_of(secrets)?).map_err(invalid)?;
-            let provider = factory().map_err(invalid)?;
+            let (factory, provider) =
+                (entry.configure)(config, keys_of(secrets)?).map_err(invalid)?;
             Ok(Self {
                 factory: Kept::new(factory),
                 name: provider.name().to_owned(),
@@ -96,6 +124,7 @@ impl Provider {
                     provider.supports_integrator_delegation(),
                     provider.supports_tools(),
                     provider.supports_mid_session_reconfigure(),
+                    provider.supports_tool_result_images(),
                 ),
             })
         })
@@ -116,11 +145,36 @@ impl Provider {
         Ok((entry.catalog)(voices))
     }
 
-    fn capabilities(&self) -> PyResult<(bool, bool, bool)> {
+    fn capabilities(&self) -> PyResult<(bool, bool, bool, bool)> {
         fork::ensure_unforked()?;
         Ok(self.capabilities)
     }
 
+    fn negotiate<'py>(
+        &self,
+        py: Python<'py>,
+        sdp: String,
+        video: bool,
+        options: &str,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        fork::ensure_unforked()?;
+        let signal = self
+            .factory
+            .get()
+            .and_then(|p| p.signaling.clone())
+            .ok_or_else(|| invalid("direct WebRTC is unavailable for this provider"))?;
+        let offer =
+            roomkit_realtime::WebRtcOffer::new(sdp, roomkit_realtime::WebRtcOfferOptions { video })
+                .map_err(invalid)?;
+        let options: ConnectOptions = serde_json::from_str(options).map_err(invalid)?;
+        fork::mark_started();
+        runtime::call(py, &self.name, async move {
+            let answer = signal(offer, options)
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), LABEL))?;
+            Ok((answer.session_id().to_owned(), answer.sdp().to_owned()))
+        })
+    }
     fn session(
         &self,
         py: Python<'_>,
@@ -135,7 +189,7 @@ impl Provider {
                 .factory
                 .get()
                 .ok_or_else(|| PyRuntimeError::new_err("released provider"))?;
-            let provider = factory().map_err(invalid)?;
+            let provider = (factory.create)().map_err(invalid)?;
             let voice = VoiceSession::new(
                 id,
                 RoomId::new(room).map_err(invalid)?,
@@ -269,6 +323,16 @@ impl Session {
         })
     }
 
+    fn parts<'py>(&self, py: Python<'py>, id: String, parts: &str) -> PyResult<Bound<'py, PyAny>> {
+        let call = self.call()?;
+        let parts = parts::parse(parts).map_err(invalid)?;
+        runtime::call(py, &self.name, async move {
+            call.provider
+                .submit_tool_parts(&call.voice, &id, &parts)
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))
+        })
+    }
     fn result<'py>(
         &self,
         py: Python<'py>,

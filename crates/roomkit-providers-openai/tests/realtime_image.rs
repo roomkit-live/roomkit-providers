@@ -104,14 +104,20 @@ async fn png_jpeg_and_follow_up_use_one_conversation() {
     .await
     .unwrap();
     assert!(!p.full_duplex());
-    assert!(
-        p.reconfigure(
-            Arc::clone(&s),
-            &roomkit_realtime::ReconfigureOptions::default()
-        )
-        .await
-        .is_err()
-    );
+    assert!(p.supports_mid_session_reconfigure());
+    p.reconfigure(
+        Arc::clone(&s),
+        &roomkit_realtime::ReconfigureOptions {
+            provider_config: Some(
+                [("image_detail".into(), json!("low"))]
+                    .into_iter()
+                    .collect(),
+            ),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
     let png = Bytes::from_static(&[1]);
     p.inject_image(
         &s,

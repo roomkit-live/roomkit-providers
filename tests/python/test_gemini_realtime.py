@@ -14,7 +14,7 @@ KEY = "test-only-gemini-key"
 
 
 @asynccontextmanager
-async def peer(model):
+async def peer(model, **options):
     connections = asyncio.Queue()
 
     async def listen(ws):
@@ -27,7 +27,7 @@ async def peer(model):
         provider = GeminiLiveProvider(config)
         session = VoiceSession("s", "room", "caller", "voice")
         async with asyncio.TaskGroup() as tasks:
-            start = tasks.create_task(provider.connect(session))
+            start = tasks.create_task(provider.connect(session, **options))
             ws = await connections.get()
             try:
                 yield provider, session, ws, start
@@ -53,6 +53,21 @@ class GeminiLiveTests(IsolatedAsyncioTestCase):
         self.assertFalse(provider.full_duplex)
         with self.assertRaises(ValueError):
             GeminiLiveProvider(GeminiLiveConfig(api_key=""))
+
+    async def test_desktop_activity_detection(self):
+        options = {
+            "silence_duration_ms": 1500,
+            "start_of_speech_sensitivity": "START_SENSITIVITY_LOW",
+        }
+        async with peer("gemini-3.8-live", provider_config=options) as (provider, _, ws, start):
+            setup = (await event(ws))["setup"]
+            self.assertEqual(
+                setup["realtimeInputConfig"]["automaticActivityDetection"],
+                {"silenceDurationMs": 1500, "startOfSpeechSensitivity": "START_SENSITIVITY_LOW"},
+            )
+            self.assertTrue(provider.supports_tool_result_images)
+            await ws.send(json.dumps({"setupComplete": {"sessionId": "caller"}}))
+            await start
 
     async def test_live_one_audio_photo_and_cached_usage(self):
         async with peer("gemini-live-1") as (provider, session, ws, start):

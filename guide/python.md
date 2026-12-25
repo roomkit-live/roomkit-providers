@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.19.0
+python -m pip install roomkit-providers==0.20.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -535,6 +535,63 @@ WebRTC AEC3 uses the speaker output to cancel echo while keeping the microphone
 open for interruptions. If Muse still hears itself, add `--half-duplex` to mute
 the microphone during playback. The demo also uses this mode when the optional
 echo canceller is unavailable.
+
+## OpenAI Realtime and GPT-Live
+
+Install `roomkit-providers>=0.20.0`. The native clients open the speech
+connection when a session starts. Pass the API key to a configuration
+object and the configuration to the provider.
+
+```python
+import os
+
+from roomkit import RealtimeVoiceChannel
+from roomkit_providers.realtime.openai import OpenAIRealtimeConfig, OpenAIRealtimeProvider
+
+
+def voice_channel(transport):
+    config = OpenAIRealtimeConfig(api_key=os.environ["OPENAI_API_KEY"])
+    return RealtimeVoiceChannel(
+        "voice",
+        transport=transport,
+        provider=OpenAIRealtimeProvider(config),
+        input_sample_rate=24000,
+        output_sample_rate=24000,
+    )
+```
+
+The default model is `gpt-realtime-2.1`. Send PCM16 at 24 kHz. For an 8 kHz
+telephony stream, supply G.711 bytes in the selected codec (`pcmu` by
+default or `pcma`). Set `language`, `turn_detection_type`, `image_detail`
+or `reasoning_effort` in the session's `provider_config`. A response can
+call several tools. The provider requests one continuation after all
+the tools have replied and the original response has ended.
+
+For full-duplex speech, select the reasoning backend for GPT-Live.
+
+```python
+import os
+
+from roomkit_providers.realtime.openai_live import (
+    HostedReasoning,
+    OpenAILiveConfig,
+    OpenAILiveProvider,
+)
+
+config = OpenAILiveConfig(
+    api_key=os.environ["OPENAI_API_KEY"],
+    model="gpt-live-1.2",
+    delegation=HostedReasoning(model=os.environ["BACKEND_MODEL"]),
+)
+provider = OpenAILiveProvider(config)
+```
+
+Omit `delegation` to answer delegation events in your application.
+The [microphone example](https://github.com/roomkit-live/roomkit-examples/blob/main/python/realtime/realtime_voice_local_openai_live_backend.py)
+keeps the call open during the lookup. For a caller-owned WebRTC peer,
+install RoomKit 0.126.0 or newer. Authorize the caller and requested media
+before passing a `WebRTCOffer` to `await provider.negotiate_webrtc(offer)`.
+The caller exchanges media directly with the service.
 
 ## Gemini Live voice
 

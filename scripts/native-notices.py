@@ -64,6 +64,7 @@ CRATE_FILES: dict[str, tuple[str, ...]] = {
 # a86ce27c).
 UPSTREAM = "bindings/python/licenses/upstream"
 UPSTREAM_FILES: dict[str, tuple[str, ...]] = {
+    "tiktoken-rs-0.12.1": (f"{UPSTREAM}/tiktoken-rs-72a5a80-LICENSE.txt",),
     "sonora-aec3-0.3.0": (f"{UPSTREAM}/sonora-1632d47-LICENSE.txt",),
     "opentelemetry-0.33.1": (f"{UPSTREAM}/opentelemetry-372ebbc-LICENSE.txt",),
     "opentelemetry_sdk-0.33.1": (f"{UPSTREAM}/opentelemetry-372ebbc-LICENSE.txt",),

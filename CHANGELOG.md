@@ -2,6 +2,19 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.20.0 — 2026-12-25
+
+### Realtime voice
+
+- Python applications can use [OpenAI Realtime and GPT-Live](guide/python.md#openai-realtime-and-gpt-live)
+  through the native clients. Choose hosted or application reasoning for
+  GPT-Live. Direct WebRTC signaling requires RoomKit 0.126.0 or newer.
+- OpenAI Realtime supports parallel tool calls, image results, cancellation,
+  8 kHz G.711 and 24 kHz PCM. Gemini Live supports speech sensitivity and
+  silence settings. Both expose voice and model catalogs.
+- The experimental local duplex provider is available in Python. MLX
+  speech recognition also supports models without timestamps.
+
 ## 0.19.0 — 2026-12-25
 
 ### Browser calls

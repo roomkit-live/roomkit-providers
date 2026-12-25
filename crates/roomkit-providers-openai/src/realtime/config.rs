@@ -36,43 +36,143 @@ pub(super) struct Settings {
     pub(super) update: Value,
     pub(super) detail: Option<String>,
 }
+impl OpenAiRealtimeConfig {
+    pub(super) fn tools(&self, tools: &[Value]) -> Result<Value> {
+        if roomkit_providers_client::endpoint::is_vendor_endpoint(
+            Some(&self.base_url),
+            &["wss://api.openai.com/v1/realtime"],
+        ) {
+            crate::names::OPENAI.check_names(
+                tools
+                    .iter()
+                    .filter(|t| t.get("type").is_none_or(|v| v == "function"))
+                    .map(|t| t.get("name").and_then(Value::as_str).unwrap_or_default()),
+                "OpenAIRealtimeProvider",
+            )?;
+        }
+        Ok(Value::Array(crate::live::format_tools(tools)))
+    }
+}
+
 impl Settings {
-    #[expect(
-        clippy::indexing_slicing,
-        reason = "The session and audio.output objects are constructed immediately below."
-    )]
-    pub(super) fn new(o: &ConnectOptions) -> Result<Self> {
-        if o.input_sample_rate != 24_000 || o.output_sample_rate != 24_000 {
-            return Err("OpenAI Realtime PCM16 input and output require 24000 Hz".into());
+    pub(super) fn new(config: &OpenAiRealtimeConfig, o: &ConnectOptions) -> Result<Self> {
+        let defaults = serde_json::Map::new();
+        let pc = o.provider_config.as_ref().unwrap_or(&defaults);
+        let detail = detail(pc.get("image_detail"))?;
+        let mut session = serde_json::Map::from_iter([
+            ("type".into(), json!("realtime")),
+            ("output_modalities".into(), json!(["audio"])),
+            ("audio".into(), audio(o, pc)?),
+        ]);
+        reasoning(pc, &mut session)?;
+        if let Some(tools) = o.tools.as_deref().filter(|tools| !tools.is_empty()) {
+            session.insert("tools".into(), config.tools(tools)?);
         }
-        let pc = o.provider_config.as_ref();
-        let detail = match pc.and_then(|c| c.get("image_detail")) {
-            None | Some(Value::Null) => None,
-            Some(Value::String(s)) if matches!(s.as_str(), "auto" | "high" | "low") => {
-                Some(s.clone())
-            }
-            _ => return Err("image_detail must be auto, low or high".into()),
-        };
-        if o.tools.as_ref().is_some_and(|tools| !tools.is_empty()) {
-            return Err("tool calls are not supported by this OpenAI Realtime provider".into());
-        }
-        let pcm = json!({"type":"audio/pcm","rate":24000});
-        let mut session = json!({"type":"realtime","output_modalities":["audio"],"audio":{
-            "input":{"format":pcm,"turn_detection":o.server_vad.then(||json!({"type":"semantic_vad"})),
-                "transcription":{"model":"gpt-4o-transcribe"},"noise_reduction":{"type":"far_field"}},
-            "output":{"format":pcm}
-        }});
         if let Some(prompt) = &o.system_prompt {
-            session["instructions"] = json!(prompt);
-        }
-        if let Some(voice) = &o.voice {
-            session["audio"]["output"]["voice"] = json!(voice);
+            session.insert("instructions".into(), json!(prompt));
         }
         Ok(Self {
             detail,
             update: json!({"type":"session.update","session":session}),
         })
     }
+}
+
+type Fields = serde_json::Map<String, Value>;
+
+pub(super) fn detail(value: Option<&Value>) -> Result<Option<String>> {
+    match value {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) if matches!(s.as_str(), "auto" | "high" | "low") => {
+            Ok(Some(s.clone()))
+        }
+        _ => Err("image_detail must be auto, low or high".into()),
+    }
+}
+
+pub(super) fn reasoning(pc: &Fields, session: &mut Fields) -> Result<()> {
+    if let Some(effort) = pc.get("reasoning_effort").filter(|v| !v.is_null()) {
+        if !matches!(
+            effort.as_str(),
+            Some("minimal" | "low" | "medium" | "high" | "xhigh")
+        ) {
+            return Err("invalid OpenAI Realtime reasoning_effort".into());
+        }
+        session.insert("reasoning".into(), json!({"effort":effort}));
+    }
+    Ok(())
+}
+
+fn audio_format(rate: u32, pc: &Fields) -> Result<Value> {
+    match rate {
+        24000 => Ok(json!({"type":"audio/pcm","rate":24000})),
+        8000 => match pc.get("codec").map(Value::as_str) {
+            None | Some(Some("pcmu")) => Ok(json!({"type":"audio/pcmu"})),
+            Some(Some("pcma")) => Ok(json!({"type":"audio/pcma"})),
+            _ => Err("OpenAI Realtime at 8000 Hz requires pcma or pcmu".into()),
+        },
+        _ => Err("OpenAI Realtime requires 24000 Hz PCM or 8000 Hz G.711".into()),
+    }
+}
+
+fn copy_options(pc: &Fields, fields: &mut Fields, names: &[&str]) {
+    for name in names {
+        if let Some(v) = pc.get(*name).filter(|v| !v.is_null()) {
+            fields.insert((*name).into(), v.clone());
+        }
+    }
+}
+
+fn detection(enabled: bool, pc: &Fields) -> Result<Value> {
+    // Explicit null prevents automatic responses when the app owns the VAD.
+    let kind = match pc.get("turn_detection_type") {
+        None if enabled => "semantic_vad",
+        Some(Value::Null) | None => return Ok(Value::Null),
+        Some(value) => value.as_str().unwrap_or_default(),
+    };
+    let mut opts = Fields::from_iter([("type".into(), json!(kind))]);
+    let names: &[&str] = match kind {
+        "semantic_vad" => &["eagerness"],
+        "server_vad" => &[
+            "threshold",
+            "silence_duration_ms",
+            "prefix_padding_ms",
+            "idle_timeout_ms",
+        ],
+        _ => return Err("invalid OpenAI turn_detection_type".into()),
+    };
+    copy_options(pc, &mut opts, names);
+    copy_options(pc, &mut opts, &["interrupt_response", "create_response"]);
+    Ok(opts.into())
+}
+
+fn audio(o: &ConnectOptions, pc: &Fields) -> Result<Value> {
+    let mut transcription = Fields::new();
+    transcription.insert(
+        "model".into(),
+        pc.get("stt_model")
+            .cloned()
+            .unwrap_or_else(|| json!("gpt-4o-transcribe")),
+    );
+    copy_options(pc, &mut transcription, &["language"]);
+    if let Some(prompt) = pc.get("transcription_prompt").filter(|v| !v.is_null()) {
+        transcription.insert("prompt".into(), prompt.clone());
+    }
+    let mut output = Fields::new();
+    output.insert("format".into(), audio_format(o.output_sample_rate, pc)?);
+    if let Some(voice) = &o.voice {
+        output.insert("voice".into(), json!(voice));
+    }
+    copy_options(pc, &mut output, &["speed"]);
+    let noise = pc
+        .get("noise_reduction")
+        .cloned()
+        .unwrap_or_else(|| json!("far_field"));
+    Ok(
+        json!({"input":{"format":audio_format(o.input_sample_rate,pc)?,
+        "transcription":transcription,"noise_reduction":{"type":noise},
+        "turn_detection":detection(o.server_vad,pc)?},"output":output}),
+    )
 }
 
 impl std::fmt::Debug for OpenAiRealtimeConfig {

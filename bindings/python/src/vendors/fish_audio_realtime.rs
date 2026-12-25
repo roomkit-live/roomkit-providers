@@ -20,7 +20,7 @@ impl RealtimeVendor for FishAudio {
     type Provider = FishAudioRealtimeProvider;
     const NAME: &'static str = "fish_audio";
 
-    fn configure(json: &str, mut keys: Keys) -> Result<Factory, String> {
+    fn configure(json: &str, mut keys: Keys) -> Result<Factory<Self::Provider>, String> {
         let options: Config =
             serde_json::from_str(json).map_err(|_| "invalid Fish Audio realtime configuration")?;
         let key = keys.remove("api_key").flatten().unwrap_or_default();

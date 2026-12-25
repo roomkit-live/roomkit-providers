@@ -327,6 +327,17 @@
     "MetaRealtimeConfig",
     "MetaRealtimeProvider"
   ],
+  "roomkit_providers.realtime.openai": [
+    "OpenAIRealtimeConfig",
+    "OpenAIRealtimeProvider"
+  ],
+  "roomkit_providers.realtime.openai_live": [
+    "HostedReasoning",
+    "IntegratorReasoning",
+    "LiveDelegationPolicy",
+    "OpenAILiveConfig",
+    "OpenAILiveProvider"
+  ],
   "roomkit_providers.realtime.soniox": [
     "SonioxOmnioConfig",
     "SonioxOmnioProvider"

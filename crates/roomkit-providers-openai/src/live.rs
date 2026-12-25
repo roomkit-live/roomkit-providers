@@ -5,6 +5,7 @@ pub(crate) mod callbacks;
 mod calls;
 mod catalog;
 mod config;
+pub(crate) use config::format_tools;
 mod connection;
 mod events;
 mod policy;
@@ -164,6 +165,14 @@ impl Drop for OpenAILiveProvider {
     }
 }
 impl RealtimeVoiceProvider for OpenAILiveProvider {
+    fn available_models() -> Vec<roomkit_ai::ModelInfo> {
+        Self::available_models()
+    }
+
+    fn available_voices() -> Vec<roomkit::voice::VoiceInfo> {
+        Self::available_voices()
+    }
+
     fn name(&self) -> &'static str {
         "OpenAILiveProvider"
     }

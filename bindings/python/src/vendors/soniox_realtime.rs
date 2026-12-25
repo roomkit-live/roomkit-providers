@@ -19,7 +19,7 @@ impl RealtimeVendor for Soniox {
     type Provider = SonioxOmnioProvider;
     const NAME: &'static str = "soniox";
 
-    fn configure(json: &str, mut keys: Keys) -> Result<Factory, String> {
+    fn configure(json: &str, mut keys: Keys) -> Result<Factory<Self::Provider>, String> {
         let options: Config =
             serde_json::from_str(json).map_err(|_| "invalid Soniox realtime configuration")?;
         let mut config =

@@ -101,6 +101,16 @@ impl GeminiLiveConfig {
         )?;
         setup.insert("model".into(), json!(format!("models/{}", self.model_id())));
         setup.insert("generationConfig".into(), generation.into());
+        if let Some(activity) = options
+            .provider_config
+            .as_ref()
+            .and_then(activity_detection)
+        {
+            setup.insert(
+                "realtimeInputConfig".into(),
+                json!({"automaticActivityDetection":activity}),
+            );
+        }
         setup.insert("inputAudioTranscription".into(), json!({}));
         setup.insert("outputAudioTranscription".into(), json!({}));
         // Resume across socket rotations and compress long conversations.
@@ -119,6 +129,21 @@ impl fmt::Debug for GeminiLiveConfig {
             .field("model", &self.model)
             .finish_non_exhaustive()
     }
+}
+
+fn activity_detection(pc: &Map<String, Value>) -> Option<Value> {
+    let mut fields = Map::new();
+    for (key, wire) in [
+        ("start_of_speech_sensitivity", "startOfSpeechSensitivity"),
+        ("end_of_speech_sensitivity", "endOfSpeechSensitivity"),
+        ("prefix_padding_ms", "prefixPaddingMs"),
+        ("silence_duration_ms", "silenceDurationMs"),
+    ] {
+        if let Some(value) = pc.get(key).filter(|v| !v.is_null()) {
+            fields.insert(wire.into(), value.clone());
+        }
+    }
+    (!fields.is_empty()).then_some(Value::Object(fields))
 }
 
 fn context(

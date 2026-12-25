@@ -1,5 +1,6 @@
 //! Gemini Live speech-to-speech sessions on the Gemini Developer API.
 mod captions;
+mod catalog;
 mod config;
 mod duplex;
 mod input;
@@ -119,6 +120,14 @@ impl std::fmt::Debug for GeminiLiveProvider {
 }
 
 impl RealtimeVoiceProvider for GeminiLiveProvider {
+    fn available_models() -> Vec<roomkit_ai::ModelInfo> {
+        catalog::models()
+    }
+
+    fn available_voices() -> Vec<roomkit::voice::VoiceInfo> {
+        catalog::voices()
+    }
+
     fn name(&self) -> &'static str {
         "GeminiLiveProvider"
     }

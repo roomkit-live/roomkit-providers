@@ -8,7 +8,8 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from roomkit.providers.ai import CutArguments, ModelInfo
+import roomkit.voice.realtime as realtime
+from roomkit.providers.ai import AIImagePart, AITextPart, CutArguments, ModelInfo
 from roomkit.voice import VoiceInfo, VoiceSession, VoiceSessionState
 from roomkit.voice.realtime import RealtimeVoiceProvider, VoiceInjectionResult
 
@@ -45,7 +46,9 @@ class Provider[C: Config](RealtimeVoiceProvider):
         secrets = {name: getattr(config, name) for name in secret_members(own)}
         self._factory = _native._RealtimeProvider(own._vendor, config.model_dump_json(), secrets)
         self._name, self._model, self._full_duplex = self._factory.info()
-        self._integrator, self._tools, self._reconfigure = self._factory.capabilities()
+        self._integrator, self._tools, self._reconfigure, self._images = (
+            self._factory.capabilities()
+        )
         self._calls: dict[str, _Call] = {}
 
     @property
@@ -251,6 +254,22 @@ class Provider[C: Config](RealtimeVoiceProvider):
             with failing_as_roomkit():
                 await call.native.delegation_output(delegation_id, text, spoken)
 
+    @property
+    def supports_tool_result_images(self) -> bool:
+        return self._images
+
+    async def submit_tool_parts(
+        self, session: VoiceSession, call_id: str, parts: list[AITextPart | AIImagePart]
+    ) -> None:
+        if not self._images:
+            return await super().submit_tool_parts(session, call_id, parts)
+        if call := self._current(session):
+            answerable, _ = self._answerable_tool_call(session, call_id)
+            if answerable:
+                payload = json.dumps([part.model_dump(mode="json") for part in parts])
+                with failing_as_roomkit():
+                    await call.native.parts(call_id, payload)
+
     async def submit_tool_result(self, session: VoiceSession, call_id: str, result: str) -> None:
         await self._submit(session, call_id, result, is_error=False)
 
@@ -339,3 +358,38 @@ class InteractiveProvider[C: Config](Provider[C]):
     async def user_event(self, session: VoiceSession, content: str) -> None:
         """Inform the model of a click or other user-initiated action."""
         await self.reconfigure(session, provider_config={"user_event": content})
+
+
+class DirectProvider[C: Config](Provider[C]):
+    """Negotiate a caller-owned WebRTC peer without opening a managed room."""
+
+    async def negotiate_webrtc(
+        self,
+        offer: realtime.WebRTCOffer,
+        *,
+        system_prompt: str | None = None,
+        voice: str | None = None,
+        provider_config: dict[str, Any] | None = None,
+    ) -> realtime.WebRTCAnswer:
+        """Exchange SDP after the application authorizes the caller and media."""
+        if not hasattr(realtime, "WebRTCOffer"):
+            raise ImportError("Direct WebRTC requires roomkit>=0.126.0")
+        if not isinstance(offer, realtime.WebRTCOffer):
+            raise TypeError("expected a WebRTCOffer")
+        options = json.dumps(
+            dict(
+                system_prompt=system_prompt,
+                voice=voice,
+                tools=None,
+                temperature=None,
+                input_sample_rate=24000,
+                output_sample_rate=24000,
+                server_vad=True,
+                provider_config=provider_config,
+            ),
+            allow_nan=False,
+        )
+        _process.start()
+        with failing_as_roomkit():
+            session_id, sdp = await self._factory.negotiate(offer.sdp, offer.video, options)
+        return offer.accept(session_id, sdp)

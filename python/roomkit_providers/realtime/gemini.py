@@ -14,6 +14,7 @@ class GeminiLiveConfig(Config, vendor="gemini"):
     api_key: SecretStr = Field(repr=False, exclude=True)
     model: str = "gemini-live-1"
     base_url: str | None = Field(default=None, repr=False)
+    live_captions: bool = False
 
 
 class GeminiLiveProvider(Provider[GeminiLiveConfig], config=GeminiLiveConfig):

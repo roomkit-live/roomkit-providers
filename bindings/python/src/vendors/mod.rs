@@ -81,6 +81,8 @@ mod ollama;
 mod openai;
 mod openai_classifiers;
 mod openai_image;
+mod openai_live_realtime;
+mod openai_realtime;
 mod openai_vision;
 mod openrouter;
 mod openrouter_image;
@@ -255,6 +257,8 @@ pub(crate) static REALTIME_VENDORS: &[RealtimeEntry] = &[
     RealtimeEntry::of::<fish_audio_realtime::FishAudio>(),
     RealtimeEntry::of::<soniox_realtime::Soniox>(),
     RealtimeEntry::of::<gemini_realtime::Gemini>(),
+    RealtimeEntry::of::<openai_realtime::OpenAI>(),
+    RealtimeEntry::of::<openai_live_realtime::OpenAILive>(),
     RealtimeEntry::of::<meta_realtime::Meta>(),
 ];
 

@@ -107,6 +107,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/realtime/_provider.py",
     "bindings/python/src/realtime.rs",
     "bindings/python/src/realtime/notifications.rs",
+    "bindings/python/src/realtime/parts.rs",
     "python/roomkit_providers/vision/__init__.py",
     "python/roomkit_providers/vision/_config.py",
     "python/roomkit_providers/vision/_provider.py",
@@ -270,6 +271,7 @@ SPECIALIZED_PROVIDERS = {
     "RecordingProvider": "stt",
     "LocalStreamingProvider": "stt",
     "InteractiveProvider": "realtime",
+    "DirectProvider": "realtime",
     "HttpProvider": "llm",
     "HttpImageProvider": "image",
     "RemoteVision": "vision",
@@ -1141,7 +1143,7 @@ class GenericTests(unittest.TestCase):
             kinds_held = sorted(
                 str(kind_of(node))
                 for node in classes
-                if not (speech and _frozen_setting(node, fields))
+                if not (module.parent.name in {"stt", "realtime"} and _frozen_setting(node, fields))
                 and not (module.parent.name == "tts" and _timeline_event(node, classes))
             )
             # A Telegram vendor states its API alone beside its provider, a

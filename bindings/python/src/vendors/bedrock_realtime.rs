@@ -17,7 +17,7 @@ impl RealtimeVendor for Bedrock {
     type Provider = NovaSonicProvider;
     const NAME: &'static str = "bedrock";
 
-    fn configure(json: &str, mut keys: Keys) -> Result<Factory, String> {
+    fn configure(json: &str, mut keys: Keys) -> Result<Factory<Self::Provider>, String> {
         let options: Config =
             serde_json::from_str(json).map_err(|_| "invalid Nova Sonic configuration")?;
         let mut config = NovaSonicConfig::new(

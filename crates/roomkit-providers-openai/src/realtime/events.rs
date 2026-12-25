@@ -9,6 +9,8 @@ pub(super) struct Turn {
     secrets: Secrets,
     pub(super) active: bool,
     pub(super) requested: bool,
+    pub(super) open: std::collections::BTreeSet<String>,
+    pub(super) owes_response: bool,
 }
 impl Turn {
     pub(super) fn new(secrets: Secrets) -> Self {
@@ -16,7 +18,15 @@ impl Turn {
             secrets,
             active: false,
             requested: false,
+            open: std::collections::BTreeSet::new(),
+            owes_response: false,
         }
+    }
+
+    pub(super) fn cancel_tools(&mut self) -> Option<Event> {
+        self.owes_response = false;
+        let ids = std::mem::take(&mut self.open);
+        (!ids.is_empty()).then(|| Event::Cancelled(ids.into_iter().collect()))
     }
 
     fn error(&self, code: &str, message: &str) -> Event {
@@ -43,6 +53,31 @@ impl Turn {
                 self.active = false;
                 self.requested = false;
                 Event::Boundary(Assistant, false)
+            }
+            "response.output_item.done" => {
+                let Some(item) = v
+                    .get("item")
+                    .filter(|i| i.get("type").is_some_and(|t| t == "function_call"))
+                else {
+                    return Ok(None);
+                };
+                let Some(id) = item
+                    .get("call_id")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                else {
+                    return Ok(None);
+                };
+                if !self.open.insert(id.into()) {
+                    return Ok(None);
+                }
+                self.owes_response = true;
+                let name = item.get("name").and_then(Value::as_str).unwrap_or_default();
+                Event::Tool(
+                    id.into(),
+                    name.into(),
+                    roomkit_providers_client::realtime::function_arguments(item),
+                )
             }
             "input_audio_buffer.speech_started" => Event::Boundary(User, true),
             "input_audio_buffer.speech_stopped" => Event::Boundary(User, false),

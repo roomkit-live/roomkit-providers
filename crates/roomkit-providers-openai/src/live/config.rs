@@ -285,7 +285,7 @@ fn history_item(entry: &Value) -> Option<Value> {
 fn function(tool: &Value) -> bool {
     tool.get("type").is_none_or(|v| v == "function")
 }
-pub(super) fn format_tools(tools: &[Value]) -> Vec<Value> {
+pub(crate) fn format_tools(tools: &[Value]) -> Vec<Value> {
     tools.iter().map(format_tool).collect()
 }
 fn format_tool(tool: &Value) -> Value {

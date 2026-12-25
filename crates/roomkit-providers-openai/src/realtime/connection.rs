@@ -8,6 +8,8 @@ use tokio_tungstenite::tungstenite::Message;
 pub(super) enum Action {
     Send(Value, bool),
     Cancel,
+    Result(String, String, Option<Value>),
+    Continue,
 }
 
 pub(super) async fn open(
@@ -38,27 +40,77 @@ impl Protocol for Turn {
         let Message::Text(raw) = message else {
             return Ok(Vec::new());
         };
-        let value = serde_json::from_str(&raw)?;
+        let value: Value = serde_json::from_str(&raw)?;
+        let usage = (value.get("type").and_then(Value::as_str) == Some("response.done"))
+            .then(|| {
+                value
+                    .pointer("/response/usage")
+                    .and_then(Value::as_object)
+                    .cloned()
+            })
+            .flatten();
+        let cancelled = match value.get("type").and_then(Value::as_str) {
+            Some("response.done")
+                if matches!(
+                    value.pointer("/response/status").and_then(Value::as_str),
+                    Some("cancelled" | "failed" | "incomplete")
+                ) =>
+            {
+                self.cancel_tools()
+            }
+            _ => None,
+        };
         Ok(self
             .response_error(&value)
             .into_iter()
+            .chain(cancelled)
+            .chain(usage.map(Event::Usage))
             .chain(self.event(&value)?)
             .collect())
     }
 
+    // Results and response.done can arrive in either order. Only the socket
+    // worker can request the next turn, after the last companion image.
+    fn scheduled(&self) -> Option<(tokio::time::Instant, Self::Action)> {
+        (self.owes_response && self.open.is_empty() && !self.active && !self.requested)
+            .then(|| (tokio::time::Instant::now(), Action::Continue))
+    }
     async fn write(&mut self, socket: &mut Socket, action: Action) -> Result<()> {
         match action {
+            Action::Result(id, output, images) => {
+                if self.open.contains(&id) {
+                    let item = json!({"type":"function_call_output","call_id":id,"output":output});
+                    send(
+                        socket,
+                        &json!({"type":"conversation.item.create","item":item}),
+                    )
+                    .await?;
+                    if let Some(event) = images {
+                        send(socket, &event).await?;
+                    }
+                    self.open.remove(&id);
+                }
+            }
+            Action::Continue => {
+                send(socket, &json!({"type":"response.create"})).await?;
+                self.requested = true;
+                self.owes_response = false;
+            }
             Action::Send(event, respond) => {
                 send(socket, &event).await?;
-                if respond && !self.active && !self.requested {
+                if respond && !self.active && !self.requested && !self.owes_response {
                     send(socket, &json!({"type":"response.create"})).await?;
                     self.requested = true;
                 }
             }
-            Action::Cancel if self.active || self.requested => {
-                send(socket, &json!({"type":"response.cancel"})).await?;
+            Action::Cancel => {
+                // An interruption can arrive after response.done while the
+                // application is still executing the tools of that turn.
+                self.owes_response = false;
+                if self.active || self.requested {
+                    send(socket, &json!({"type":"response.cancel"})).await?;
+                }
             }
-            Action::Cancel => {}
         }
         Ok(())
     }

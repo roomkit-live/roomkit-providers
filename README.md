@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.19.0
+python -m pip install roomkit-providers==0.20.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -54,6 +54,10 @@ The bidirectional voice stream uses AWS credentials and supports French voices.
 For [Gemini speech recognition](guide/python.md#gemini-speech-recognition),
 use `GeminiTranscribeProvider` for live captions or `GeminiSTTProvider`
 for recordings. Both are in `roomkit_providers.stt.gemini`.
+
+For [OpenAI Realtime and GPT-Live](guide/python.md#openai-realtime-and-gpt-live),
+use `roomkit_providers.realtime.openai` for turn-taking or
+`roomkit_providers.realtime.openai_live` for full-duplex speech.
 
 For [Gemini Live voice in Python](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md#gemini-live-voice),
 import `GeminiLiveConfig` and `GeminiLiveProvider` from `roomkit_providers.realtime.gemini`.
