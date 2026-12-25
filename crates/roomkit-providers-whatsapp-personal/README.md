@@ -45,8 +45,10 @@ remote device removal to the account owner.
 
 For a linked device, `Session::open` with `Some(TextOptions::default())`
 receives private texts including pending deliveries. Set `live_only` to
-ignore texts marked offline before they enter the inbox. Set `self_chat`
-to also receive notes to self from the phone or another linked device.
+ignore texts marked offline before they enter the inbox. Set `offline_grace`
+to treat private messages that waited offline for no longer than that as
+live. Set `self_chat` to also receive notes to self from the phone or
+another linked device.
 The inbox skips this device's replies and copies of messages to other
 private chats. `Session::read_text`
 returns an `IncomingText` with the sender, chat, message ID, timestamp,
@@ -89,6 +91,12 @@ For a live incoming private message, authorize the sender and pass the
 original chat, sender and message ID to `session.react_to_private` with
 an emoji or an empty string to remove it. Only recent messages read from
 that session are eligible. Neither self-chat nor groups are required.
+
+Incoming messages stay unread until `session.mark_read(chat, sender, id)`.
+Call it once the host has accepted the message. It also clears the unread
+badge on the account's other devices. Set `TextOptions::delivery_receipts`
+to report delivery for every message this device receives, even while the
+phone is offline.
 
 For an authorized private recipient, `session.send_recording(to, active)`
 updates the recording indicator. `session.send_voice_note(to, pcm, sample_rate)`

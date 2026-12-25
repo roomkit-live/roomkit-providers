@@ -129,6 +129,17 @@ impl Session {
         self.messaging()?.send_typing(to, is_typing)
     }
 
+    /// Mark one incoming message read from this session as read by the account.
+    /// Pass the original chat, raw sender JID and message ID from [`IncomingText`].
+    /// The sender sees it only if the account's privacy settings allow it.
+    /// A successful local write returns `("sent", None)`.
+    ///
+    /// # Errors
+    /// Returns an error for an unknown message or unavailable text session.
+    pub fn mark_read(&self, chat: &str, sender: &str, id: &str) -> Result<PendingText, Error> {
+        self.messaging()?.mark_read(chat, sender, id)
+    }
+
     /// Ask one single-choice question in the linked account's own chat.
     ///
     /// # Errors

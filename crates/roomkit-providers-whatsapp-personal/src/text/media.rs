@@ -311,6 +311,15 @@ mod tests {
         let mut info = direct();
         info.is_offline = true;
         assert!(incoming(&received(info.clone(), photo()), &service.inbox).is_none());
+        let (_, forgiving) = open(TextOptions {
+            private_media: true,
+            offline_grace: Duration::from_secs(60),
+            ..TextOptions::default()
+        });
+        assert!(incoming(&received(info.clone(), photo()), &forgiving.inbox).is_none());
+        let mut recent = info.clone();
+        recent.timestamp = whatsapp_rust::wacore::time::now_utc();
+        assert!(incoming(&received(recent, photo()), &forgiving.inbox).is_some());
         info.is_offline = false;
         let mut disappearing = Message::default();
         disappearing

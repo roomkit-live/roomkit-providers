@@ -2,6 +2,17 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## Unreleased
+
+### Messaging
+
+- WhatsApp Personal can [report delivery and mark messages as read](guide/whatsapp-personal/python.md#delivery-and-read-receipts)
+  with `delivery_receipts=True` and `source.mark_read(message)`. Until now,
+  messages answered by an agent stayed unread. Both are off by default.
+- WhatsApp Personal can treat private messages that waited offline for a
+  limited time as live, with `offline_grace` in seconds. A host using
+  `live_only=True` can then answer what it missed during a restart.
+
 ## 0.17.0 — 2026-12-25
 
 ### Voice transports

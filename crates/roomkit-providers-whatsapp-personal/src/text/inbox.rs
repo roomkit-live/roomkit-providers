@@ -1,9 +1,12 @@
 //! Accept only routable deliveries, suppress local echoes and retain reply targets on read.
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 use whatsapp_rust::{
     async_channel,
     prelude::{Event, EventHandler, EventInterest, EventKind, InboundMessage, Jid, Server},
-    wacore::types::message::EditAttribute,
+    wacore::{
+        time::now_secs,
+        types::message::{EditAttribute, MessageInfo},
+    },
 };
 
 use super::{Endpoint, GroupContext, Inbox, media};
@@ -31,6 +34,12 @@ pub struct TextOptions {
     pub group_media: bool,
     /// Announce live incoming one-to-one photos and voice notes, excluding self-chat.
     pub private_media: bool,
+    /// Tell senders that this device received their messages, even while the
+    /// account's phone is offline. `WhatsApp` shows a second check mark.
+    pub delivery_receipts: bool,
+    /// Treat private messages from other people as live when they waited
+    /// offline for no longer than this. Zero disables it. Groups are excluded.
+    pub offline_grace: Duration,
 }
 
 /// A received text with its original routing information.
@@ -47,7 +56,8 @@ pub struct IncomingText {
     pub group_context: GroupContext,
     /// A verified note to self or group text from another device on this account.
     pub is_from_me: bool,
-    /// Whether `WhatsApp` delivered the message from its offline queue.
+    /// Whether `WhatsApp` delivered the message from its offline queue, beyond
+    /// [`TextOptions::offline_grace`].
     pub is_offline: bool,
     /// `WhatsApp` message identifier.
     pub message_id: String,
@@ -126,6 +136,7 @@ pub(super) fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingT
     let info = &item.info;
     let src = &info.source;
     let is_group = src.is_group;
+    let is_offline = inbox.is_offline(info);
     // The SDK unwraps device-sent copies. Only unwrap disappearing text here.
     let envelope = &item.message;
     let msg = envelope
@@ -139,7 +150,7 @@ pub(super) fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingT
         || msg.buttons_response_message.is_set()
         || msg.template_button_reply_message.is_set()
     {
-        if is_group || info.is_offline {
+        if is_group || is_offline {
             return None;
         }
         let identity = address::recipient(&sender_id, false)?;
@@ -147,7 +158,7 @@ pub(super) fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingT
         button_reply = Some(reply);
         (None, label)
     } else if let Some(vote) = msg.poll_update_message.as_option() {
-        if is_group || !src.is_from_me || info.is_offline {
+        if is_group || !src.is_from_me || is_offline {
             return None;
         }
         let client = inbox.client.get()?.upgrade()?;
@@ -159,7 +170,7 @@ pub(super) fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingT
         } else {
             inbox.options.private_media && !src.is_from_me
         };
-        if !enabled || info.is_offline || envelope.ephemeral_message.is_set() {
+        if !enabled || is_offline || envelope.ephemeral_message.is_set() {
             return None;
         }
         let (attachment, caption) = media::Media::parse(msg)?;
@@ -187,7 +198,7 @@ pub(super) fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingT
             GroupContext::default()
         },
         is_from_me: src.is_from_me,
-        is_offline: info.is_offline,
+        is_offline,
         message_id: info.id.to_string(),
         timestamp: info.timestamp.as_secs(),
         push_name: info.push_name.to_string(),
@@ -199,6 +210,15 @@ pub(super) fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingT
 }
 
 impl Inbox {
+    fn is_offline(&self, info: &MessageInfo) -> bool {
+        let grace = self.options.offline_grace;
+        if !info.is_offline || grace.is_zero() || info.source.is_group || info.source.is_from_me {
+            return info.is_offline;
+        }
+        // A time far in the future is as suspect as an old one.
+        now_secs().abs_diff(info.timestamp.as_secs()) > grace.as_secs()
+    }
+
     fn self_sender(&self, item: &InboundMessage) -> Option<String> {
         let src = &item.info.source;
         if src.is_group {
@@ -284,7 +304,7 @@ impl EventHandler for Inbox {
         for item in batch {
             // Batch origin describes how the SDK grouped deliveries. Only the
             // per-message flag tells us whether WhatsApp queued this text.
-            if self.options.live_only && item.info.is_offline {
+            if self.options.live_only && self.is_offline(&item.info) {
                 continue;
             }
             if let Some(text) = incoming(item, self)
@@ -303,6 +323,7 @@ impl Endpoint {
     pub(crate) fn read(&self) -> Result<Option<IncomingText>, Error> {
         match self.incoming.try_recv() {
             Ok(text) => {
+                self.received.remember(&text);
                 if text.is_group {
                     self.quotes.remember(&text);
                 } else if !text.is_from_me

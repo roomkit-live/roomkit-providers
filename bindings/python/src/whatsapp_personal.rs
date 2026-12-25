@@ -168,7 +168,7 @@ impl Session {
         clippy::needless_pass_by_value,
         reason = "PyO3 extracts a Python path as an owned PathBuf"
     )]
-    #[pyo3(signature = (directory, account=None, *, device_name="RoomKit", text_groups=None, live_only=false, self_chat=false, own_group_messages=false, group_media=false, private_media=false))]
+    #[pyo3(signature = (directory, account=None, *, device_name="RoomKit", text_groups=None, live_only=false, self_chat=false, own_group_messages=false, group_media=false, private_media=false, delivery_receipts=false, offline_grace=0))]
     fn new(
         directory: std::path::PathBuf,
         account: Option<String>,
@@ -179,6 +179,8 @@ impl Session {
         own_group_messages: bool,
         group_media: bool,
         private_media: bool,
+        delivery_receipts: bool,
+        offline_grace: u32,
     ) -> PyResult<Self> {
         let text = text_groups.map(|groups| provider::TextOptions {
             groups,
@@ -187,6 +189,8 @@ impl Session {
             own_group_messages,
             group_media,
             private_media,
+            delivery_receipts,
+            offline_grace: std::time::Duration::from_secs(offline_grace.into()),
         });
         provider::Session::open(&directory, account, device_name, text)
             .map(Self)
@@ -333,6 +337,12 @@ impl Session {
     fn send_typing(&self, to: &str, is_typing: bool) -> PyResult<PendingText> {
         self.0
             .send_typing(to, is_typing)
+            .map(PendingText)
+            .map_err(to_python)
+    }
+    fn mark_read(&self, chat: &str, sender: &str, id: &str) -> PyResult<PendingText> {
+        self.0
+            .mark_read(chat, sender, id)
             .map(PendingText)
             .map_err(to_python)
     }

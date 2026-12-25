@@ -6,6 +6,7 @@ use crate::text::{
 use whatsapp_rust::{
     prelude::{BatchOrigin, MessageBatch, MessageBuilderExt},
     test_support::CallFixture,
+    wacore::time::Timestamp,
     waproto::whatsapp::{ContextInfo, Message},
 };
 
@@ -87,6 +88,76 @@ fn live_only_filters_each_delivery_before_it_can_fill_the_inbox() {
     assert_eq!(text.body, "new");
     assert!(!text.is_offline);
     assert!(endpoint.read().unwrap().is_none());
+}
+
+#[test]
+fn offline_grace_only_covers_recent_private_messages_from_others() {
+    let sent = |seconds_ago: i64| {
+        let mut info = direct();
+        info.is_offline = true;
+        info.timestamp = Timestamp::from_secs(now_secs() - seconds_ago).unwrap();
+        info
+    };
+    let mut group = sent(60);
+    group.source.chat = Jid::group("123-456");
+    group.source.is_group = true;
+    let mut own = sent(60);
+    own.source.is_from_me = true;
+    let deliver = |service: &crate::text::Service| {
+        let messages = [
+            (sent(7200), "old"),
+            (sent(-7200), "future"),
+            (group.clone(), "group"),
+            (own.clone(), "own"),
+            (sent(1800), "recent"),
+            (direct(), "live"),
+        ];
+        let batch = MessageBatch::builder()
+            .origin(BatchOrigin::OfflineDrain)
+            .messages(
+                messages
+                    .map(|(info, body)| received(info, Message::text(body)))
+                    .into(),
+            )
+            .build();
+        service.inbox.handle_event(Arc::new(Event::Messages(batch)));
+    };
+    for (seconds, expected) in [(0, vec!["live"]), (3600, vec!["recent", "live"])] {
+        let (endpoint, service) = open(TextOptions {
+            groups: true,
+            live_only: true,
+            offline_grace: Duration::from_secs(seconds),
+            ..TextOptions::default()
+        });
+        deliver(&service);
+        for body in expected {
+            let text = endpoint.read().unwrap().unwrap();
+            assert_eq!(text.body, body);
+            assert!(!text.is_offline);
+        }
+        assert!(endpoint.read().unwrap().is_none());
+    }
+    // Without `live_only`, everything else keeps WhatsApp's flag.
+    let (endpoint, service) = open(TextOptions {
+        groups: true,
+        offline_grace: Duration::from_secs(3600),
+        ..TextOptions::default()
+    });
+    deliver(&service);
+    let flags: Vec<_> = std::iter::from_fn(|| endpoint.read().unwrap())
+        .map(|text| (text.body, text.is_offline))
+        .collect();
+    let expected = [
+        ("old", true),
+        ("future", true),
+        ("group", true),
+        ("recent", false),
+        ("live", false),
+    ];
+    assert_eq!(
+        flags,
+        expected.map(|(body, offline)| (body.to_owned(), offline))
+    );
 }
 
 #[tokio::test]

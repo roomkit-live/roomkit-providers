@@ -3,7 +3,8 @@
 //!
 //! This module wires the queues to one linked client. The inbox filters SDK
 //! deliveries, the outbox waits for message acknowledgements, and chat
-//! activity has an independent queue so typing never waits for a message.
+//! activity has an independent queue so typing and read receipts never wait
+//! for a message.
 mod activity;
 mod buttons;
 mod context;
@@ -26,7 +27,7 @@ use whatsapp_rust::{
 };
 
 use crate::{Error, Worker, ready_for};
-use activity::Typing;
+use activity::{Received, Typing};
 pub use buttons::ButtonAction;
 use buttons::Cards;
 pub use context::GroupContext;
@@ -107,6 +108,7 @@ pub(super) struct Endpoint {
     quotes: Quotes,
     private_media: Quotes,
     private_texts: Quotes,
+    received: Received,
     downloads: Sender<media::Request>,
     self_chat: bool,
     client: Arc<OnceLock<Weak<Client>>>,
@@ -140,6 +142,7 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
             quotes: Quotes::default(),
             private_media: Quotes::default(),
             private_texts: Quotes::default(),
+            received: Received::default(),
             downloads,
             self_chat: options.self_chat,
             client: Arc::clone(&client),
@@ -197,6 +200,10 @@ impl Endpoint {
 impl Service {
     pub(super) fn register(&self, client: &Arc<Client>) {
         drop(self.inbox.client.set(Arc::downgrade(client)));
+        if self.inbox.options.delivery_receipts {
+            // Set before login so the first batch is reported too.
+            client.set_force_active_delivery_receipts(true);
+        }
     }
 
     pub(super) async fn run(&self, client: &Arc<Client>, account: &str, stop: &CancellationToken) {

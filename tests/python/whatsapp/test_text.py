@@ -234,6 +234,57 @@ async def test_roomkit_answers_a_self_note_once_on_its_own_number(linked):
     assert peer.finished
 
 
+async def test_read_receipts_follow_the_delivered_message_and_exclude_own_texts(running):
+    source, peer, emit = running
+    peer.mark_read = Mock(return_value=peer.pending)
+    peer.pending.poll.return_value = ("sent", None)
+    tap = message(LID, message_id="WA-TAP")
+    tap.button_reply = ("WA-CARD", "tea")
+    peer.inbox.extend(
+        [
+            message(LID),
+            message(LID, group=True),
+            message(PHONE, offline=True),
+            tap,
+            message(own=True),
+        ]
+    )
+    await until(lambda: emit.await_count == 5)
+    *received, own = [args.args[0] for args in emit.await_args_list]
+    for original in received:
+        assert await source.mark_read(original) == "sent"
+    raw = PHONE[1:] + "@s.whatsapp.net"
+    expected = [
+        call(LID, LID, "WA-IN"),
+        call(GROUP, LID, "WA-IN"),
+        call(raw, raw, "WA-IN"),
+        call(LID, LID, "WA-TAP"),
+    ]
+    assert peer.mark_read.call_args_list == expected
+    other = received[0].model_copy(update={"channel_id": "another"})
+    for refused in (own, other):
+        assert await source.mark_read(refused) == "unavailable"
+    assert peer.mark_read.call_args_list == expected
+    # The native session refuses a message that it did not deliver.
+    peer.mark_read.side_effect = ValueError("unknown")
+    assert await source.mark_read(received[0]) == "unavailable"
+    assert not peer.sent
+    await source.stop()
+    assert await source.mark_read(received[0]) == "unavailable"
+
+
+async def test_delivery_receipts_and_offline_grace_are_opt_in(linked):
+    device, _ = linked
+    for options in ({}, {"delivery_receipts": True, "offline_grace": 3600}):
+        source = WhatsAppPersonalSourceProvider(device, **options)
+        listener = asyncio.create_task(source.start(AsyncMock()))
+        await until(lambda source=source: source.status == SourceStatus.CONNECTED)
+        await source.stop()
+        await listener
+        used = storage.Session.call_args.kwargs
+        assert {k: used[k] for k in ("delivery_receipts", "offline_grace") if k in used} == options
+
+
 async def test_private_reactions_bind_to_incoming_chat_and_sender_without_self_chat(running):
     source, peer, emit = running
     peer.react_to_private = Mock(return_value=peer.pending)

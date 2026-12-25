@@ -37,7 +37,11 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
     to `group_media=True` for live photo captions and voice note events.
     Set `private_media=True` independently for incoming one-to-one attachments.
     Authorize the sender and request before calling `download_private_media`
-    or `download_group_media`.
+    or `download_group_media`. Set `delivery_receipts=True` to tell senders
+    that this device received their messages while the phone is offline.
+    A message stays unread until `mark_read`. Set `offline_grace` to a number
+    of seconds to treat private messages that waited offline for no longer
+    than that as live.
     """
 
     def __init__(
@@ -51,6 +55,8 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         own_group_messages: bool = False,
         group_media: bool = False,
         private_media: bool = False,
+        delivery_receipts: bool = False,
+        offline_grace: int = 0,
     ) -> None:
         super().__init__()
         self.channel_id = channel_id
@@ -61,6 +67,8 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         self._own_group_messages = own_group_messages
         self._group_media = groups and group_media
         self._private_media = private_media
+        self._delivery_receipts = delivery_receipts
+        self._offline_grace = offline_grace
         self._last_typing_route: str | None = None
         self._session: Session | None = None
         self._listener: asyncio.Task[None] | None = None
@@ -86,6 +94,8 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
                 own_group_messages=self._own_group_messages,
                 group_media=self._group_media,
                 private_media=self._private_media,
+                delivery_receipts=self._delivery_receipts,
+                offline_grace=self._offline_grace,
             )
             self._listener = asyncio.create_task(self._listen(self._session, emit))
             await self._listener
@@ -294,18 +304,39 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             return "unavailable"
         return await self._chat_state(to, is_recording, recording=True)
 
+    async def mark_read(self, message: InboundMessage) -> str:
+        """Mark an incoming message as read. Returns a local status like `send_typing`.
+
+        Call it once the host has accepted the message. The sender sees it only if
+        the privacy settings of both accounts allow read receipts.
+        """
+        target = _targets.incoming(message, self.channel_id)
+        if target is None:
+            return "unavailable"
+        return await self._signal(lambda session: session.mark_read(*target))
+
     async def _chat_state(self, to: str, active: bool, *, recording: bool) -> str:
         self._last_typing_route = None
+
+        def submit(session: Session) -> PendingText:
+            if recording:
+                return session.send_recording(to, active)
+            return session.send_typing(to, active)
+
+        # A cancelled reply can still clear its indicator before the source closes.
+        return await self._signal(submit, while_stopping=not active)
+
+    async def _signal(
+        self, submit: Callable[[Session], PendingText], *, while_stopping: bool = False
+    ) -> str:
+        """Submit a best-effort update and wait briefly for its local write."""
         session = self._session
         if session is None or self.status != SourceStatus.CONNECTED:
             return "unavailable"
-        # A cancelled reply can still clear its indicator before the source closes.
-        if active and self._should_stop():
+        if self._should_stop() and not while_stopping:
             return "stopping"
         try:
-            pending = (
-                session.send_recording(to, active) if recording else session.send_typing(to, active)
-            )
+            pending = submit(session)
             try:
                 async with asyncio.timeout(0.6):
                     while (outcome := pending.poll()) is None:  # noqa: ASYNC110 - native worker

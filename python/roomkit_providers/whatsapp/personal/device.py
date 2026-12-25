@@ -219,6 +219,8 @@ class WhatsAppDevice:
         own_group_messages: bool,
         group_media: bool,
         private_media: bool = False,
+        delivery_receipts: bool = False,
+        offline_grace: int = 0,
     ) -> Session:
         if self._text is not None:
             raise RuntimeError("WhatsApp text source already running")
@@ -232,6 +234,8 @@ class WhatsAppDevice:
             own_group_messages=own_group_messages,
             group_media=group_media,
             **({"private_media": True} if private_media else {}),
+            **({"delivery_receipts": True} if delivery_receipts else {}),
+            **({"offline_grace": offline_grace} if offline_grace else {}),
         )
         return self._text
 

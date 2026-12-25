@@ -310,6 +310,12 @@ await kit.detach_source("wa")
   connection. The flag describes delivery from the offline queue. It does
   not guarantee freshness or uniqueness. RoomKit still uses the same
   idempotency key for a message delivered again.
+- To answer messages missed during a restart or a short disconnection, set
+  `offline_grace` to a number of seconds. Private messages from other people
+  that waited no longer than that count as live, even with `live_only=True`:
+  their `is_offline` is false, and media, buttons and reactions work as usual.
+  Older messages, groups and your own notes keep the flag from WhatsApp.
+  Compare `metadata["timestamp"]` with the current time to see the delay.
 - The source emits `InboundMessage` with the original text, WhatsApp message
   ID, sender, chat and a deduplication key. It skips edits, statuses and
   reactions. Media is off by default. See [private attachments](#private-attachments)
@@ -494,6 +500,24 @@ The original chat, sender and message ID must match an event read from
 the same session. Offline messages, outgoing copies and button responses
 are excluded. The session tracks the last 256 eligible private texts by
 routing information only. Attachments use their separate window below.
+
+### Delivery and read receipts
+
+The source leaves incoming messages unread. While the account's phone is
+offline, their senders also see no sign of delivery. Set
+`delivery_receipts=True` on `WhatsAppPersonalSourceProvider` to report
+delivery for every message this device receives, including those the host
+ignores or that `live_only` skips.
+
+Once the host has accepted a message, call `await source.mark_read(message)`.
+This also clears the unread badge on the account's other devices, so avoid it
+on a personal account whose owner still has to see the message. It works in
+private chats and groups, for the last 256 messages read in this session.
+Your own messages are excluded.
+
+The return value is a local status, as for typing. WhatsApp shows the message
+as read only if both accounts allow read receipts. In a group, the sender
+sees it once every member has read the message.
 
 ### Send a private voice note
 

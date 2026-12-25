@@ -35,6 +35,22 @@ def group(
     return group, sender, mid
 
 
+def incoming(message: InboundMessage, channel_id: str) -> Target | None:
+    """Routing of any message from someone else. The native session checks it was read."""
+    metadata = message.metadata
+    chat, sender = metadata.get("chat_jid"), metadata.get("raw_jid")
+    mid = message.provider_message_id
+    if (
+        message.channel_id != channel_id
+        or metadata.get("is_from_me") is not False
+        or not isinstance(chat, str)
+        or not isinstance(sender, str)
+        or not mid
+    ):
+        return None
+    return chat, sender, mid
+
+
 def private(message: InboundMessage, channel_id: str) -> Target | None:
     metadata = message.metadata
     chat, sender = metadata.get("chat_jid"), metadata.get("raw_jid")

@@ -1,7 +1,9 @@
 use super::*;
 use crate::text::{
-    TextOptions, open,
-    tests::{Result, outcome},
+    TextOptions,
+    inbox::incoming,
+    open,
+    tests::{Result, direct, outcome, received},
 };
 use tokio_util::sync::CancellationToken;
 use whatsapp_rust::{
@@ -80,6 +82,68 @@ async fn private_voice_notes_and_recording_stay_on_the_private_route() -> Result
             assert!(sent.get_optional_child("paused").is_some());
         }
     }
+    fixture.shutdown().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn read_receipts_name_the_delivered_chat_and_only_known_incoming_messages() -> Result {
+    let fixture = CallFixture::new().await?;
+    let client = fixture.client();
+    let (endpoint, service) = open(TextOptions {
+        groups: true,
+        ..TextOptions::default()
+    });
+    service.register(client);
+    let deliver = |chat: Jid, id: &str, own: bool, offline: bool| {
+        let mut info = direct();
+        info.source.is_group = chat.server == Server::Group;
+        info.source.chat = chat;
+        info.id = id.into();
+        info.is_offline = offline;
+        let mut text = incoming(&received(info, Message::text("Hi")), &service.inbox).unwrap();
+        text.is_from_me = own;
+        service.inbox.incoming.try_send(text).unwrap();
+        endpoint.read().unwrap().unwrap()
+    };
+    let group = Jid::group("123-456");
+    let peer = Jid::lid("111111111111111");
+    let sender = peer.to_string();
+    let own = deliver(group.clone(), "OWN", true, false);
+    assert!(endpoint.mark_read(&own.chat_jid, &sender, "OWN").is_err());
+    let start = fixture.outgoing_stanzas()?.len();
+    for (chat, id, offline) in [
+        (&peer, "WA1", false),
+        (&peer, "WA2", true),
+        (&group, "WA3", false),
+    ] {
+        let text = deliver(chat.clone(), id, false, offline);
+        assert!(
+            endpoint
+                .mark_read(&text.chat_jid, &sender, "other")
+                .is_err()
+        );
+        assert!(endpoint.mark_read("999@g.us", &sender, id).is_err());
+        assert!(endpoint.mark_read(&text.chat_jid, "999@lid", id).is_err());
+        let pending = endpoint.mark_read(&text.chat_jid, &sender, id)?;
+        let request = service.typing.try_recv()?;
+        request.dispatch(client, "15550002222").await;
+        assert_eq!(pending.poll(), Some(("sent", None)));
+        let wire = fixture.outgoing_stanzas()?;
+        let node = wire.last().unwrap().as_node_ref();
+        assert_eq!(node.tag.as_ref(), "receipt");
+        assert_eq!(node.attrs().jid("to"), *chat);
+        assert_eq!(
+            node.attrs().optional_string("type").as_deref(),
+            Some("read")
+        );
+        assert_eq!(node.attrs().optional_string("id").as_deref(), Some(id));
+        assert_eq!(
+            node.attrs().optional_string("participant").as_deref(),
+            (chat.server == Server::Group).then_some(sender.as_str())
+        );
+    }
+    assert_eq!(fixture.outgoing_stanzas()?.len(), start + 3);
     fixture.shutdown().await?;
     Ok(())
 }
