@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import struct
+from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import numpy as np
 import pytest
+from fake_aic_sdk import EnhancerParameter, fake_sdk
 from pipeline_helpers import load_private_copy
 from roomkit.voice import AudioFrame
 
@@ -15,25 +17,8 @@ from roomkit.voice import AudioFrame
 # Helpers
 # ---------------------------------------------------------------------------
 
-# Quail frame size: 160 samples (10 ms at 16 kHz).
+# The fake SDK's block: 160 samples (10 ms at 16 kHz).
 _FRAME_SIZE = 160
-
-
-def _mock_aic_module() -> MagicMock:
-    """Create a MagicMock that stands in for the aic_sdk module."""
-    mock = MagicMock()
-    # ProcessorConfig.optimal() returns a config with num_frames.
-    config_mock = MagicMock()
-    config_mock.num_frames = _FRAME_SIZE
-    mock.ProcessorConfig.optimal.return_value = config_mock
-    # Processor() returns a processor whose process() returns zeros.
-    processor_mock = MagicMock()
-    processor_mock.process.side_effect = lambda x: np.zeros_like(x)
-    processor_mock.context.return_value = MagicMock()
-    mock.Processor.return_value = processor_mock
-    # Model.download() returns a path.
-    mock.Model.download.return_value = "/tmp/models/quail"
-    return mock
 
 
 def _frame(
@@ -54,28 +39,16 @@ def _frame(
 
 
 def _make_provider(
-    aic_mock: MagicMock | None = None,
+    aic: SimpleNamespace | None = None,
     **config_kwargs: Any,
 ) -> Any:
-    """Create an AICousticsDenoiserProvider with mocked aic_sdk."""
-    if aic_mock is None:
-        aic_mock = _mock_aic_module()
-    fakes = {"aic_sdk": aic_mock}
+    """Create an AICousticsDenoiserProvider on a fake aic_sdk."""
+    fakes = {"aic_sdk": aic or fake_sdk()}
     with patch.dict("sys.modules", fakes):
         dn_mod = load_private_copy("roomkit_providers.pipeline.denoiser.aicoustics", fakes)
 
         cfg = dn_mod.AICousticsDenoiserConfig(**config_kwargs)
-        provider = dn_mod.AICousticsDenoiserProvider(cfg)
-        provider._aic = aic_mock
-        return provider
-
-
-def _provider_that_returns(samples_2d: np.ndarray[Any, Any]) -> Any:
-    """Create a provider whose processor.process() returns given array."""
-    aic = _mock_aic_module()
-    processor = aic.Processor.return_value
-    processor.process.side_effect = lambda _: samples_2d
-    return _make_provider(aic)
+        return dn_mod.AICousticsDenoiserProvider(cfg)
 
 
 # ---------------------------------------------------------------------------
@@ -98,9 +71,7 @@ class TestProcess:
         assert frame_out.sample_width == frame_in.sample_width
 
     def test_process_converts_denoised_samples(self) -> None:
-        # Processor returns 0.5 for all samples.
-        out_array = np.full((1, _FRAME_SIZE), 0.5, dtype=np.float32)
-        provider = _provider_that_returns(out_array)
+        provider = _make_provider(fake_sdk(lambda samples: np.full_like(samples, 0.5)))
 
         frame_in = _frame(_FRAME_SIZE, value=1000)
         frame_out = provider.process(frame_in, "s1")
@@ -131,15 +102,36 @@ class TestProcess:
         assert "extra" not in frame_in.metadata
 
     def test_process_error_returns_original(self) -> None:
-        aic = _mock_aic_module()
-        aic.Processor.return_value.process.side_effect = RuntimeError("boom")
-        provider = _make_provider(aic)
+        def fail(_: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+            raise RuntimeError("boom")
+
+        provider = _make_provider(fake_sdk(fail))
 
         frame = _frame(_FRAME_SIZE, value=500)
         result = provider.process(frame, "s1")
 
         # Should return the original frame on error.
         assert result is frame
+
+    def test_failed_start_is_tried_once_per_stream(self) -> None:
+        aic = fake_sdk()
+        attempts: list[object] = []
+
+        def refuse(*args: object) -> None:
+            attempts.append(args)
+            raise RuntimeError("invalid license")
+
+        aic.Enhancer = refuse
+        provider = _make_provider(aic)
+        frame = _frame(_FRAME_SIZE, value=500)
+
+        assert provider.process(frame, "s1") is frame
+        assert provider.process(frame, "s1") is frame
+        assert len(attempts) == 1
+
+        provider.reset("s1")
+        provider.process(frame, "s1")
+        assert len(attempts) == 2
 
 
 # ---------------------------------------------------------------------------
@@ -162,19 +154,17 @@ class TestFrameBuffering:
 
     def test_exact_chunk_processed(self) -> None:
         """Frames exactly matching the SDK chunk size are processed."""
-        aic = _mock_aic_module()
-        processor = aic.Processor.return_value
+        aic = fake_sdk()
         provider = _make_provider(aic)
 
         frame = _frame(_FRAME_SIZE, value=100)
         provider.process(frame, "s1")
 
-        processor.process.assert_called_once()
+        assert len(aic.enhancers[0].blocks) == 1
 
     def test_two_halves_produce_output(self) -> None:
         """Two half-frames should eventually trigger processing."""
-        aic = _mock_aic_module()
-        processor = aic.Processor.return_value
+        aic = fake_sdk()
         provider = _make_provider(aic)
 
         half = _FRAME_SIZE // 2
@@ -182,16 +172,13 @@ class TestFrameBuffering:
         frame2 = _frame(half, value=200)
 
         provider.process(frame1, "s1")
-        assert processor.process.call_count == 0
+        assert len(aic.enhancers[0].blocks) == 0
 
         provider.process(frame2, "s1")
-        assert processor.process.call_count == 1
+        assert len(aic.enhancers[0].blocks) == 1
 
     def test_irregular_chunks_preserve_sample_order_with_one_chunk_delay(self) -> None:
-        aic = _mock_aic_module()
-        processor = aic.Processor.return_value
-        processor.process.side_effect = lambda samples: samples
-        provider = _make_provider(aic)
+        provider = _make_provider(fake_sdk(lambda samples: samples))
         half = _FRAME_SIZE // 2
 
         first = provider.process(_frame(half, value=100), "s1")
@@ -204,36 +191,33 @@ class TestFrameBuffering:
         assert all(abs(sample - 200) <= 1 for sample in delayed[half:])
 
     def test_stereo_pcm_is_deinterleaved_and_reinterleaved_correctly(self) -> None:
-        aic = _mock_aic_module()
-        processor = aic.Processor.return_value
+        aic = fake_sdk(lambda samples: samples)
         left = np.linspace(-0.5, 0.5, _FRAME_SIZE, dtype=np.float32)
         right = np.linspace(0.5, -0.5, _FRAME_SIZE, dtype=np.float32)
-        expected = np.stack([left, right])
-
-        def identity(samples: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-            assert np.allclose(samples, expected, atol=1 / 32768)
-            return samples
-
-        processor.process.side_effect = identity
         provider = _make_provider(aic, num_channels=2)
-        interleaved = expected.T.reshape(-1)
+        interleaved = np.stack([left, right], axis=1).reshape(-1)
         pcm = bytes(np.clip(interleaved * 32767, -32767, 32767).astype(np.int16).tobytes())
         frame = AudioFrame(pcm, 16000, 2, 2)
 
         result = provider.process(frame, "stereo")
 
-        assert result.data == frame.data
+        # The way back to PCM16 rounds by one step at most.
+        steps = np.frombuffer(result.data, np.int16) - np.frombuffer(frame.data, np.int16)
+        assert np.abs(steps).max() <= 1
+        assert result.metadata["noise_suppressed"]
+        # Each channel has its own enhancer: one keeps the state of one voice.
+        for enhancer, channel in zip(aic.enhancers, (left, right), strict=True):
+            assert np.allclose(enhancer.blocks[0], channel, atol=1 / 16384)
 
     def test_double_chunk_processed_twice(self) -> None:
         """A frame with 2x the chunk size triggers two process() calls."""
-        aic = _mock_aic_module()
-        processor = aic.Processor.return_value
+        aic = fake_sdk()
         provider = _make_provider(aic)
 
         frame = _frame(_FRAME_SIZE * 2, value=100)
         provider.process(frame, "s1")
 
-        assert processor.process.call_count == 2
+        assert len(aic.enhancers[0].blocks) == 2
 
 
 # ---------------------------------------------------------------------------
@@ -243,11 +227,11 @@ class TestFrameBuffering:
 
 class TestConfig:
     def test_default_model(self) -> None:
-        fakes = {"aic_sdk": _mock_aic_module()}
+        fakes = {"aic_sdk": fake_sdk()}
         with patch.dict("sys.modules", fakes):
             dn_mod = load_private_copy("roomkit_providers.pipeline.denoiser.aicoustics", fakes)
 
-            assert dn_mod.AICousticsDenoiserConfig().model == "quail-vf-2.0-l-16khz"
+            assert dn_mod.AICousticsDenoiserConfig().model == "quail-vf-2.3-l-16khz"
 
     @pytest.mark.parametrize(
         ("kwargs", "match"),
@@ -258,39 +242,31 @@ class TestConfig:
         ],
     )
     def test_invalid_config_fails_fast(self, kwargs: dict[str, Any], match: str) -> None:
-        with patch.dict("sys.modules", {"aic_sdk": _mock_aic_module()}):
+        with patch.dict("sys.modules", {"aic_sdk": fake_sdk()}):
             from roomkit_providers.pipeline.denoiser.aicoustics import AICousticsDenoiserConfig
 
             with pytest.raises(ValueError, match=match):
                 AICousticsDenoiserConfig(**kwargs)
 
     def test_config_flows_to_sdk(self) -> None:
-        aic = _mock_aic_module()
+        aic = fake_sdk()
         provider = _make_provider(
             aic,
-            model="quail-2.0-l-16khz",
+            model="quail-ms-l-8khz",
             model_dir="/tmp/custom",
             license_key="test-key-123",
             enhancement_level=0.6,
+            sample_rate=8000,
         )
 
         # Trigger lazy init.
-        provider.process(_frame(_FRAME_SIZE), "s1")
+        provider.process(_frame(80, sample_rate=8000), "s1")
 
-        aic.Model.download.assert_called_once_with("quail-2.0-l-16khz", "/tmp/custom")
-        aic.ProcessorConfig.optimal.assert_called_once_with(
-            "/tmp/models/quail",
-            num_channels=1,
-        )
-        # License key is passed to Processor(), not ProcessorConfig.
-        aic.Processor.assert_called_once_with(
-            "/tmp/models/quail",
-            "test-key-123",
-            aic.ProcessorConfig.optimal.return_value,
-        )
-        # Enhancement level set via context.
-        context = aic.Processor.return_value.context.return_value
-        context.set_parameter.assert_called_once_with("enhancement_level", 0.6)
+        assert aic.downloads == [("quail-ms-l-8khz", "/tmp/custom")]
+        (enhancer,) = aic.enhancers
+        assert enhancer.license_key == "test-key-123"
+        assert (enhancer.config.sample_rate, enhancer.config.block_size) == (8000, 80)
+        assert enhancer.context.parameters == {EnhancerParameter.EnhancementLevel: 0.6}
 
 
 # ---------------------------------------------------------------------------
@@ -299,31 +275,32 @@ class TestConfig:
 
 
 class TestLazyInit:
-    def test_processor_not_created_until_first_process(self) -> None:
+    def test_enhancer_not_created_until_first_process(self) -> None:
         provider = _make_provider()
 
         assert provider._streams == {}
 
         provider.process(_frame(_FRAME_SIZE), "s1")
-        assert provider._streams["s1"].processor is not None
+        assert len(provider._streams["s1"].enhancers) == 1
 
-    def test_ensure_processor_only_creates_once(self) -> None:
-        aic = _mock_aic_module()
+    def test_enhancer_only_created_once(self) -> None:
+        aic = fake_sdk()
         provider = _make_provider(aic)
 
         provider.process(_frame(_FRAME_SIZE), "s1")
         provider.process(_frame(_FRAME_SIZE), "s1")
 
-        aic.Processor.assert_called_once()
+        assert len(aic.enhancers) == 1
 
-    def test_each_stream_gets_its_own_processor(self) -> None:
-        aic = _mock_aic_module()
+    def test_streams_share_the_model_and_not_the_enhancer(self) -> None:
+        aic = fake_sdk()
         provider = _make_provider(aic)
 
         provider.process(_frame(_FRAME_SIZE), "alice")
         provider.process(_frame(_FRAME_SIZE), "bob")
 
-        assert aic.Processor.call_count == 2
+        assert len(aic.enhancers) == 2
+        assert len(aic.downloads) == 1
         assert set(provider._streams) == {"alice", "bob"}
 
 
@@ -355,19 +332,19 @@ class TestLifecycle:
         provider.reset("s1")
         assert "s1" not in provider._streams
 
-    def test_reset_recreates_processor(self) -> None:
-        aic = _mock_aic_module()
+    def test_reset_recreates_enhancer(self) -> None:
+        aic = fake_sdk()
         provider = _make_provider(aic)
 
         # Initialize.
         provider.process(_frame(_FRAME_SIZE), "s1")
-        assert provider._streams["s1"].processor is not None
+        assert len(provider._streams["s1"].enhancers) == 1
 
         provider.reset("s1")
-        # The next frame builds a fresh processor, clearing the model's
+        # The next frame builds a fresh enhancer, clearing the model's
         # recurrent state.
         provider.process(_frame(_FRAME_SIZE), "s1")
-        assert aic.Processor.call_count == 2
+        assert len(aic.enhancers) == 2
 
     def test_reset_leaves_other_streams_alone(self) -> None:
         provider = _make_provider()
@@ -400,25 +377,25 @@ class TestLifecycle:
         provider = _make_provider()
         provider.reset("s1")  # Must not raise.
 
-    def test_process_after_close_does_not_recreate_processor(self) -> None:
-        aic = _mock_aic_module()
+    def test_process_after_close_does_not_recreate_enhancer(self) -> None:
+        aic = fake_sdk()
         provider = _make_provider(aic)
         provider.close()
         frame = _frame()
 
         assert provider.process(frame, "s1") is frame
-        aic.Processor.assert_not_called()
+        assert aic.enhancers == []
         assert provider._streams == {}
 
 
 class TestFormatValidation:
-    def test_wrong_sample_rate_is_bypassed_without_processor(self) -> None:
-        aic = _mock_aic_module()
+    def test_wrong_sample_rate_is_bypassed_without_enhancer(self) -> None:
+        aic = fake_sdk()
         provider = _make_provider(aic)
         frame = _frame(sample_rate=24000)
 
         assert provider.process(frame, "s1") is frame
-        aic.Processor.assert_not_called()
+        assert aic.enhancers == []
         assert provider._streams == {}
 
 
@@ -444,7 +421,7 @@ class TestImportError:
 
 class TestEnvLicenseKey:
     def test_defaults_to_env_var(self) -> None:
-        fakes = {"aic_sdk": _mock_aic_module()}
+        fakes = {"aic_sdk": fake_sdk()}
         with patch.dict("sys.modules", fakes):
             dn_mod = load_private_copy("roomkit_providers.pipeline.denoiser.aicoustics", fakes)
 
@@ -453,7 +430,7 @@ class TestEnvLicenseKey:
                 assert cfg._resolved_license_key == "env-key-456"
 
     def test_explicit_key_overrides_env(self) -> None:
-        fakes = {"aic_sdk": _mock_aic_module()}
+        fakes = {"aic_sdk": fake_sdk()}
         with patch.dict("sys.modules", fakes):
             dn_mod = load_private_copy("roomkit_providers.pipeline.denoiser.aicoustics", fakes)
 
@@ -462,7 +439,7 @@ class TestEnvLicenseKey:
                 assert cfg._resolved_license_key == "explicit-key"
 
     def test_empty_when_no_key(self) -> None:
-        fakes = {"aic_sdk": _mock_aic_module()}
+        fakes = {"aic_sdk": fake_sdk()}
         with patch.dict("sys.modules", fakes):
             dn_mod = load_private_copy("roomkit_providers.pipeline.denoiser.aicoustics", fakes)
 

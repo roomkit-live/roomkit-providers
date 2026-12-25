@@ -58,7 +58,10 @@ TESTING = "pyo3/extension-module,testing"
 # words of a URL websockets refuses, held to RoomKit's (InvalidProxy came
 # with websockets 15).
 # The telemetry tests read real in-memory spans and metrics from the optional SDK.
+# aic-sdk lets the denoiser tests hold their fake to its signatures: they
+# create no enhancer, which needs a license.
 TEST_REQUIREMENTS = (
+    "aic-sdk>=4,<5",
     "msgpack>=1.0",
     "websockets>=15",
     "pytest>=8",

@@ -10,6 +10,10 @@ User-visible changes in the Python package and Rust workspace.
   [Nearfield](crates/roomkit-providers-nearfield/README.md), on one CPU
   thread and without a voice sample. Download `nearfield-fast-v2.3.1` or
   `nearfield-best-v2.3` with `roomkit-local-models`.
+- `AICousticsDenoiserProvider` now requires `aic-sdk` 4 and uses the
+  `quail-vf-2.3-l-16khz` model by default. Earlier releases passed the audio
+  through without filtering, because their calls matched no version of the
+  SDK. If you set `model`, choose one published for SDK 4.
 
 ## 0.16.0 — 2026-12-25
 
