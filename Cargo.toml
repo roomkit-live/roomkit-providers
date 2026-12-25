@@ -30,8 +30,8 @@ ptts = { version = "=0.9.0", default-features = false }
 # The participant-side WebRTC peer, its media types and the Opus PCM codec.
 webrtc = { version = "0.21.5", default-features = false, features = ["runtime-tokio", "crypto-ring"] }
 rtc = { version = "0.21.5", default-features = false, features = ["crypto-ring"] }
-# Awaiting oxidezap/whatsapp-rust#2430 to preserve rotation on outbound H.264 frames.
-whatsapp-rust = { git = "https://github.com/sboily/whatsapp-rust", rev = "337c266449d6d490b08125cd000c2686a829231f", default-features = false }
+# Past 0.9.0, for the rotation of outbound H.264 frames (oxidezap/whatsapp-rust#2430).
+whatsapp-rust = { git = "https://github.com/oxidezap/whatsapp-rust", rev = "005ce177895abe118e985b58774acec311fb7407", default-features = false }
 opus = "0.4"
 async-trait = "0.1"
 # Native device I/O for the local microphone and speaker.

@@ -80,7 +80,7 @@ The original SDK required exactly 0.21.1 for `rtc-datachannel`, `rtc-dtls`,
 `rtc-sctp` and `rtc-shared`. That prevented Cargo from resolving the provider
 with newer WebRTC patch versions. [Upstream PR #2406](https://github.com/oxidezap/whatsapp-rust/pull/2406)
 keeps the SDK's 0.21.1 minimum and accepts patch updates below 0.22.
-The workspace pins [the change from PR #2430](https://github.com/oxidezap/whatsapp-rust/pull/2430)
+The workspace pins an upstream revision after 0.9.0. It includes [PR #2430](https://github.com/oxidezap/whatsapp-rust/pull/2430),
 so a direct video relay can preserve portrait and landscape orientation without re-encoding.
 The original experiment above remains a record of the earlier SDK.
 

@@ -4,6 +4,13 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+### Messaging
+
+- WhatsApp Personal uses a newer revision of its Rust client. It fixes the
+  resending of group and private messages, read states after a long time
+  offline and the handling of padded audio packets in calls. Opening a linked
+  device adds a table to its database.
+
 ## 0.14.0 — 2026-12-24
 
 ### Audio processing
