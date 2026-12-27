@@ -48,6 +48,7 @@ pub(crate) trait RealtimeVendor {
     type Provider: RealtimeVoiceProvider;
     const NAME: &'static str;
     const RAW_EVENTS: bool = false;
+    const CONCURRENT_TOOLS: bool = false;
     fn configure(json: &str, keys: Keys) -> Result<Factory<Self::Provider>, String>;
 
     fn signaling(_provider: Arc<Self::Provider>) -> Option<Signaling> {
@@ -58,6 +59,7 @@ pub(crate) trait RealtimeVendor {
 pub(crate) struct RealtimeEntry {
     name: &'static str,
     raw_events: bool,
+    concurrent_tools: bool,
     catalog: fn(bool) -> String,
     configure: Configure,
 }
@@ -67,6 +69,7 @@ impl RealtimeEntry {
         Self {
             name: V::NAME,
             raw_events: V::RAW_EVENTS,
+            concurrent_tools: V::CONCURRENT_TOOLS,
             configure: |json, keys| {
                 let create = V::configure(json, keys)?;
                 let provider = create().map_err(|e| e.to_string())?;
@@ -103,7 +106,7 @@ pub(super) struct Provider {
     name: String,
     model: String,
     full_duplex: bool,
-    capabilities: (bool, bool, bool, bool, bool),
+    capabilities: (bool, bool, bool, bool, bool, bool),
 }
 
 #[pymethods]
@@ -129,6 +132,7 @@ impl Provider {
                     provider.supports_mid_session_reconfigure(),
                     provider.supports_tool_result_images(),
                     entry.raw_events,
+                    entry.concurrent_tools,
                 ),
             })
         })
@@ -166,7 +170,7 @@ impl Provider {
         })
     }
 
-    fn capabilities(&self) -> PyResult<(bool, bool, bool, bool, bool)> {
+    fn capabilities(&self) -> PyResult<(bool, bool, bool, bool, bool, bool)> {
         fork::ensure_unforked()?;
         Ok(self.capabilities)
     }
@@ -260,6 +264,11 @@ impl Session {
 
 #[pymethods]
 impl Session {
+    fn responding(&self) -> PyResult<bool> {
+        let call = self.call()?;
+        Ok(call.provider.is_responding(&call.voice.id))
+    }
+
     fn connect<'py>(&self, py: Python<'py>, options: &str) -> PyResult<Bound<'py, PyAny>> {
         let call = self.call()?;
         let options: ConnectOptions = serde_json::from_str(options).map_err(invalid)?;
@@ -368,9 +377,15 @@ impl Session {
             } else {
                 call.provider.submit_tool_result(&call.voice, &id, &output)
             };
-            answer
-                .await
-                .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))
+            match answer.await {
+                Ok(()) => Ok(None),
+                Err(e) => {
+                    match e.downcast_ref::<roomkit_providers_client::realtime::ToolRoundRefusal>() {
+                        Some(round) => Ok(Some((round.to_string(), round.cancelled.clone()))),
+                        None => Err(Failure::refused(&e.to_string(), call.provider.name())),
+                    }
+                }
+            }
         })
     }
     fn reconfigure<'py>(&self, py: Python<'py>, options: &str) -> PyResult<Bound<'py, PyAny>> {
@@ -414,6 +429,15 @@ impl Session {
         runtime::call(py, &self.name, async move {
             call.provider
                 .send_activity_end(&call.voice)
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))
+        })
+    }
+    fn truncate<'py>(&self, py: Python<'py>, ms: u64) -> PyResult<Bound<'py, PyAny>> {
+        let call = self.call()?;
+        runtime::call(py, &self.name, async move {
+            call.provider
+                .truncate_audio(&call.voice, ms)
                 .await
                 .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))
         })

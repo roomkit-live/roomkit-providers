@@ -1,4 +1,38 @@
 {
+  "roomkit_providers.anam.AnamAvatarProvider": {
+    "__bases__": ["bases", "roomkit.video.avatar.base.AvatarProvider"],
+    "__init__": ["def", "config", "*", "audio_sample_rate=24000", "audio_channels=1", "video_fps=25"],
+    "end_turn": ["def"],
+    "feed_audio": ["def", "pcm_data", "sample_rate=16000"],
+    "flush": ["def"],
+    "fps": ["property"],
+    "is_async": ["property"],
+    "is_started": ["property"],
+    "name": ["property"],
+    "on_video": ["def", "callback"],
+    "start": ["async def", "reference_image", "*", "width=512", "height=512"],
+    "stop": ["async def"]
+  },
+  "roomkit_providers.anam.AnamConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "persona_id=None", "avatar_id=None", "avatar_model=None", "voice_id=None", "llm_id=None", "system_prompt=None", "language_code='en'", "enable_audio_passthrough=False", "timeout=30.0"]
+  },
+  "roomkit_providers.anam.AnamRealtimeProvider": {
+    "__bases__": ["bases", "roomkit.voice.realtime.provider.RealtimeAudioVideoProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "connect": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "input_sample_rate=16000", "output_sample_rate=24000", "server_vad=True", "provider_config=None"],
+    "disconnect": ["async def", "session"],
+    "inject_text": ["async def", "session", "text", "*", "role='user'", "silent=False"],
+    "interrupt": ["async def", "session"],
+    "model_name": ["property"],
+    "name": ["property"],
+    "on_video": ["def", "cb"],
+    "send_audio": ["async def", "session", "audio"],
+    "submit_tool_result": ["async def", "session", "call_id", "result"],
+    "supports_mid_session_reconfigure": ["property"],
+    "supports_tools": ["property"]
+  },
   "roomkit_providers.audio_telemetry.AudioTelemetry": {
     "__init__": ["def", "endpoint", "source", "track", "sample_rate", "offset_ms=0"],
     "close": ["async def"],
@@ -1191,7 +1225,8 @@
     "supports_integrator_delegation": ["property"],
     "supports_mid_session_reconfigure": ["property"],
     "supports_tool_result_images": ["property"],
-    "supports_tools": ["property"]
+    "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
   },
   "roomkit_providers.realtime.deepgram.DeepgramAgentConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
@@ -1226,7 +1261,8 @@
     "supports_integrator_delegation": ["property"],
     "supports_mid_session_reconfigure": ["property"],
     "supports_tool_result_images": ["property"],
-    "supports_tools": ["property"]
+    "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
   },
   "roomkit_providers.realtime.duplex.DuplexAIEngine": {
     "__init__": ["def", "provider", "*", "history_turns=12"],
@@ -1287,7 +1323,8 @@
     "supports_integrator_delegation": ["property"],
     "supports_mid_session_reconfigure": ["property"],
     "supports_tool_result_images": ["property"],
-    "supports_tools": ["property"]
+    "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
   },
   "roomkit_providers.realtime.fish_atd.FishAtd": {
     "__init__": ["def", "port=9300"],
@@ -1330,7 +1367,8 @@
     "supports_integrator_delegation": ["property"],
     "supports_mid_session_reconfigure": ["property"],
     "supports_tool_result_images": ["property"],
-    "supports_tools": ["property"]
+    "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
   },
   "roomkit_providers.realtime.gemini.GeminiLiveConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
@@ -1365,7 +1403,8 @@
     "supports_integrator_delegation": ["property"],
     "supports_mid_session_reconfigure": ["property"],
     "supports_tool_result_images": ["property"],
-    "supports_tools": ["property"]
+    "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
   },
   "roomkit_providers.realtime.meta.MetaRealtimeConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
@@ -1400,7 +1439,8 @@
     "supports_integrator_delegation": ["property"],
     "supports_mid_session_reconfigure": ["property"],
     "supports_tool_result_images": ["property"],
-    "supports_tools": ["property"]
+    "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
   },
   "roomkit_providers.realtime.openai.OpenAIRealtimeConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
@@ -1435,7 +1475,8 @@
     "supports_integrator_delegation": ["property"],
     "supports_mid_session_reconfigure": ["property"],
     "supports_tool_result_images": ["property"],
-    "supports_tools": ["property"]
+    "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
   },
   "roomkit_providers.realtime.openai_live.HostedReasoning": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
@@ -1483,7 +1524,44 @@
     "supports_integrator_delegation": ["property"],
     "supports_mid_session_reconfigure": ["property"],
     "supports_tool_result_images": ["property"],
-    "supports_tools": ["property"]
+    "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
+  },
+  "roomkit_providers.realtime.personaplex.PersonaPlexConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "server_url='wss://localhost:8998/api/chat'", "default_voice_prompt='NATF2.pt'", "response_end_timeout=1.0", "seed=-1"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.realtime.personaplex.PersonaPlexRealtimeProvider": {
+    "__bases__": ["bases", "roomkit.voice.realtime.provider.RealtimeVoiceProvider"],
+    "__init__": ["def", "config"],
+    "available_models": ["classmethod"],
+    "available_voices": ["classmethod"],
+    "close": ["async def"],
+    "connect": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "input_sample_rate=16000", "output_sample_rate=24000", "server_vad=True", "provider_config=None"],
+    "disconnect": ["async def", "session"],
+    "full_duplex": ["property"],
+    "inject_image": ["async def", "session", "image_data", "mime_type='image/png'", "*", "prompt=''", "silent=False"],
+    "inject_text": ["async def", "session", "text", "*", "role='user'", "silent=False"],
+    "interrupt": ["async def", "session"],
+    "is_responding": ["def", "session_id"],
+    "list_voices": ["async def"],
+    "model_name": ["property"],
+    "name": ["property"],
+    "reconfigure": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "provider_config=None"],
+    "send_activity_end": ["async def", "session"],
+    "send_activity_start": ["async def", "session"],
+    "send_audio": ["async def", "session", "audio"],
+    "send_event": ["async def", "session", "event"],
+    "submit_delegation_output": ["async def", "session", "delegation_id", "text", "*", "spoken"],
+    "submit_tool_error": ["async def", "session", "call_id", "result"],
+    "submit_tool_parts": ["async def", "session", "call_id", "parts"],
+    "submit_tool_result": ["async def", "session", "call_id", "result"],
+    "supports_integrator_delegation": ["property"],
+    "supports_mid_session_reconfigure": ["property"],
+    "supports_tool_result_images": ["property"],
+    "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
   },
   "roomkit_providers.realtime.qwen.QwenLiveConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
@@ -1518,7 +1596,44 @@
     "supports_integrator_delegation": ["property"],
     "supports_mid_session_reconfigure": ["property"],
     "supports_tool_result_images": ["property"],
-    "supports_tools": ["property"]
+    "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
+  },
+  "roomkit_providers.realtime.rime.RimeRealtimeConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "voice_id='astra'", "websocket_url='wss://prism.api.rime.ai/v1/realtime'", "timeout_s=10.0", "interrupt_response=True", "eagerness='auto'", "end_of_turn_timeout_ms=5000"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.realtime.rime.RimeRealtimeProvider": {
+    "__bases__": ["bases", "roomkit.voice.realtime.provider.RealtimeVoiceProvider"],
+    "__init__": ["def", "config"],
+    "available_models": ["classmethod"],
+    "available_voices": ["classmethod"],
+    "close": ["async def"],
+    "connect": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "input_sample_rate=16000", "output_sample_rate=24000", "server_vad=True", "provider_config=None"],
+    "disconnect": ["async def", "session"],
+    "full_duplex": ["property"],
+    "inject_image": ["async def", "session", "image_data", "mime_type='image/png'", "*", "prompt=''", "silent=False"],
+    "inject_text": ["async def", "session", "text", "*", "role='user'", "silent=False"],
+    "interrupt": ["async def", "session"],
+    "is_responding": ["def", "session_id"],
+    "list_voices": ["async def"],
+    "model_name": ["property"],
+    "name": ["property"],
+    "reconfigure": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "provider_config=None"],
+    "send_activity_end": ["async def", "session"],
+    "send_activity_start": ["async def", "session"],
+    "send_audio": ["async def", "session", "audio"],
+    "send_event": ["async def", "session", "event"],
+    "submit_delegation_output": ["async def", "session", "delegation_id", "text", "*", "spoken"],
+    "submit_tool_error": ["async def", "session", "call_id", "result"],
+    "submit_tool_parts": ["async def", "session", "call_id", "parts"],
+    "submit_tool_result": ["async def", "session", "call_id", "result"],
+    "supports_integrator_delegation": ["property"],
+    "supports_mid_session_reconfigure": ["property"],
+    "supports_tool_result_images": ["property"],
+    "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
   },
   "roomkit_providers.realtime.soniox.SonioxOmnioConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
@@ -1555,6 +1670,7 @@
     "supports_mid_session_reconfigure": ["property"],
     "supports_tool_result_images": ["property"],
     "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"],
     "user_event": ["async def", "session", "content"]
   },
   "roomkit_providers.realtime.xai.XAIRealtimeConfig": {
@@ -1590,7 +1706,8 @@
     "supports_integrator_delegation": ["property"],
     "supports_mid_session_reconfigure": ["property"],
     "supports_tool_result_images": ["property"],
-    "supports_tools": ["property"]
+    "supports_tools": ["property"],
+    "truncate_audio": ["async def", "session", "audio_end_ms"]
   },
   "roomkit_providers.sms.extract_sms_meta": {
     "__call__": ["def", "provider", "payload"]

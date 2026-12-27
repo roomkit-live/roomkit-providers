@@ -18,6 +18,10 @@ pub trait Protocol<S: Transport = Socket>: Send + 'static {
     fn leaving(&self) -> bool {
         false
     }
+    /// The service's terminal cause, reported only once the session id is free.
+    fn terminal_error(&self) -> Option<(String, String)> {
+        None
+    }
     /// Finalize work interrupted by the loss of an active socket. Called once
     /// before attempting recovery, so the next socket can use the final state.
     fn cut(&mut self) -> Vec<Event> {

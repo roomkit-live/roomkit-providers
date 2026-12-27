@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.22.0
+python -m pip install roomkit-providers==0.23.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -592,6 +592,53 @@ keeps the call open during the lookup. For a caller-owned WebRTC peer,
 install RoomKit 0.126.0 or newer. Authorize the caller and requested media
 before passing a `WebRTCOffer` to `await provider.negotiate_webrtc(offer)`.
 The caller exchanges media directly with the service.
+
+## Prism, PersonaPlex and Anam
+
+Install `roomkit-providers>=0.23.0`. The Prism and PersonaPlex clients
+share the Rust realtime session manager.
+
+```python
+import os
+from roomkit_providers.realtime.rime import RimeRealtimeConfig, RimeRealtimeProvider
+from roomkit_providers.realtime.personaplex import PersonaPlexConfig, PersonaPlexRealtimeProvider
+
+prism = RimeRealtimeProvider(RimeRealtimeConfig(api_key=os.environ["RIME_API_KEY"]))
+speech = PersonaPlexRealtimeProvider(PersonaPlexConfig(server_url=os.environ["PERSONAPLEX_URL"]))
+```
+
+Prism owns turn detection. Use 16 kHz input and 24 kHz output. Keep
+`server_vad=True`. Typed turns wait for readiness. If an acknowledgement
+is lost, the outcome is unknown. Avoid automatically replaying the turn.
+Catch `roomkit.providers.ai.ProviderError` for rejected connection options,
+live changes and tool results. Closing during setup fails the pending connection.
+After disconnect, microphone writes on the old session are ignored, including
+when another session reuses its ID.
+
+
+PersonaPlex accepts 16 or 24 kHz input and delivers 24 kHz audio. Its native
+Opus codec replaces the Python `sphn` dependency. Set the prompt and voice
+at connection time. Use a trusted certificate for remote endpoints. A
+plain WebSocket works on loopback. Avoid logging the URL with its prompt.
+
+For Anam install `roomkit-providers[anam]>=0.23.0`. This optional Python
+adapter uses the official SDK for WebRTC.
+It forwards user speech boundaries, incremental captions and assembled final
+messages. Use 48 kHz playback for WebRTC audio. The adapters work with Anam
+0.12 and 0.17. New applications should install the current SDK. Daily and WHIP
+egress use separate server-side flows outside this adapter.
+
+```python
+import os
+from roomkit_providers.anam import AnamConfig, AnamRealtimeProvider
+
+avatar = AnamRealtimeProvider(AnamConfig(
+    api_key=os.environ["ANAM_API_KEY"], persona_id=os.environ["ANAM_PERSONA_ID"]
+))
+```
+
+Use `AnamRealtimeProvider` on a realtime audio-video channel. To animate
+existing speech, use `AnamAvatarProvider` with the audio-video bridge.
 
 ## Deepgram Voice Agent and ElevenLabs Agents
 

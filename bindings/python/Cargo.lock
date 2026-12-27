@@ -6697,6 +6697,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-personaplex"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "bytes",
+ "futures-util",
+ "ogg",
+ "opus",
+ "roomkit",
+ "roomkit-providers-client",
+ "roomkit-realtime",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "url",
+]
+
+[[package]]
 name = "roomkit-providers-phonon"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -6756,7 +6774,7 @@ dependencies = [
 
 [[package]]
 name = "roomkit-providers-python"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "futures-core",
  "futures-util",
@@ -6797,6 +6815,7 @@ dependencies = [
  "roomkit-providers-ollama",
  "roomkit-providers-openai",
  "roomkit-providers-opentelemetry",
+ "roomkit-providers-personaplex",
  "roomkit-providers-phonon",
  "roomkit-providers-pocket-tts",
  "roomkit-providers-polargrid",
@@ -6864,8 +6883,10 @@ dependencies = [
  "hound",
  "roomkit",
  "roomkit-ai",
+ "roomkit-core",
  "roomkit-providers-client",
  "roomkit-providers-speech",
+ "roomkit-realtime",
  "serde",
  "serde_json",
  "tokio",

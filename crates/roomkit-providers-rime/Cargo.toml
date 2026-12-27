@@ -12,6 +12,8 @@ publish.workspace = true
 roomkit-providers-speech = { path = "../roomkit-providers-speech", features = ["remote"] }
 uuid = { workspace = true, features = ["v4"] }
 roomkit.workspace = true
+roomkit-realtime.workspace = true
+roomkit-core.workspace = true
 roomkit-ai.workspace = true
 hound.workspace = true
 roomkit-providers-client = { workspace = true, features = ["realtime"] }
@@ -20,7 +22,7 @@ bytes.workspace = true
 futures-util.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-tokio = { workspace = true, features = ["macros", "time"] }
+tokio = { workspace = true, features = ["macros", "sync", "time"] }
 tokio-tungstenite.workspace = true
 
 [dev-dependencies]

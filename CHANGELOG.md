@@ -2,6 +2,24 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.23.0 — 2026-12-27
+
+### Realtime voice and avatars
+
+- Rust and Python now support Rime Prism with continuous microphone input,
+  acknowledged typed turns, tool round trips and playback truncation.
+- The native PersonaPlex client streams Ogg Opus to a self-hosted server and
+  finalizes captions after silence. Python applications can drop sphn.
+- Install `roomkit-providers[anam]` for the Python WebRTC session and avatar
+  adapters. Concurrent calls retain their individual microphone sample rates.
+  Planar and interleaved stereo input now select the same channel.
+  Anam also forwards user speech boundaries and transcripts, and waits for
+  the SDK to send an interruption. Both SDK 0.12 and 0.17 were tested offline.
+- The original Python clients remain available through the SDK's deprecated
+  imports during migration. New applications should use the public
+  `roomkit_providers.realtime.rime`, `roomkit_providers.realtime.personaplex`
+  and `roomkit_providers.anam` modules.
+
 ## 0.22.0 — 2026-12-27
 
 ### Hosted voice agents

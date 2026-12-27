@@ -1,4 +1,18 @@
 {
+  "roomkit_providers.anam": [
+    "AnamAvatarProvider",
+    "AnamConfig",
+    "AnamRealtimeProvider"
+  ],
+  "roomkit_providers.anam.avatar": [
+    "AnamAvatarProvider"
+  ],
+  "roomkit_providers.anam.config": [
+    "AnamConfig"
+  ],
+  "roomkit_providers.anam.realtime": [
+    "AnamRealtimeProvider"
+  ],
   "roomkit_providers.audio_telemetry": [
     "AudioTelemetry"
   ],
@@ -346,9 +360,17 @@
     "OpenAILiveConfig",
     "OpenAILiveProvider"
   ],
+  "roomkit_providers.realtime.personaplex": [
+    "PersonaPlexConfig",
+    "PersonaPlexRealtimeProvider"
+  ],
   "roomkit_providers.realtime.qwen": [
     "QwenLiveConfig",
     "QwenLiveProvider"
+  ],
+  "roomkit_providers.realtime.rime": [
+    "RimeRealtimeConfig",
+    "RimeRealtimeProvider"
   ],
   "roomkit_providers.realtime.soniox": [
     "SonioxOmnioConfig",

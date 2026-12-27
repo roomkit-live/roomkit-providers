@@ -1,7 +1,7 @@
 [package]
 name = "roomkit-providers-python"
 description = "Optional Python bindings for the RoomKit model providers"
-version = "0.22.0"
+version = "0.23.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
@@ -42,6 +42,7 @@ roomkit-providers-azure = { path = "../../crates/roomkit-providers-azure" }
 roomkit-providers-fluxions = { path = "../../crates/roomkit-providers-fluxions" }
 roomkit-providers-grok = { path = "../../crates/roomkit-providers-grok" }
 roomkit-providers-rime = { path = "../../crates/roomkit-providers-rime" }
+roomkit-providers-personaplex = { path = "../../crates/roomkit-providers-personaplex" }
 roomkit-providers-gradium = { path = "../../crates/roomkit-providers-gradium" }
 roomkit-providers-inworld = { path = "../../crates/roomkit-providers-inworld" }
 roomkit-providers-bedrock = { path = "../../crates/roomkit-providers-bedrock" }

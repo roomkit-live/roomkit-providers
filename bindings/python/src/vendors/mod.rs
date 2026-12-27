@@ -89,12 +89,14 @@ mod openai_vision;
 mod openrouter;
 mod openrouter_image;
 mod parakeet_stt;
+mod personaplex_realtime;
 mod phonon_tts;
 mod pocket_tts;
 mod polargrid;
 mod qwen;
 mod qwen_realtime;
 mod relay_buzz;
+mod rime_realtime;
 mod rime_stt;
 mod rime_tts;
 mod sendgrid_email;
@@ -260,6 +262,8 @@ pub(crate) static REALTIME_VENDORS: &[RealtimeEntry] = &[
     RealtimeEntry::of::<bedrock_realtime::Bedrock>(),
     RealtimeEntry::of::<deepgram_realtime::Deepgram>(),
     RealtimeEntry::of::<elevenlabs_realtime::ElevenLabs>(),
+    RealtimeEntry::of::<rime_realtime::Rime>(),
+    RealtimeEntry::of::<personaplex_realtime::PersonaPlex>(),
     RealtimeEntry::of::<fish_audio_realtime::FishAudio>(),
     RealtimeEntry::of::<soniox_realtime::Soniox>(),
     RealtimeEntry::of::<gemini_realtime::Gemini>(),

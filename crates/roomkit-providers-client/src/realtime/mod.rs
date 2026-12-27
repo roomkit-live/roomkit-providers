@@ -27,6 +27,23 @@ fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// A refused tool output can also invalidate other calls in the same response.
+/// Bindings must retire these IDs before returning control to a caller that
+/// might submit another result before its event loop processes cancellation.
+#[derive(Debug)]
+pub struct ToolRoundRefusal {
+    /// Service error code without any user-supplied message or tool data.
+    pub code: String,
+    /// Calls still unanswered when the service refused the output.
+    pub cancelled: Vec<String>,
+}
+impl std::fmt::Display for ToolRoundRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Tool output refused ({})", self.code)
+    }
+}
+impl std::error::Error for ToolRoundRefusal {}
+
 /// Read the arguments and completion status of a Realtime function item.
 pub fn function_arguments(item: &Value) -> RealtimeToolArguments {
     let raw = &item["arguments"];

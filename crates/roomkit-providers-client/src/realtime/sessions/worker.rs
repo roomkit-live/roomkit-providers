@@ -49,7 +49,11 @@ impl<A: Send> Worker<A> {
                 // An unwinding callback can bypass the normal drain.
                 c.detach();
                 if c.end_once() {
-                    callbacks.error(&c.session, code, &message);
+                    if let Some((reason, detail)) = protocol.terminal_error() {
+                        callbacks.error(&c.session, &reason, &detail);
+                    } else {
+                        callbacks.error(&c.session, code, &message);
+                    }
                 }
             } else if *self.closing.borrow() {
                 let finish = IN_CALLBACK.scope((), async {

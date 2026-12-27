@@ -5,11 +5,11 @@ from __future__ import annotations
 import asyncio
 import json
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 import roomkit.voice.realtime as realtime
-from roomkit.providers.ai import AIImagePart, AITextPart, CutArguments, ModelInfo
+from roomkit.providers.ai import AIImagePart, AITextPart, CutArguments, ModelInfo, ProviderError
 from roomkit.voice import VoiceInfo, VoiceSession, VoiceSessionState
 from roomkit.voice.realtime import RealtimeVoiceProvider, VoiceInjectionResult
 
@@ -25,6 +25,7 @@ class _Call:
     native: _native._RealtimeSession
     receiver: asyncio.Task[Any] | None = None
     responding: bool = False
+    tools: set[asyncio.Task[Any]] = field(default_factory=set)
 
 
 class Provider[C: Config](RealtimeVoiceProvider):
@@ -46,9 +47,15 @@ class Provider[C: Config](RealtimeVoiceProvider):
         secrets = {name: getattr(config, name) for name in secret_members(own)}
         self._factory = _native._RealtimeProvider(own._vendor, config.model_dump_json(), secrets)
         self._name, self._model, self._full_duplex = self._factory.info()
-        self._integrator, self._tools, self._reconfigure, self._images, self._raw_events = (
-            self._factory.capabilities()
-        )
+        (
+            self._integrator,
+            self._tools,
+            self._reconfigure,
+            self._images,
+            self._raw_events,
+            self._concurrent_tools,
+        ) = self._factory.capabilities()
+        self._draining: dict[asyncio.Event, set[asyncio.Task[Any] | None]] = {}
         self._calls: dict[str, _Call] = {}
 
     @property
@@ -99,7 +106,7 @@ class Provider[C: Config](RealtimeVoiceProvider):
 
     def is_responding(self, session_id: str) -> bool:
         call = self._calls.get(session_id)
-        return call is not None and call.responding
+        return call is not None and (call.responding or call.native.responding())
 
     async def connect(
         self,
@@ -168,8 +175,9 @@ class Provider[C: Config](RealtimeVoiceProvider):
                     await self._fire(self._delegation_callbacks, session, *args, label=kind)
                 elif kind == "tool":
                     cid, name, data, cut = args
-                    self._book_tool_call(session, cid)
-                    await self._fire(
+                    if not self._book_tool_call(session, cid):
+                        continue
+                    notify = self._fire(
                         self._tool_call_callbacks,
                         session,
                         cid,
@@ -177,6 +185,13 @@ class Provider[C: Config](RealtimeVoiceProvider):
                         CutArguments(data) if cut else data,
                         label="tool_call",
                     )
+                    if self._concurrent_tools:
+                        # A tool may need a later event on this same connection.
+                        task = self._session_task(notify, name=f"tool:{session.id}")
+                        call.tools.add(task)
+                        task.add_done_callback(call.tools.discard)
+                    else:
+                        await notify
                 elif kind == "cancelled":
                     await self._abandon_open_tool_calls(session, args[0])
                 elif kind == "audio":
@@ -305,7 +320,17 @@ class Provider[C: Config](RealtimeVoiceProvider):
             if not answerable:
                 return
             with failing_as_roomkit():
-                await call.native.result(call_id, result, is_error)
+                rejected = await call.native.result(call_id, result, is_error)
+            if rejected is not None:
+                message, cancelled = rejected
+                if self._current(session) is call:
+                    await self._abandon_open_tool_calls(session, cancelled)
+                raise ProviderError(message, provider=self.name)
+
+    async def truncate_audio(self, session: VoiceSession, audio_end_ms: int) -> None:
+        if call := self._current(session):
+            with failing_as_roomkit():
+                await call.native.truncate(max(0, audio_end_ms))
 
     async def interrupt(self, session: VoiceSession) -> None:
         if self.full_duplex:
@@ -346,7 +371,20 @@ class Provider[C: Config](RealtimeVoiceProvider):
         if call is None:
             return
         del self._calls[session.id]
+        drained = asyncio.Event()
+        self._draining[drained] = {asyncio.current_task(), call.receiver, *call.tools}
+        try:
+            await self._finish_call(call)
+        finally:
+            drained.set()
+            del self._draining[drained]
+
+    async def _finish_call(self, call: _Call) -> None:
+        session = call.session
         abandoned = self._take_tool_calls(session)
+        tools = [task for task in call.tools if task is not asyncio.current_task()]
+        for tool in tools:
+            tool.cancel()
         session.state = VoiceSessionState.ENDED
         task = call.receiver
         if task and task is not asyncio.current_task():
@@ -365,11 +403,17 @@ class Provider[C: Config](RealtimeVoiceProvider):
             if task and task is not asyncio.current_task():
                 with suppress(asyncio.CancelledError):
                     await task
+            if tools:
+                await asyncio.gather(*tools, return_exceptions=True)
             await self._abandon_tool_calls(session, list(abandoned))
 
     async def close(self) -> None:
         for call in list(self._calls.values()):
             await self.disconnect(call.session)
+        # Another task may have detached a session and still be notifying tools.
+        if not any(asyncio.current_task() in tasks for tasks in self._draining.values()):
+            for drained in list(self._draining):
+                await drained.wait()
 
 
 class SymmetricPCMProvider[C: Config](Provider[C]):

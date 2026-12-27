@@ -41,3 +41,18 @@ Closing a stream cancels that turn. Closing the provider cancels all
 active turns. The public voice catalogue is fetched without credentials.
 
 Python exposes both types in `roomkit_providers.tts.rime`.
+
+## Prism conversations
+
+```rust
+use roomkit_providers_rime::{RimeRealtimeConfig, RimeRealtimeProvider};
+
+let config = RimeRealtimeConfig::new(std::env::var("RIME_API_KEY")?);
+let agent = RimeRealtimeProvider::new(config)?;
+```
+
+Use the realtime voice channel with server VAD, 16 kHz microphone input and
+24 kHz playback. The client fills missing microphone frames with silence.
+Choose eagerness and the turn timeout before connecting. Voice, instructions,
+tools and interruption settings can change during a call. A tool round
+continues after the response ends and all outputs are acknowledged.

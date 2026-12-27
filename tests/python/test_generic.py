@@ -105,6 +105,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/realtime/_duplex_compat.py",
     "python/roomkit_providers/realtime/_duplex_dialogue.py",
     "python/roomkit_providers/realtime/_provider.py",
+    "python/roomkit_providers/realtime/_url_refusal.py",
     "bindings/python/src/realtime.rs",
     "bindings/python/src/realtime/notifications.rs",
     "bindings/python/src/realtime/parts.rs",

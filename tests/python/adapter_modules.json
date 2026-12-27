@@ -1,4 +1,10 @@
 [
+  "anam/__init__.py",
+  "anam/_audio_sender.py",
+  "anam/_convert.py",
+  "anam/avatar.py",
+  "anam/config.py",
+  "anam/realtime.py",
   "classifiers/_borrowed_gemini.py",
   "classifiers/_borrowed_openai.py",
   "classifiers/_borrowed_typesafe.py",
