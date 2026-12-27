@@ -1,4 +1,6 @@
-//! Deepgram speech recognition on RoomKit's STT interface (RFC §12.2).
+//! Deepgram speech recognition and Voice Agent for RoomKit.
+pub mod agent;
+pub use agent::{DeepgramAgentConfig, DeepgramAgentProvider};
 mod audio;
 mod config;
 mod flux;

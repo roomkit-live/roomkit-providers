@@ -270,6 +270,7 @@ SPECIALIZED_PROVIDERS = {
     "StreamingProvider": "stt",
     "RecordingProvider": "stt",
     "LocalStreamingProvider": "stt",
+    "SymmetricPCMProvider": "realtime",
     "InteractiveProvider": "realtime",
     "DirectProvider": "realtime",
     "HttpProvider": "llm",

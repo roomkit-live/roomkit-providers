@@ -41,9 +41,11 @@ mod bot_discord;
 mod botapi_telegram;
 mod botframework_teams;
 mod cerebras;
+mod deepgram_realtime;
 mod deepgram_stt;
 mod deepseek;
 mod elasticemail_email;
+mod elevenlabs_realtime;
 mod elevenlabs_tts;
 mod facebook_messenger;
 mod fish_audio_realtime;
@@ -256,6 +258,8 @@ pub(crate) static CLASSIFIERS: &[Entry] = &[
 /// Factories for speech-to-speech sessions.
 pub(crate) static REALTIME_VENDORS: &[RealtimeEntry] = &[
     RealtimeEntry::of::<bedrock_realtime::Bedrock>(),
+    RealtimeEntry::of::<deepgram_realtime::Deepgram>(),
+    RealtimeEntry::of::<elevenlabs_realtime::ElevenLabs>(),
     RealtimeEntry::of::<fish_audio_realtime::FishAudio>(),
     RealtimeEntry::of::<soniox_realtime::Soniox>(),
     RealtimeEntry::of::<gemini_realtime::Gemini>(),

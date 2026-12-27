@@ -1,0 +1,735 @@
+[
+  {
+    "id": "aura-2-thalia-en",
+    "name": "thalia",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Clear, confident, energetic, enthusiastic"
+  },
+  {
+    "id": "aura-2-andromeda-en",
+    "name": "andromeda",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Casual, expressive, comfortable"
+  },
+  {
+    "id": "aura-2-helena-en",
+    "name": "helena",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Caring, natural, positive, friendly, raspy"
+  },
+  {
+    "id": "aura-2-apollo-en",
+    "name": "apollo",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Confident, comfortable, casual"
+  },
+  {
+    "id": "aura-2-arcas-en",
+    "name": "arcas",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Natural, smooth, clear, comfortable"
+  },
+  {
+    "id": "aura-2-aries-en",
+    "name": "aries",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Warm, energetic, caring"
+  },
+  {
+    "id": "aura-2-amalthea-en",
+    "name": "amalthea",
+    "language": "en-ph",
+    "gender": "female",
+    "description": "Engaging, natural, cheerful"
+  },
+  {
+    "id": "aura-2-asteria-en",
+    "name": "asteria",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Clear, confident, knowledgeable, energetic"
+  },
+  {
+    "id": "aura-2-athena-en",
+    "name": "athena",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Calm, smooth, professional"
+  },
+  {
+    "id": "aura-2-atlas-en",
+    "name": "atlas",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Enthusiastic, confident, approachable, friendly"
+  },
+  {
+    "id": "aura-2-aurora-en",
+    "name": "aurora",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Cheerful, expressive, energetic"
+  },
+  {
+    "id": "aura-2-callista-en",
+    "name": "callista",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Clear, energetic, professional, smooth"
+  },
+  {
+    "id": "aura-2-cora-en",
+    "name": "cora",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Smooth, melodic, caring"
+  },
+  {
+    "id": "aura-2-cordelia-en",
+    "name": "cordelia",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Approachable, warm, polite"
+  },
+  {
+    "id": "aura-2-delia-en",
+    "name": "delia",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Casual, friendly, cheerful, breathy"
+  },
+  {
+    "id": "aura-2-draco-en",
+    "name": "draco",
+    "language": "en-gb",
+    "gender": "male",
+    "description": "Warm, approachable, trustworthy, baritone"
+  },
+  {
+    "id": "aura-2-electra-en",
+    "name": "electra",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Professional, engaging, knowledgeable"
+  },
+  {
+    "id": "aura-2-harmonia-en",
+    "name": "harmonia",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Empathetic, clear, calm, confident"
+  },
+  {
+    "id": "aura-2-hera-en",
+    "name": "hera",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Smooth, warm, professional"
+  },
+  {
+    "id": "aura-2-hermes-en",
+    "name": "hermes",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Expressive, engaging, professional"
+  },
+  {
+    "id": "aura-2-hyperion-en",
+    "name": "hyperion",
+    "language": "en-au",
+    "gender": "male",
+    "description": "Caring, warm, empathetic"
+  },
+  {
+    "id": "aura-2-iris-en",
+    "name": "iris",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Cheerful, positive, approachable"
+  },
+  {
+    "id": "aura-2-janus-en",
+    "name": "janus",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Southern, smooth, trustworthy"
+  },
+  {
+    "id": "aura-2-juno-en",
+    "name": "juno",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Natural, engaging, melodic, breathy"
+  },
+  {
+    "id": "aura-2-jupiter-en",
+    "name": "jupiter",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Expressive, knowledgeable, baritone"
+  },
+  {
+    "id": "aura-2-luna-en",
+    "name": "luna",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Friendly, natural, engaging"
+  },
+  {
+    "id": "aura-2-mars-en",
+    "name": "mars",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Smooth, patient, trustworthy, baritone"
+  },
+  {
+    "id": "aura-2-minerva-en",
+    "name": "minerva",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Positive, friendly, natural"
+  },
+  {
+    "id": "aura-2-neptune-en",
+    "name": "neptune",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Professional, patient, polite"
+  },
+  {
+    "id": "aura-2-odysseus-en",
+    "name": "odysseus",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Calm, smooth, comfortable, professional"
+  },
+  {
+    "id": "aura-2-ophelia-en",
+    "name": "ophelia",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Expressive, enthusiastic, cheerful"
+  },
+  {
+    "id": "aura-2-orion-en",
+    "name": "orion",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Approachable, comfortable, calm, polite"
+  },
+  {
+    "id": "aura-2-orpheus-en",
+    "name": "orpheus",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Professional, clear, confident, trustworthy"
+  },
+  {
+    "id": "aura-2-pandora-en",
+    "name": "pandora",
+    "language": "en-gb",
+    "gender": "female",
+    "description": "Smooth, calm, melodic, breathy"
+  },
+  {
+    "id": "aura-2-phoebe-en",
+    "name": "phoebe",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Energetic, warm, casual"
+  },
+  {
+    "id": "aura-2-pluto-en",
+    "name": "pluto",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Smooth, calm, empathetic, baritone"
+  },
+  {
+    "id": "aura-2-saturn-en",
+    "name": "saturn",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Knowledgeable, confident, baritone"
+  },
+  {
+    "id": "aura-2-selene-en",
+    "name": "selene",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Expressive, engaging, energetic"
+  },
+  {
+    "id": "aura-2-theia-en",
+    "name": "theia",
+    "language": "en-au",
+    "gender": "female",
+    "description": "Expressive, polite, sincere"
+  },
+  {
+    "id": "aura-2-vesta-en",
+    "name": "vesta",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Natural, expressive, patient, empathetic"
+  },
+  {
+    "id": "aura-2-zeus-en",
+    "name": "zeus",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Deep, trustworthy, smooth"
+  },
+  {
+    "id": "aura-2-celeste-es",
+    "name": "celeste",
+    "language": "es-co",
+    "gender": "female",
+    "description": "Clear, energetic, positive, friendly"
+  },
+  {
+    "id": "aura-2-estrella-es",
+    "name": "estrella",
+    "language": "es-mx",
+    "gender": "female",
+    "description": "Approachable, natural, calm, comfortable"
+  },
+  {
+    "id": "aura-2-nestor-es",
+    "name": "nestor",
+    "language": "es-es",
+    "gender": "male",
+    "description": "Calm, professional, approachable, clear"
+  },
+  {
+    "id": "aura-2-sirio-es",
+    "name": "sirio",
+    "language": "es-mx",
+    "gender": "male",
+    "description": "Calm, professional, comfortable, baritone"
+  },
+  {
+    "id": "aura-2-carina-es",
+    "name": "carina",
+    "language": "es-es",
+    "gender": "female",
+    "description": "Professional, raspy, energetic, breathy"
+  },
+  {
+    "id": "aura-2-alvaro-es",
+    "name": "alvaro",
+    "language": "es-es",
+    "gender": "male",
+    "description": "Calm, professional, clear, knowledgeable"
+  },
+  {
+    "id": "aura-2-diana-es",
+    "name": "diana",
+    "language": "es-es",
+    "gender": "female",
+    "description": "Professional, confident, expressive, polite"
+  },
+  {
+    "id": "aura-2-aquila-es",
+    "name": "aquila",
+    "language": "es-419",
+    "gender": "male",
+    "description": "Expressive, enthusiastic, confident, casual"
+  },
+  {
+    "id": "aura-2-selena-es",
+    "name": "selena",
+    "language": "es-419",
+    "gender": "female",
+    "description": "Approachable, casual, friendly, calm"
+  },
+  {
+    "id": "aura-2-javier-es",
+    "name": "javier",
+    "language": "es-mx",
+    "gender": "male",
+    "description": "Approachable, professional, friendly, calm"
+  },
+  {
+    "id": "aura-2-agustina-es",
+    "name": "agustina",
+    "language": "es-es",
+    "gender": "female",
+    "description": "Calm, clear, expressive, knowledgeable"
+  },
+  {
+    "id": "aura-2-antonia-es",
+    "name": "antonia",
+    "language": "es-ar",
+    "gender": "female",
+    "description": "Approachable, enthusiastic, friendly, natural"
+  },
+  {
+    "id": "aura-2-gloria-es",
+    "name": "gloria",
+    "language": "es-co",
+    "gender": "female",
+    "description": "Casual, clear, expressive, natural, smooth"
+  },
+  {
+    "id": "aura-2-luciano-es",
+    "name": "luciano",
+    "language": "es-mx",
+    "gender": "male",
+    "description": "Charismatic, cheerful, energetic, expressive"
+  },
+  {
+    "id": "aura-2-olivia-es",
+    "name": "olivia",
+    "language": "es-mx",
+    "gender": "female",
+    "description": "Breathy, calm, casual, expressive, warm"
+  },
+  {
+    "id": "aura-2-silvia-es",
+    "name": "silvia",
+    "language": "es-es",
+    "gender": "female",
+    "description": "Charismatic, clear, expressive, natural, warm"
+  },
+  {
+    "id": "aura-2-valerio-es",
+    "name": "valerio",
+    "language": "es-mx",
+    "gender": "male",
+    "description": "Deep, knowledgeable, natural, polite"
+  },
+  {
+    "id": "aura-2-rhea-nl",
+    "name": "rhea",
+    "language": "nl-nl",
+    "gender": "female",
+    "description": "Caring, knowledgeable, positive, smooth, warm"
+  },
+  {
+    "id": "aura-2-sander-nl",
+    "name": "sander",
+    "language": "nl-nl",
+    "gender": "male",
+    "description": "Calm, clear, deep, professional, smooth"
+  },
+  {
+    "id": "aura-2-beatrix-nl",
+    "name": "beatrix",
+    "language": "nl-nl",
+    "gender": "female",
+    "description": "Cheerful, enthusiastic, friendly, trustworthy"
+  },
+  {
+    "id": "aura-2-daphne-nl",
+    "name": "daphne",
+    "language": "nl-nl",
+    "gender": "female",
+    "description": "Calm, clear, confident, professional, smooth"
+  },
+  {
+    "id": "aura-2-cornelia-nl",
+    "name": "cornelia",
+    "language": "nl-nl",
+    "gender": "female",
+    "description": "Approachable, friendly, polite, positive, warm"
+  },
+  {
+    "id": "aura-2-hestia-nl",
+    "name": "hestia",
+    "language": "nl-nl",
+    "gender": "female",
+    "description": "Approachable, caring, expressive, friendly"
+  },
+  {
+    "id": "aura-2-lars-nl",
+    "name": "lars",
+    "language": "nl-nl",
+    "gender": "male",
+    "description": "Breathy, casual, comfortable, sincere, trustworthy"
+  },
+  {
+    "id": "aura-2-roman-nl",
+    "name": "roman",
+    "language": "nl-nl",
+    "gender": "male",
+    "description": "Calm, casual, deep, natural, patient"
+  },
+  {
+    "id": "aura-2-leda-nl",
+    "name": "leda",
+    "language": "nl-nl",
+    "gender": "female",
+    "description": "Caring, comfortable, empathetic, friendly, sincere"
+  },
+  {
+    "id": "aura-2-agathe-fr",
+    "name": "agathe",
+    "language": "fr-fr",
+    "gender": "female",
+    "description": "Charismatic, cheerful, enthusiastic, friendly"
+  },
+  {
+    "id": "aura-2-hector-fr",
+    "name": "hector",
+    "language": "fr-fr",
+    "gender": "male",
+    "description": "Confident, empathetic, expressive, friendly, patient"
+  },
+  {
+    "id": "aura-2-julius-de",
+    "name": "julius",
+    "language": "de-de",
+    "gender": "male",
+    "description": "Casual, cheerful, engaging, expressive, friendly"
+  },
+  {
+    "id": "aura-2-viktoria-de",
+    "name": "viktoria",
+    "language": "de-de",
+    "gender": "female",
+    "description": "Charismatic, cheerful, enthusiastic, friendly, warm"
+  },
+  {
+    "id": "aura-2-elara-de",
+    "name": "elara",
+    "language": "de-de",
+    "gender": "female",
+    "description": "Calm, clear, natural, patient, trustworthy"
+  },
+  {
+    "id": "aura-2-aurelia-de",
+    "name": "aurelia",
+    "language": "de-de",
+    "gender": "female",
+    "description": "Approachable, casual, comfortable, natural, sincere"
+  },
+  {
+    "id": "aura-2-lara-de",
+    "name": "lara",
+    "language": "de-de",
+    "gender": "female",
+    "description": "Caring, cheerful, empathetic, expressive, warm"
+  },
+  {
+    "id": "aura-2-fabian-de",
+    "name": "fabian",
+    "language": "de-de",
+    "gender": "male",
+    "description": "Confident, knowledgeable, natural, polite, professional"
+  },
+  {
+    "id": "aura-2-kara-de",
+    "name": "kara",
+    "language": "de-de",
+    "gender": "female",
+    "description": "Caring, empathetic, expressive, professional, warm"
+  },
+  {
+    "id": "aura-2-livia-it",
+    "name": "livia",
+    "language": "it-it",
+    "gender": "female",
+    "description": "Approachable, cheerful, clear, engaging, expressive"
+  },
+  {
+    "id": "aura-2-dionisio-it",
+    "name": "dionisio",
+    "language": "it-it",
+    "gender": "male",
+    "description": "Confident, engaging, friendly, melodic, positive"
+  },
+  {
+    "id": "aura-2-melia-it",
+    "name": "melia",
+    "language": "it-it",
+    "gender": "female",
+    "description": "Clear, comfortable, engaging, friendly, natural"
+  },
+  {
+    "id": "aura-2-elio-it",
+    "name": "elio",
+    "language": "it-it",
+    "gender": "male",
+    "description": "Breathy, calm, professional, smooth, trustworthy"
+  },
+  {
+    "id": "aura-2-flavio-it",
+    "name": "flavio",
+    "language": "it-it",
+    "gender": "male",
+    "description": "Confident, deep, empathetic, professional, trustworthy"
+  },
+  {
+    "id": "aura-2-maia-it",
+    "name": "maia",
+    "language": "it-it",
+    "gender": "female",
+    "description": "Caring, energetic, expressive, professional, warm"
+  },
+  {
+    "id": "aura-2-cinzia-it",
+    "name": "cinzia",
+    "language": "it-it",
+    "gender": "female",
+    "description": "Approachable, friendly, smooth, trustworthy, warm"
+  },
+  {
+    "id": "aura-2-cesare-it",
+    "name": "cesare",
+    "language": "it-it",
+    "gender": "male",
+    "description": "Clear, empathetic, knowledgeable, natural, smooth"
+  },
+  {
+    "id": "aura-2-perseo-it",
+    "name": "perseo",
+    "language": "it-it",
+    "gender": "male",
+    "description": "Casual, clear, natural, polite, smooth"
+  },
+  {
+    "id": "aura-2-demetra-it",
+    "name": "demetra",
+    "language": "it-it",
+    "gender": "female",
+    "description": "Calm, comfortable, patient"
+  },
+  {
+    "id": "aura-2-fujin-ja",
+    "name": "fujin",
+    "language": "ja-jp",
+    "gender": "male",
+    "description": "Calm, confident, knowledgeable, professional, smooth"
+  },
+  {
+    "id": "aura-2-izanami-ja",
+    "name": "izanami",
+    "language": "ja-jp",
+    "gender": "female",
+    "description": "Approachable, clear, knowledgeable, polite"
+  },
+  {
+    "id": "aura-2-uzume-ja",
+    "name": "uzume",
+    "language": "ja-jp",
+    "gender": "female",
+    "description": "Approachable, clear, polite, professional, trustworthy"
+  },
+  {
+    "id": "aura-2-ebisu-ja",
+    "name": "ebisu",
+    "language": "ja-jp",
+    "gender": "male",
+    "description": "Calm, deep, natural, patient, sincere"
+  },
+  {
+    "id": "aura-2-ama-ja",
+    "name": "ama",
+    "language": "ja-jp",
+    "gender": "female",
+    "description": "Casual, comfortable, confident, knowledgeable, natural"
+  },
+  {
+    "id": "aura-asteria-en",
+    "name": "asteria",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Clear, confident, knowledgeable, energetic",
+    "deprecated": true
+  },
+  {
+    "id": "aura-luna-en",
+    "name": "luna",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Friendly, natural, engaging",
+    "deprecated": true
+  },
+  {
+    "id": "aura-stella-en",
+    "name": "stella",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Clear, professional, engaging",
+    "deprecated": true
+  },
+  {
+    "id": "aura-athena-en",
+    "name": "athena",
+    "language": "en-gb",
+    "gender": "female",
+    "description": "Calm, smooth, professional",
+    "deprecated": true
+  },
+  {
+    "id": "aura-hera-en",
+    "name": "hera",
+    "language": "en-us",
+    "gender": "female",
+    "description": "Smooth, warm, professional",
+    "deprecated": true
+  },
+  {
+    "id": "aura-orion-en",
+    "name": "orion",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Approachable, comfortable, calm, polite",
+    "deprecated": true
+  },
+  {
+    "id": "aura-arcas-en",
+    "name": "arcas",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Natural, smooth, clear, comfortable",
+    "deprecated": true
+  },
+  {
+    "id": "aura-perseus-en",
+    "name": "perseus",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Confident, professional, clear",
+    "deprecated": true
+  },
+  {
+    "id": "aura-angus-en",
+    "name": "angus",
+    "language": "en-ie",
+    "gender": "male",
+    "description": "Warm, friendly, natural",
+    "deprecated": true
+  },
+  {
+    "id": "aura-orpheus-en",
+    "name": "orpheus",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Professional, clear, confident, trustworthy",
+    "deprecated": true
+  },
+  {
+    "id": "aura-helios-en",
+    "name": "helios",
+    "language": "en-gb",
+    "gender": "male",
+    "description": "Professional, clear, confident",
+    "deprecated": true
+  },
+  {
+    "id": "aura-zeus-en",
+    "name": "zeus",
+    "language": "en-us",
+    "gender": "male",
+    "description": "Deep, trustworthy, smooth",
+    "deprecated": true
+  }
+]

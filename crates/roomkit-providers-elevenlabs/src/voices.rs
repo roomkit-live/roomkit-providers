@@ -21,7 +21,7 @@ pub(super) async fn fetch(
         .map(voice_info)
         .collect()
 }
-fn voice_info(value: &Value) -> Result<VoiceInfo, ChannelError> {
+pub(super) fn voice_info(value: &Value) -> Result<VoiceInfo, ChannelError> {
     let mut voice = VoiceInfo::new(
         value["voice_id"]
             .as_str()

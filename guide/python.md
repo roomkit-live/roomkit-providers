@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.21.0
+python -m pip install roomkit-providers==0.22.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -592,6 +592,43 @@ keeps the call open during the lookup. For a caller-owned WebRTC peer,
 install RoomKit 0.126.0 or newer. Authorize the caller and requested media
 before passing a `WebRTCOffer` to `await provider.negotiate_webrtc(offer)`.
 The caller exchanges media directly with the service.
+
+## Deepgram Voice Agent and ElevenLabs Agents
+
+Install `roomkit-providers>=0.22.0`. The native clients handle the WebSocket
+connection. Use a separate transport for the microphone, browser or phone.
+
+```python
+import os
+from roomkit_providers.realtime.deepgram import DeepgramAgentConfig, DeepgramAgentProvider
+from roomkit_providers.realtime.elevenlabs import ElevenLabsRealtimeConfig, ElevenLabsRealtimeProvider
+
+deepgram = DeepgramAgentProvider(DeepgramAgentConfig(
+    api_key=os.environ["DEEPGRAM_API_KEY"],
+    listen_model="nova-3",
+    think_model="gpt-4o-mini",
+    speak_model="aura-2-thalia-en",
+))
+elevenlabs = ElevenLabsRealtimeProvider(ElevenLabsRealtimeConfig(
+    api_key=os.environ["ELEVENLABS_API_KEY"],
+    agent_id=os.environ["ELEVENLABS_AGENT_ID"],
+    requires_auth=True,
+))
+```
+
+Pass one client to `RealtimeVoiceChannel`. Deepgram controls turn detection.
+Change the prompt, tools or voice with `reconfigure()` to keep the call open.
+For managed speech, `available_voices()` lists Aura voices offline.
+
+For ElevenLabs set both channel rates to 16000 Hz, with mono PCM16. Declare
+client tools in the agent dashboard and register the same names on the channel.
+Choose the overrides before connecting. The agent keeps them for the whole call.
+Use `await elevenlabs.list_voices()` to query the account. The class method
+`available_voices()` works offline.
+
+The old `roomkit.providers.deepgram` and `roomkit.providers.elevenlabs`
+imports use compatibility clients. Move the config and provider imports
+together to use the Rust implementation.
 
 ## Grok Realtime and Qwen Audio Live
 

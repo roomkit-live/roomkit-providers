@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.21.0
+python -m pip install roomkit-providers==0.22.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -54,6 +54,9 @@ The bidirectional voice stream uses AWS credentials and supports French voices.
 For [Gemini speech recognition](guide/python.md#gemini-speech-recognition),
 use `GeminiTranscribeProvider` for live captions or `GeminiSTTProvider`
 for recordings. Both are in `roomkit_providers.stt.gemini`.
+
+For [Deepgram Voice Agent and ElevenLabs Agents](guide/python.md#deepgram-voice-agent-and-elevenlabs-agents),
+use `roomkit_providers.realtime.deepgram` or `roomkit_providers.realtime.elevenlabs`.
 
 For [Grok Realtime and Qwen Audio Live](guide/python.md#grok-realtime-and-qwen-audio-live),
 use `roomkit_providers.realtime.xai` or `roomkit_providers.realtime.qwen`.
@@ -745,10 +748,10 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-livekit`](crates/roomkit-providers-livekit/README.md) | LiveKit conference rooms, participant access, moderation, subscriptions and interruptible bot audio. |
 | [`crates/roomkit-providers-bedrock`](crates/roomkit-providers-bedrock/README.md) | Amazon Nova 2.5 Sonic speech-to-speech conversations on Bedrock Runtime |
 | [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Hosted and local Muse chat, image editing, video jobs, media understanding, SAM 3.1, speaker diarization and realtime voice |
-| [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
+| [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Voice Agent (`DeepgramAgentProvider`) and speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-inworld`](crates/roomkit-providers-inworld/README.md) | Inworld STT 1.5 for recorded clips and continuous streams |
 | [`crates/roomkit-providers-soniox`](crates/roomkit-providers-soniox/README.md) | Omnio interactions with speech, typed messages, application state and functions |
-| [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
+| [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs Agents (`ElevenLabsRealtimeProvider`) and speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
 | [`crates/roomkit-providers-transcribe-cpp`](crates/roomkit-providers-transcribe-cpp/README.md) | Embedded Cohere Transcribe 2 and Nano GGUF recognition with CPU, Metal or Vulkan in Rust and Python |
 | [`crates/roomkit-providers-duplex-cpp`](crates/roomkit-providers-duplex-cpp/README.md) | Local DuplexKit engine with a Rust session shared by Python |
 | [`crates/roomkit-providers-mlx-audio`](crates/roomkit-providers-mlx-audio/README.md) | Local Cohere Transcribe 2 and Nano speech recognition with MLX Audio on Apple silicon, in Rust and Python |

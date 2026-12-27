@@ -95,3 +95,27 @@ impl std::fmt::Debug for Callbacks {
         f.debug_struct("Callbacks").finish_non_exhaustive()
     }
 }
+
+/// Register the common audio, transcript and client-tool callbacks of a
+/// voice agent backed by a shared `Callbacks` field.
+#[macro_export]
+macro_rules! voice_agent_callbacks {
+    () => {
+        $crate::voice_agent_callbacks! {
+            on_audio, audio, RealtimeAudioCallback;
+            on_transcription, transcription, RealtimeTranscriptionCallback;
+            on_speech_start, speech_start, RealtimeSpeechStartCallback;
+            on_speech_end, speech_end, RealtimeSpeechEndCallback;
+            on_response_start, response_start, RealtimeResponseStartCallback;
+            on_response_end, response_end, RealtimeResponseEndCallback;
+            on_tool_call, tool_call, RealtimeToolCallCallback;
+            on_tool_call_cancelled, tool_call_cancelled, RealtimeToolCallCancelledCallback;
+            on_error, error, RealtimeErrorCallback;
+        }
+    };
+    ($($method:ident, $field:ident, $callback:ident;)+) => {
+        $(fn $method(&self, callback: roomkit_realtime::$callback) {
+            self.callbacks.$field.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(callback);
+        })+
+    };
+}

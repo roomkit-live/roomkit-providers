@@ -66,3 +66,11 @@ reject a call. Use `Design` for v4 previews and `SaveVoice` for a selected
 preview. Use `Dub` or `Lipsync` with HTTPS sources and then `DubbingStatus`
 or `LipsyncStatus` to read progress. Each call returns the response JSON.
 See [Python usage](../../guide/voice-updates.md#elevenlabs).
+
+## Voice agents
+
+`ElevenLabsRealtimeProvider` implements `roomkit_realtime::RealtimeVoiceProvider`.
+Create it with `ElevenLabsRealtimeProvider::new` and a `ElevenLabsRealtimeConfig`.
+Pass the API key and agent ID to the config constructor. Use 16000 Hz mono PCM16 for both directions. Set `requires_auth` to fetch a signed URL before the session.
+See the [Python setup](../../guide/python.md#deepgram-voice-agent-and-elevenlabs-agents)
+for the matching Python API.

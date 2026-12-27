@@ -52,3 +52,62 @@ impl Transport for Socket {
         let _closed = self.close(None).await;
     }
 }
+
+/// Replay media received while waiting for a session acknowledgement. Only
+/// the session worker reads this transport after setup, preserving wire order.
+pub struct PreparedSocket {
+    /// The established socket for protocol writes.
+    pub socket: Socket,
+    frames: std::collections::VecDeque<Message>,
+    bytes: usize,
+}
+
+impl PreparedSocket {
+    pub fn new(socket: Socket) -> Self {
+        Self {
+            socket,
+            frames: std::collections::VecDeque::new(),
+            bytes: 0,
+        }
+    }
+
+    /// Buffer a pre-acknowledgement frame. Bound empty frames as well as bytes.
+    ///
+    /// # Errors
+    /// An unacknowledged session cannot buffer more than 4 MiB or 1024 frames.
+    pub fn defer(&mut self, frame: Message) -> Result<()> {
+        self.bytes = self.bytes.saturating_add(frame.len());
+        if self.bytes > 4 * 1024 * 1024 || self.frames.len() >= 1024 {
+            return Err("Too much data before realtime session acknowledgement".into());
+        }
+        self.frames.push_back(frame);
+        Ok(())
+    }
+}
+
+impl Transport for PreparedSocket {
+    type Frame = Message;
+    async fn read(&mut self) -> Result<Incoming<Message>> {
+        if let Some(frame) = self.frames.pop_front() {
+            return Ok(Incoming::Frame(frame));
+        }
+        self.socket.read().await
+    }
+    async fn acknowledge_close(&mut self) {
+        self.socket.acknowledge_close().await;
+    }
+    async fn send_json(&mut self, value: &Value) -> Result<()> {
+        send(&mut self.socket, value).await
+    }
+    async fn shutdown(&mut self) {
+        self.socket.shutdown().await;
+    }
+}
+
+impl std::fmt::Debug for PreparedSocket {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PreparedSocket")
+            .field("queued_bytes", &self.bytes)
+            .finish_non_exhaustive()
+    }
+}

@@ -11,6 +11,8 @@ publish.workspace = true
 [dependencies]
 serde = { workspace = true, features = ["derive"] }
 roomkit.workspace = true
+roomkit-core.workspace = true
+roomkit-realtime.workspace = true
 roomkit-providers-client = { workspace = true, features = ["realtime"] }
 roomkit-providers-http = { path = "../roomkit-providers-http" }
 base64.workspace = true

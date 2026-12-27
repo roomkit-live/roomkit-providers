@@ -80,6 +80,13 @@ class Provider[C: Config](RealtimeVoiceProvider):
         catalog = _native._RealtimeProvider.catalog(cls._configured_by._vendor, True)
         return [VoiceInfo.model_validate(row) for row in json.loads(catalog)]
 
+    async def list_voices(self) -> list[VoiceInfo]:
+        """Ask the native client for account voices or the offline catalog."""
+        _process.start()
+        with failing_as_roomkit():
+            catalog = await self._factory.live_voices()
+        return [VoiceInfo.model_validate(row) for row in json.loads(catalog)]
+
     @classmethod
     def available_models(cls) -> list[ModelInfo]:
         catalog = _native._RealtimeProvider.catalog(cls._configured_by._vendor, False)
@@ -363,6 +370,36 @@ class Provider[C: Config](RealtimeVoiceProvider):
     async def close(self) -> None:
         for call in list(self._calls.values()):
             await self.disconnect(call.session)
+
+
+class SymmetricPCMProvider[C: Config](Provider[C]):
+    """Sessions that use a 16 kHz default for both the input and output."""
+
+    async def connect(
+        self,
+        session: VoiceSession,
+        *,
+        system_prompt: str | None = None,
+        voice: str | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        temperature: float | None = None,
+        input_sample_rate: int = 16000,
+        output_sample_rate: int = 16000,
+        server_vad: bool = True,
+        provider_config: dict[str, Any] | None = None,
+    ) -> None:
+        """Use 16 kHz PCM in both directions."""
+        await super().connect(
+            session,
+            system_prompt=system_prompt,
+            voice=voice,
+            tools=tools,
+            temperature=temperature,
+            input_sample_rate=input_sample_rate,
+            output_sample_rate=output_sample_rate,
+            server_vad=server_vad,
+            provider_config=provider_config,
+        )
 
 
 class InteractiveProvider[C: Config](Provider[C]):

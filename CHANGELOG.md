@@ -2,6 +2,20 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.22.0 — 2026-12-27
+
+### Hosted voice agents
+
+- Rust and Python now support [Deepgram Voice Agent and ElevenLabs Agents](guide/python.md#deepgram-voice-agent-and-elevenlabs-agents).
+  Both clients deliver audio received during session setup and route client
+  tools through RoomKit.
+- Deepgram can change the prompt, tools and voice without losing the
+  conversation. ElevenLabs supports signed connections, account voice
+  discovery, client tool timeouts and a configurable end-of-response delay.
+- Existing Python applications can keep their previous clients during
+  migration. Import both the configuration and provider from the new module
+  to use the native connection.
+
 ## 0.21.0 — 2026-12-27
 
 ### Realtime voice

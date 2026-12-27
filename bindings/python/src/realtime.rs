@@ -149,6 +149,23 @@ impl Provider {
         Ok((entry.catalog)(voices))
     }
 
+    fn live_voices<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        fork::ensure_unforked()?;
+        let factory = self
+            .factory
+            .get()
+            .ok_or_else(|| PyRuntimeError::new_err("released provider"))?;
+        let provider = (factory.create)().map_err(invalid)?;
+        fork::mark_started();
+        runtime::call(py, &self.name, async move {
+            let voices = provider
+                .list_voices()
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), LABEL))?;
+            Ok(json!(voices).to_string())
+        })
+    }
+
     fn capabilities(&self) -> PyResult<(bool, bool, bool, bool, bool)> {
         fork::ensure_unforked()?;
         Ok(self.capabilities)

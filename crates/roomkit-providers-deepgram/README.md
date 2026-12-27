@@ -67,3 +67,11 @@ STT_LANGUAGE=fr cargo run --manifest-path ../roomkit-examples/rust/providers/Car
 The example defaults to French and prints each partial and final transcript.
 Press Ctrl+C to receive the last words. Append `-- --pcm speech.pcm` to feed
 a raw 16 kHz mono PCM16 recording through the same stream.
+
+## Voice agents
+
+`DeepgramAgentProvider` implements `roomkit_realtime::RealtimeVoiceProvider`.
+Create it with `DeepgramAgentProvider::new` and a `DeepgramAgentConfig`.
+Choose the listen, think and speak stages independently. Reconfigure the prompt, tools or speech provider while the session stays open.
+See the [Python setup](../../guide/python.md#deepgram-voice-agent-and-elevenlabs-agents)
+for the matching Python API.

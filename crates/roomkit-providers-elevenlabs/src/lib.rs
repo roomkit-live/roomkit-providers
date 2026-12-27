@@ -1,4 +1,6 @@
-//! ElevenLabs text-to-speech for RoomKit (RFC §12.2 and §12.2.2).
+//! ElevenLabs text-to-speech and conversational agents for RoomKit.
+pub mod realtime;
+pub use realtime::{ElevenLabsRealtimeConfig, ElevenLabsRealtimeProvider};
 mod catalog;
 mod operations;
 pub use operations::ElevenLabsOperation;
