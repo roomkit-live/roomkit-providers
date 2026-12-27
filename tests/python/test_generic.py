@@ -380,6 +380,16 @@ ADAPTERS = {
 }
 
 
+# Original clients remain private while applications migrate their imports.
+# Their SDK-specific transports are isolated from the native provider modules.
+LEGACY_REALTIME = {
+    PACKAGE / path: dependency
+    for path, dependency in json.loads(
+        (TESTS / "legacy_realtime_modules.json").read_text("utf-8")
+    ).items()
+}
+
+
 # Local DSP adapters can locate native libraries and read an SDK license.
 # They have no HTTP transport and are separate from the client adapters.
 PIPELINE = {
@@ -433,6 +443,7 @@ def found_shared() -> set[str]:
     """Every file of the package and of the binding that is no vendor's."""
     own = {*package_modules().values(), *binding_modules().values(), ROOT / VENDOR_LIST}
     own.update(ADAPTERS)
+    own.update(LEGACY_REALTIME)
     own.update(PIPELINE)
     own.update(STANDALONE_CLIENTS)
     own.update(STANDALONE_CLIENTS.values())
@@ -909,6 +920,18 @@ class GenericTests(unittest.TestCase):
                 if isinstance(node, ast.Call) and ast.unparse(node.func) == "os.environ.get":
                     reads.add((path, ast.literal_eval(node.args[0])))
         self.assertEqual(reads, {(path, key) for path, key in PIPELINE.items() if key})
+
+    def test_legacy_clients_are_isolated_from_native_providers(self) -> None:
+        root = PACKAGE / "realtime" / "_compat"
+        self.assertEqual(set(LEGACY_REALTIME), set(root.rglob("*.py")))
+        for path in PACKAGE.rglob("*.py"):
+            if path not in LEGACY_REALTIME:
+                self.assertFalse(any("_compat" in name.split(".") for name in imports(path)), path)
+                continue
+            for name in imports(path):
+                self.assertNotIn("_native", name.split("."))
+                if name.split(".")[0] in {"os", "httpx", "httpx2"}:
+                    self.assertEqual(LEGACY_REALTIME[path], name.split(".")[0])
 
     def test_adapters_neither_create_transports_nor_read_environment(self) -> None:
         for path in ADAPTERS:

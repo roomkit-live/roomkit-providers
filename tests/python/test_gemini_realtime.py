@@ -69,6 +69,30 @@ class GeminiLiveTests(IsolatedAsyncioTestCase):
             await ws.send(json.dumps({"setupComplete": {"sessionId": "caller"}}))
             await start
 
+    async def test_manual_activity_brackets_only_local_vad(self):
+        for auto in (False, True):
+            async with peer("gemini-3.8-live", server_vad=auto) as (provider, session, ws, start):
+                setup = (await event(ws))["setup"]
+                if auto:
+                    self.assertNotIn("realtimeInputConfig", setup)
+                else:
+                    self.assertEqual(
+                        setup["realtimeInputConfig"]["automaticActivityDetection"],
+                        {"disabled": True},
+                    )
+                await ws.send(json.dumps({"setupComplete": {}}))
+                await start
+                await provider.send_activity_start(session)
+                await provider.send_audio(session, b"\x01\x00")
+                await provider.send_activity_end(session)
+                await provider.send_audio(session, b"\x02\x00")
+                if not auto:
+                    self.assertEqual((await event(ws))["realtimeInput"], {"activityStart": {}})
+                self.assertEqual((await event(ws))["realtimeInput"]["audio"]["data"], "AQA=")
+                if not auto:
+                    self.assertEqual((await event(ws))["realtimeInput"], {"activityEnd": {}})
+                self.assertEqual((await event(ws))["realtimeInput"]["audio"]["data"], "AgA=")
+
     async def test_live_one_audio_photo_and_cached_usage(self):
         async with peer("gemini-live-1") as (provider, session, ws, start):
             self.assertEqual(ws.request.headers["x-goog-api-key"], KEY)

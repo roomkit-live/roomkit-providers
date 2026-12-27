@@ -1,4 +1,4 @@
-use super::{OpenAiRealtimeConfig, Result, Secrets, events::Turn};
+use super::{Result, Secrets, Service, events::Turn};
 use crate::websocket::dial;
 use roomkit::voice::VoiceSession;
 use roomkit_providers_client::realtime::{Event, Protocol, Socket, send, update_session};
@@ -13,11 +13,11 @@ pub(super) enum Action {
 }
 
 pub(super) async fn open(
-    config: &OpenAiRealtimeConfig,
+    config: &impl Service,
     update: &Value,
     secrets: &Secrets,
 ) -> Result<(Socket, Option<String>)> {
-    let socket = dial(config.url()?.as_str(), &config.api_key).await?;
+    let socket = dial(config.url()?.as_str(), config.key()).await?;
     update_session(
         socket,
         update,
@@ -41,6 +41,13 @@ impl Protocol for Turn {
             return Ok(Vec::new());
         };
         let value: Value = serde_json::from_str(&raw)?;
+        if let Some(events) = self
+            .snapshots
+            .as_mut()
+            .and_then(|state| state.receive(&value))
+        {
+            return Ok(events);
+        }
         let usage = (value.get("type").and_then(Value::as_str) == Some("response.done"))
             .then(|| {
                 value
@@ -60,13 +67,28 @@ impl Protocol for Turn {
             }
             _ => None,
         };
-        Ok(self
-            .response_error(&value)
+        let transcript = (value.get("type").and_then(Value::as_str) == Some("response.created"))
+            .then(|| self.final_transcript())
+            .flatten();
+        Ok(transcript
             .into_iter()
+            .chain(self.response_error(&value))
             .chain(cancelled)
             .chain(usage.map(Event::Usage))
             .chain(self.event(&value)?)
             .collect())
+    }
+
+    fn failed(&mut self) -> Vec<Event> {
+        self.final_transcript().into_iter().collect()
+    }
+
+    fn finish(
+        &mut self,
+        _: &mut Socket,
+        _: &VoiceSession,
+    ) -> impl Future<Output = Vec<Event>> + Send {
+        std::future::ready(self.failed())
     }
 
     // Results and response.done can arrive in either order. Only the socket

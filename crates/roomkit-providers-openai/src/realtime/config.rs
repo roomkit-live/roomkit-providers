@@ -34,6 +34,7 @@ impl OpenAiRealtimeConfig {
 
 pub(super) struct Settings {
     pub(super) update: Value,
+    pub(super) pcm: bool,
     pub(super) detail: Option<String>,
 }
 impl OpenAiRealtimeConfig {
@@ -72,6 +73,7 @@ impl Settings {
             session.insert("instructions".into(), json!(prompt));
         }
         Ok(Self {
+            pcm: o.input_sample_rate == 24_000,
             detail,
             update: json!({"type":"session.update","session":session}),
         })
@@ -180,5 +182,48 @@ impl std::fmt::Debug for OpenAiRealtimeConfig {
         f.debug_struct("OpenAiRealtimeConfig")
             .field("model", &self.model)
             .finish_non_exhaustive()
+    }
+}
+
+impl super::Service for OpenAiRealtimeConfig {
+    const NAME: &'static str = "OpenAIRealtimeProvider";
+    const ACCEPTS_IMAGES: bool = true;
+    const SNAPSHOTS: bool = false;
+    fn models() -> Vec<roomkit_ai::ModelInfo> {
+        super::catalog::models()
+    }
+    fn voices() -> Vec<roomkit::voice::VoiceInfo> {
+        super::catalog::voices()
+    }
+    fn key(&self) -> &str {
+        &self.api_key
+    }
+    fn model(&self) -> &str {
+        &self.model
+    }
+    fn url(&self) -> Result<Url> {
+        self.url()
+    }
+    fn settings(&self, o: &ConnectOptions) -> Result<Settings> {
+        Settings::new(self, o)
+    }
+    fn patch(&self, o: &roomkit_realtime::ReconfigureOptions) -> Result<Fields> {
+        let mut patch = Fields::new();
+        if let Some(prompt) = &o.system_prompt {
+            patch.insert("instructions".into(), json!(prompt));
+        }
+        if let Some(voice) = &o.voice {
+            patch.insert("audio".into(), json!({"output":{"voice":voice}}));
+        }
+        if let Some(tools) = &o.tools {
+            patch.insert("tools".into(), self.tools(tools)?);
+        }
+        if let Some(pc) = &o.provider_config {
+            reasoning(pc, &mut patch)?;
+        }
+        if !patch.is_empty() {
+            patch.insert("type".into(), json!("realtime"));
+        }
+        Ok(patch)
     }
 }

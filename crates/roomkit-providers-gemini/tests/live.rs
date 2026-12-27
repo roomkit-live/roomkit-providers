@@ -572,3 +572,34 @@ async fn share_image(model: &str) {
     peer.finish().await.unwrap();
     assert!(p.inject_image(&s, photo, &options).await.is_err());
 }
+
+#[tokio::test]
+async fn manual_activity_brackets_microphone_audio() {
+    let mut expected = setup();
+    expected["setup"]["realtimeInputConfig"] =
+        json!({"automaticActivityDetection":{"disabled":true}});
+    let peer = WebSocketPeer::serving(vec![
+        Frame::Client(expected),
+        Frame::Server(json!({"setupComplete":{}})),
+        Frame::Client(json!({"realtimeInput":{"activityStart":{}}})),
+        Frame::Client(
+            json!({"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":"AQA="}}}),
+        ),
+        Frame::Client(json!({"realtimeInput":{"activityEnd":{}}})),
+        Frame::ClientClose(None),
+    ])
+    .await;
+    let p = provider(peer.url());
+    let s = session();
+    let options = ConnectOptions {
+        server_vad: false,
+        input_sample_rate: 16000,
+        ..Default::default()
+    };
+    p.connect(Arc::clone(&s), &options).await.unwrap();
+    p.send_activity_start(&s).await.unwrap();
+    p.send_audio(&s, Bytes::from_static(&[1, 0])).await.unwrap();
+    p.send_activity_end(&s).await.unwrap();
+    p.close().await.unwrap();
+    peer.finish().await.unwrap();
+}

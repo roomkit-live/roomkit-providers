@@ -2,6 +2,18 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.21.0 — 2026-12-27
+
+### Realtime voice
+
+- Rust and Python support [Grok Realtime and Qwen Audio Live](guide/python.md#grok-realtime-and-qwen-audio-live).
+  Grok reports a final transcript per utterance. Qwen separates frontend
+  tools from hosted reasoning and retains the last words at hangup.
+- Standard Gemini Live accepts local voice activity boundaries, interruption
+  handling and turn coverage. Duplex continues to require server VAD.
+- The package carries the original Python clients for applications using
+  deprecated RoomKit imports. The direct imports use the native clients.
+
 ## 0.20.0 — 2026-12-25
 
 ### Realtime voice

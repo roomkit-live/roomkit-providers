@@ -17,6 +17,10 @@ The OpenAI model provider of RoomKit Providers.
   `OpenAIConfig` of RoomKit's Python implementation: the same names, the same
   defaults, and the JSON it gives with `model_dump(mode="json")`, read and
   written;
+- With `live`, `realtime::XAIRealtimeProvider` accepts `XaiRealtimeConfig` for
+  Grok Realtime. `live::QwenLiveProvider` accepts `QwenLiveConfig` for duplex
+  Qwen Audio Live. Use 16 kHz input and 24 kHz output with server VAD for Qwen.
+  Set `frontend_tools` to allow application tools alongside hosted reasoning.
 - With the optional `live` feature, `live::OpenAILiveProvider` implements
   `RealtimeVoiceProvider` over WebSocket. For OpenAI-hosted reasoning, use
   `OpenAiLiveConfig::hosted(api_key, HostedReasoning::new(model))`. The live

@@ -91,6 +91,7 @@ mod phonon_tts;
 mod pocket_tts;
 mod polargrid;
 mod qwen;
+mod qwen_realtime;
 mod relay_buzz;
 mod rime_stt;
 mod rime_tts;
@@ -103,6 +104,7 @@ mod system_one_classifiers;
 mod telnyx_rcs;
 mod telnyx_sms;
 mod transcribe_cpp_stt;
+mod xai_realtime;
 
 mod twilio_rcs;
 mod twilio_sms;
@@ -258,6 +260,8 @@ pub(crate) static REALTIME_VENDORS: &[RealtimeEntry] = &[
     RealtimeEntry::of::<soniox_realtime::Soniox>(),
     RealtimeEntry::of::<gemini_realtime::Gemini>(),
     RealtimeEntry::of::<openai_realtime::OpenAI>(),
+    RealtimeEntry::of::<xai_realtime::Xai>(),
+    RealtimeEntry::of::<qwen_realtime::QwenLive>(),
     RealtimeEntry::of::<openai_live_realtime::OpenAILive>(),
     RealtimeEntry::of::<meta_realtime::Meta>(),
 ];

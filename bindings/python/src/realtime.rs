@@ -47,6 +47,7 @@ struct Prepared {
 pub(crate) trait RealtimeVendor {
     type Provider: RealtimeVoiceProvider;
     const NAME: &'static str;
+    const RAW_EVENTS: bool = false;
     fn configure(json: &str, keys: Keys) -> Result<Factory<Self::Provider>, String>;
 
     fn signaling(_provider: Arc<Self::Provider>) -> Option<Signaling> {
@@ -56,6 +57,7 @@ pub(crate) trait RealtimeVendor {
 
 pub(crate) struct RealtimeEntry {
     name: &'static str,
+    raw_events: bool,
     catalog: fn(bool) -> String,
     configure: Configure,
 }
@@ -64,6 +66,7 @@ impl RealtimeEntry {
     pub(crate) const fn of<V: RealtimeVendor>() -> Self {
         Self {
             name: V::NAME,
+            raw_events: V::RAW_EVENTS,
             configure: |json, keys| {
                 let create = V::configure(json, keys)?;
                 let provider = create().map_err(|e| e.to_string())?;
@@ -100,7 +103,7 @@ pub(super) struct Provider {
     name: String,
     model: String,
     full_duplex: bool,
-    capabilities: (bool, bool, bool, bool),
+    capabilities: (bool, bool, bool, bool, bool),
 }
 
 #[pymethods]
@@ -125,6 +128,7 @@ impl Provider {
                     provider.supports_tools(),
                     provider.supports_mid_session_reconfigure(),
                     provider.supports_tool_result_images(),
+                    entry.raw_events,
                 ),
             })
         })
@@ -145,7 +149,7 @@ impl Provider {
         Ok((entry.catalog)(voices))
     }
 
-    fn capabilities(&self) -> PyResult<(bool, bool, bool, bool)> {
+    fn capabilities(&self) -> PyResult<(bool, bool, bool, bool, bool)> {
         fork::ensure_unforked()?;
         Ok(self.capabilities)
     }
@@ -369,6 +373,25 @@ impl Session {
                 .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))
         })
     }
+    fn event<'py>(&self, py: Python<'py>, json: &str) -> PyResult<Bound<'py, PyAny>> {
+        let call = self.call()?;
+        let event = serde_json::from_str(json).map_err(invalid)?;
+        runtime::call(py, &self.name, async move {
+            call.provider
+                .send_event(&call.voice, event)
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))
+        })
+    }
+    fn activity_start<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let call = self.call()?;
+        runtime::call(py, &self.name, async move {
+            call.provider
+                .send_activity_start(&call.voice)
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))
+        })
+    }
     fn activity_end<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let call = self.call()?;
         runtime::call(py, &self.name, async move {
@@ -397,10 +420,11 @@ impl Session {
                 .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))?;
             // Python stops the event receiver before disconnecting. A duration-billed
             // interaction can return its final usage in the hangup acknowledgement.
-            Ok(call
+            let usage = call
                 .provider
                 .full_duplex()
-                .then(|| json!(call.voice.last_usage()).to_string()))
+                .then(|| json!(call.voice.last_usage()).to_string());
+            Ok((usage, call.events.take_finals()))
         })
     }
 }

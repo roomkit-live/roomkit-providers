@@ -16,10 +16,16 @@ const CAPACITY: usize = 64;
 // extra room for a burst, one overflow notice and the terminal error.
 const ERROR_LIMIT: usize = CAPACITY + 8;
 
+struct Pending {
+    item: Notification,
+    final_transcript: bool,
+}
+
 #[derive(Default)]
 struct Queue {
-    items: VecDeque<Notification>,
+    items: VecDeque<Pending>,
     closed: bool,
+    final_transcripts: Vec<String>,
 }
 
 #[derive(Default)]
@@ -36,17 +42,24 @@ impl Notifications {
 
     // One dispatcher and one asyncio consumer per session. Register before
     // examining the queue so a concurrent close wakes either side.
-    async fn push(&self, item: Notification) {
+    async fn push(&self, item: Notification, final_transcript: bool) {
         loop {
             let space = self.space.notified();
             {
                 let mut queue = self.lock();
                 if queue.closed {
-                    // Local hangup stops Python before the final billing callback.
+                    // Local hangup stops the receiver. A protocol can still
+                    // finalize the last utterance while closing its socket.
+                    if final_transcript {
+                        queue.final_transcripts.push(item.0);
+                    }
                     return;
                 }
                 if queue.items.len() < CAPACITY {
-                    queue.items.push_back(item);
+                    queue.items.push_back(Pending {
+                        item,
+                        final_transcript,
+                    });
                     self.ready.notify_one();
                     return;
                 }
@@ -72,7 +85,10 @@ impl Notifications {
         } else {
             return;
         };
-        queue.items.push_back((event.to_string(), Vec::new()));
+        queue.items.push_back(Pending {
+            item: (event.to_string(), Vec::new()),
+            final_transcript: false,
+        });
         if ended {
             queue.closed = true;
             self.space.notify_waiters();
@@ -87,11 +103,11 @@ impl Notifications {
             let ready = self.ready.notified();
             {
                 let mut queue = self.lock();
-                if let Some(item) = queue.items.pop_front() {
+                if let Some(pending) = queue.items.pop_front() {
                     if queue.items.len() < CAPACITY {
                         self.space.notify_one();
                     }
-                    return Some(item);
+                    return Some(pending.item);
                 }
                 if queue.closed {
                     return None;
@@ -101,8 +117,25 @@ impl Notifications {
         }
     }
 
+    pub(super) fn take_finals(&self) -> Vec<String> {
+        std::mem::take(&mut self.lock().final_transcripts)
+    }
+
     pub(super) fn close(&self) {
-        self.lock().closed = true;
+        {
+            let mut queue = self.lock();
+            queue.closed = true;
+            // A slow Python callback can leave completed utterances in the
+            // FIFO. Deliver those before any captions finalized by hangup.
+            let mut finals: Vec<_> = queue
+                .items
+                .drain(..)
+                .filter(|pending| pending.final_transcript)
+                .map(|pending| pending.item.0)
+                .collect();
+            finals.append(&mut queue.final_transcripts);
+            queue.final_transcripts = finals;
+        }
         self.space.notify_waiters();
         self.ready.notify_waiters();
     }
@@ -111,7 +144,9 @@ impl Notifications {
 fn notify(queue: &Arc<Notifications>, value: Value, pcm: Vec<u8>) -> VoiceFuture<'static> {
     let queue = Arc::clone(queue);
     Box::pin(async move {
-        queue.push((value.to_string(), pcm)).await;
+        let final_transcript = value.get(0).and_then(Value::as_str) == Some("transcription")
+            && value.get(3).and_then(Value::as_bool) == Some(true);
+        queue.push((value.to_string(), pcm), final_transcript).await;
         Ok(())
     })
 }

@@ -46,7 +46,7 @@ class Provider[C: Config](RealtimeVoiceProvider):
         secrets = {name: getattr(config, name) for name in secret_members(own)}
         self._factory = _native._RealtimeProvider(own._vendor, config.model_dump_json(), secrets)
         self._name, self._model, self._full_duplex = self._factory.info()
-        self._integrator, self._tools, self._reconfigure, self._images = (
+        self._integrator, self._tools, self._reconfigure, self._images, self._raw_events = (
             self._factory.capabilities()
         )
         self._calls: dict[str, _Call] = {}
@@ -211,10 +211,24 @@ class Provider[C: Config](RealtimeVoiceProvider):
                 details=usage,
             )
 
+    async def send_event(self, session: VoiceSession, event: dict[str, Any]) -> None:
+        if not self._raw_events:
+            return await super().send_event(session, event)
+        call = self._current(session)
+        if call is None:
+            raise RuntimeError("Realtime voice session is not connected")
+        with failing_as_roomkit():
+            await call.native.event(json.dumps(event, allow_nan=False))
+
     async def send_audio(self, session: VoiceSession, audio: bytes) -> None:
         if call := self._current(session):
             with failing_as_roomkit():
                 await call.native.audio(audio)
+
+    async def send_activity_start(self, session: VoiceSession) -> None:
+        if call := self._current(session):
+            with failing_as_roomkit():
+                await call.native.activity_start()
 
     async def send_activity_end(self, session: VoiceSession) -> None:
         if call := self._current(session):
@@ -332,9 +346,14 @@ class Provider[C: Config](RealtimeVoiceProvider):
             task.cancel()
         try:
             with failing_as_roomkit():
-                usage = await call.native.disconnect()
-                if usage:
-                    self._usage(session, json.loads(usage))
+                usage, finals = await call.native.disconnect()
+            for event in finals:
+                _, text, role, final = json.loads(event)
+                await self._fire(
+                    self._transcription_callbacks, session, text, role, final, label="transcription"
+                )
+            if usage:
+                self._usage(session, json.loads(usage))
         finally:
             if task and task is not asyncio.current_task():
                 with suppress(asyncio.CancelledError):

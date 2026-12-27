@@ -1,30 +1,21 @@
 //! Server events and the independent quiet periods of the two speakers.
+use super::turns::Turns;
 use super::{Result, callbacks::Event, calls::arguments, connection::Connection, lock};
 use roomkit_realtime::{DelegationTarget, TranscriptionRole};
 use serde_json::{Value, json};
-use std::{sync::atomic::Ordering, time::Duration};
+use std::time::Duration;
 use tokio::{sync::mpsc, time::Instant};
-
-#[derive(Default)]
-struct Turn {
-    deadline: Option<Instant>,
-    text: String,
-}
 
 pub(super) struct Events {
     tx: mpsc::Sender<Event>,
-    user: Turn,
-    assistant: Turn,
-    gap: Duration,
+    turns: Turns,
     ending: bool,
 }
 impl Events {
     pub(super) fn new(tx: mpsc::Sender<Event>, gap: Duration) -> Self {
         Self {
             tx,
-            user: Turn::default(),
-            assistant: Turn::default(),
-            gap,
+            turns: Turns::new(gap),
             ending: false,
         }
     }
@@ -54,47 +45,17 @@ impl Events {
         self.ending = true;
     }
     pub(super) fn deadline(&self) -> Option<Instant> {
-        [self.user.deadline, self.assistant.deadline]
-            .into_iter()
-            .flatten()
-            .min()
-    }
-    fn turn(&mut self, role: TranscriptionRole) -> &mut Turn {
-        match role {
-            TranscriptionRole::User => &mut self.user,
-            TranscriptionRole::Assistant => &mut self.assistant,
-        }
+        self.turns.deadline()
     }
     fn feed(&mut self, c: &Connection, role: TranscriptionRole, text: &str) -> Result<()> {
-        let deadline = Instant::now() + self.gap;
-        let turn = self.turn(role);
-        let opened = turn.deadline.replace(deadline).is_none();
-        turn.text.push_str(text);
-        if opened {
-            if role == TranscriptionRole::Assistant {
-                c.responding.store(true, Ordering::Release);
-            }
-            self.push(Event::Boundary(role, true))?;
-        }
-        if !text.is_empty() {
-            self.push(Event::Transcript(role, text.to_owned(), false))?;
+        for event in self.turns.feed(&c.responding, role, text) {
+            self.push(event)?;
         }
         Ok(())
     }
     pub(super) fn finish_turns(&mut self, c: &Connection, all: bool) -> Result<()> {
-        for role in [TranscriptionRole::User, TranscriptionRole::Assistant] {
-            let turn = self.turn(role);
-            if turn.deadline.is_some_and(|d| all || d <= Instant::now()) {
-                let text = std::mem::take(&mut turn.text);
-                turn.deadline = None;
-                if !text.trim().is_empty() {
-                    self.push(Event::Transcript(role, text.trim().to_owned(), true))?;
-                }
-                if role == TranscriptionRole::Assistant {
-                    c.responding.store(false, Ordering::Release);
-                }
-                self.push(Event::Boundary(role, false))?;
-            }
+        for event in self.turns.finish(&c.responding, all) {
+            self.push(event)?;
         }
         Ok(())
     }

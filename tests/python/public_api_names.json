@@ -338,9 +338,17 @@
     "OpenAILiveConfig",
     "OpenAILiveProvider"
   ],
+  "roomkit_providers.realtime.qwen": [
+    "QwenLiveConfig",
+    "QwenLiveProvider"
+  ],
   "roomkit_providers.realtime.soniox": [
     "SonioxOmnioConfig",
     "SonioxOmnioProvider"
+  ],
+  "roomkit_providers.realtime.xai": [
+    "XAIRealtimeConfig",
+    "XAIRealtimeProvider"
   ],
   "roomkit_providers.sms": [
     "extract_sms_meta"

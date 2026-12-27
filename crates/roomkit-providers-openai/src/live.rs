@@ -9,8 +9,11 @@ pub(crate) use config::format_tools;
 mod connection;
 mod events;
 mod policy;
+mod qwen;
 mod reconfigure;
 mod socket;
+mod turns;
+pub use qwen::{QwenLiveConfig, QwenLiveProvider};
 mod webrtc;
 
 use bytes::Bytes;
@@ -328,39 +331,7 @@ impl RealtimeVoiceProvider for OpenAILiveProvider {
     ) -> VoiceFuture<'a> {
         Box::pin(self.configure(s, o))
     }
-    fn on_audio(&self, cb: roomkit_realtime::RealtimeAudioCallback) {
-        lock(&self.callbacks.audio).push(cb);
-    }
-    fn on_transcription(&self, cb: roomkit_realtime::RealtimeTranscriptionCallback) {
-        lock(&self.callbacks.transcription).push(cb);
-    }
-    fn on_speech_start(&self, cb: roomkit_realtime::RealtimeSpeechStartCallback) {
-        lock(&self.callbacks.speech_start).push(cb);
-    }
-    fn on_speech_end(&self, cb: roomkit_realtime::RealtimeSpeechEndCallback) {
-        lock(&self.callbacks.speech_end).push(cb);
-    }
-    fn on_response_start(&self, cb: roomkit_realtime::RealtimeResponseStartCallback) {
-        lock(&self.callbacks.response_start).push(cb);
-    }
-    fn on_response_end(&self, cb: roomkit_realtime::RealtimeResponseEndCallback) {
-        lock(&self.callbacks.response_end).push(cb);
-    }
-    fn on_usage(&self, cb: roomkit_realtime::RealtimeUsageCallback) {
-        lock(&self.callbacks.usage).push(cb);
-    }
-    fn on_delegation(&self, cb: roomkit_realtime::RealtimeDelegationCallback) {
-        lock(&self.callbacks.delegation).push(cb);
-    }
-    fn on_tool_call(&self, cb: roomkit_realtime::RealtimeToolCallCallback) {
-        lock(&self.callbacks.tool_call).push(cb);
-    }
-    fn on_tool_call_cancelled(&self, cb: roomkit_realtime::RealtimeToolCallCancelledCallback) {
-        lock(&self.callbacks.tool_call_cancelled).push(cb);
-    }
-    fn on_error(&self, cb: roomkit_realtime::RealtimeErrorCallback) {
-        lock(&self.callbacks.error).push(cb);
-    }
+    callbacks::register_callbacks!();
 }
 fn unsent(reason: &str, retryable: bool) -> VoiceInjectionResult {
     VoiceInjectionResult {

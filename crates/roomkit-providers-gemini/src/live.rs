@@ -40,6 +40,7 @@ pub struct GeminiLiveProvider {
 }
 
 struct Settings {
+    manual_activity: bool,
     rate: u32,
     last_video: Mutex<Option<tokio::time::Instant>>,
 }
@@ -61,6 +62,20 @@ impl GeminiLiveProvider {
     /// Observe speculative user text. Each update replaces the previous preview.
     pub fn on_input_preview(&self, cb: roomkit_providers_client::realtime::InputPreviewCallback) {
         lock(&self.callbacks.input_preview).push(cb);
+    }
+
+    fn activity<'a>(&'a self, session: &'a VoiceSession, marker: &'static str) -> VoiceFuture<'a> {
+        Box::pin(async move {
+            if let Some(c) = self
+                .sessions
+                .get(session)
+                .filter(|c| c.settings.manual_activity)
+            {
+                c.command(Action::Send(json!({"realtimeInput":{(marker):{}}})))
+                    .await?;
+            }
+            Ok(())
+        })
     }
 
     async fn tool_result(
@@ -146,6 +161,7 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
     ) -> VoiceFuture<'a> {
         Box::pin(async move {
             let settings = Settings {
+                manual_activity: !options.server_vad,
                 rate: options.input_sample_rate,
                 last_video: Mutex::default(),
             };
@@ -182,6 +198,14 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
                 )
                 .await
         })
+    }
+
+    fn send_activity_start<'a>(&'a self, session: &'a VoiceSession) -> VoiceFuture<'a> {
+        self.activity(session, "activityStart")
+    }
+
+    fn send_activity_end<'a>(&'a self, session: &'a VoiceSession) -> VoiceFuture<'a> {
+        self.activity(session, "activityEnd")
     }
 
     fn send_audio<'a>(&'a self, session: &'a VoiceSession, pcm: Bytes) -> VoiceFuture<'a> {

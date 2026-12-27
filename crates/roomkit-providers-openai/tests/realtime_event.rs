@@ -134,3 +134,70 @@ async fn error_and_failed_response_callbacks_do_not_echo_the_key() {
     provider.disconnect(&s).await.unwrap();
     peer.finish().await.unwrap();
 }
+
+#[tokio::test]
+async fn grok_keeps_search_and_finishes_each_input_transcript_once() {
+    use roomkit_providers_openai::realtime::{XAIRealtimeProvider, XaiRealtimeConfig};
+    let snapshot = |id: &str, text: &str| {
+        Frame::Server(json!({
+            "type":"conversation.item.input_audio_transcription.completed","item_id":id,"transcript":text
+        }))
+    };
+    let peer = WebSocketPeer::serving(vec![
+        Frame::Client(json!({"type":"session.update","session":{
+            "voice":"eve","input_audio_transcription":{"model":"grok-2-audio"},
+            "audio":{"input":{"format":{"type":"audio/pcm","rate":16000}},
+                     "output":{"format":{"type":"audio/pcm","rate":24000}}},
+            "modalities":["text","audio"],"tools":[{"type":"x_search"}],
+            "turn_detection":{"type":"server_vad"}
+        }})),
+        Frame::Server(json!({"type":"session.updated","session":{"id":"remote"}})),
+        snapshot("one", "A"),
+        snapshot("one", "A"),
+        snapshot("one", "A voice"),
+        snapshot("one", "Two voices"),
+        snapshot("two", "B"),
+        Frame::Server(json!({"type":"response.created"})),
+        snapshot("three", "Last"),
+        Frame::ClientClose(None),
+    ])
+    .await;
+    let mut config = XaiRealtimeConfig::new(KEY);
+    peer.url().clone_into(&mut config.base_url);
+    let p = XAIRealtimeProvider::new(config).unwrap();
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    p.on_transcription(Arc::new(move |_, text, _, done| {
+        tx.send((text, done)).unwrap();
+        Box::pin(async { Ok(()) })
+    }));
+    let s = session();
+    p.connect(
+        Arc::clone(&s),
+        &ConnectOptions {
+            input_sample_rate: 16000,
+            output_sample_rate: 24000,
+            server_vad: true,
+            tools: Some(vec![json!({"type":"x_search"})]),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    for (text, done) in [
+        ("A", false),
+        (" voice", false),
+        ("Two voices", false),
+        ("Two voices", true),
+        ("B", false),
+        ("B", true),
+        ("Last", false),
+    ] {
+        assert_eq!(
+            timeout(Duration::from_secs(3), rx.recv()).await.unwrap(),
+            Some((text.to_owned(), done))
+        );
+    }
+    p.disconnect(&s).await.unwrap();
+    assert_eq!(rx.try_recv().unwrap(), ("Last".to_owned(), true));
+    peer.finish().await.unwrap();
+}

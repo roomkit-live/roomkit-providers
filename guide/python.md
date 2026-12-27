@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.20.0
+python -m pip install roomkit-providers==0.21.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -538,7 +538,7 @@ echo canceller is unavailable.
 
 ## OpenAI Realtime and GPT-Live
 
-Install `roomkit-providers>=0.20.0`. The native clients open the speech
+Install `roomkit-providers>=0.21.0`. The native clients open the speech
 connection when a session starts. Pass the API key to a configuration
 object and the configuration to the provider.
 
@@ -593,6 +593,31 @@ install RoomKit 0.126.0 or newer. Authorize the caller and requested media
 before passing a `WebRTCOffer` to `await provider.negotiate_webrtc(offer)`.
 The caller exchanges media directly with the service.
 
+## Grok Realtime and Qwen Audio Live
+
+Install `roomkit-providers>=0.21.0`. Both clients use the native extension
+and send audio to the selected service. Keep credentials on the server.
+
+```python
+import os
+
+from roomkit_providers.realtime.xai import XAIRealtimeConfig, XAIRealtimeProvider
+from roomkit_providers.realtime.qwen import QwenLiveConfig, QwenLiveProvider
+
+grok = XAIRealtimeProvider(XAIRealtimeConfig(api_key=os.environ["XAI_API_KEY"]))
+qwen = QwenLiveProvider(QwenLiveConfig(
+    api_key=os.environ["DASHSCOPE_API_KEY"],
+    region="ap-southeast-1",
+    frontend_tools=True,
+))
+```
+
+Pass one provider to a `RealtimeVoiceChannel`. Grok supports web and X search.
+Its evolving input captions yield one final transcript per utterance. Qwen
+uses server VAD, mono PCM16 at 16 kHz in and 24 kHz out. Its frontend can
+call RoomKit tools when enabled. Qwen handles hosted reasoning. Use
+`turn_gap_s` to adjust the quiet period for each speaker (default 0.8 s).
+
 ## Gemini Live voice
 
 Use the same provider for both models. Set `GEMINI_API_KEY` on the server.
@@ -618,7 +643,9 @@ def voice_channel(transport):
 
 Pass your RoomKit audio transport to `voice_channel`. Audio is mono PCM16,
 16 kHz in and 24 kHz out. The provider chooses the Google WebSocket endpoint.
-It needs no additional Google SDK. Live 1 accepts text and photos during a call.
+For standard Live, set `server_vad=False` to bracket speech with
+`send_activity_start` and `send_activity_end`. Duplex requires server VAD.
+The native client needs no additional Google SDK. Live 1 accepts text and photos during a call.
 Duplex accepts silent JPEG frames at up to one frame per second. Provide any
 instructions and history before connecting.
 

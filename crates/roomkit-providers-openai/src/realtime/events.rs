@@ -7,20 +7,26 @@ use serde_json::Value;
 
 pub(super) struct Turn {
     secrets: Secrets,
+    pub(super) snapshots: Option<super::xai::Snapshots>,
     pub(super) active: bool,
     pub(super) requested: bool,
     pub(super) open: std::collections::BTreeSet<String>,
     pub(super) owes_response: bool,
 }
 impl Turn {
-    pub(super) fn new(secrets: Secrets) -> Self {
+    pub(super) fn new(secrets: Secrets, snapshots: bool) -> Self {
         Self {
             secrets,
+            snapshots: snapshots.then(super::xai::Snapshots::default),
             active: false,
             requested: false,
             open: std::collections::BTreeSet::new(),
             owes_response: false,
         }
+    }
+
+    pub(super) fn final_transcript(&mut self) -> Option<Event> {
+        self.snapshots.as_mut()?.finish()
     }
 
     pub(super) fn cancel_tools(&mut self) -> Option<Event> {

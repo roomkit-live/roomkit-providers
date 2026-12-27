@@ -65,9 +65,6 @@ impl GeminiLiveConfig {
         if options.output_sample_rate != 24_000 || options.input_sample_rate == 0 {
             return Err("Gemini Live requires a positive input rate and 24000 Hz output".into());
         }
-        if !options.server_vad {
-            return Err("Gemini Live needs server VAD for RoomKit audio turns".into());
-        }
         let mut generation = Map::from_iter([("responseModalities".into(), json!(["AUDIO"]))]);
         if let Some(voice) = &options.voice {
             generation.insert(
@@ -101,15 +98,9 @@ impl GeminiLiveConfig {
         )?;
         setup.insert("model".into(), json!(format!("models/{}", self.model_id())));
         setup.insert("generationConfig".into(), generation.into());
-        if let Some(activity) = options
-            .provider_config
-            .as_ref()
-            .and_then(activity_detection)
-        {
-            setup.insert(
-                "realtimeInputConfig".into(),
-                json!({"automaticActivityDetection":activity}),
-            );
+        let input = realtime_input(options);
+        if !input.is_empty() {
+            setup.insert("realtimeInputConfig".into(), input.into());
         }
         setup.insert("inputAudioTranscription".into(), json!({}));
         setup.insert("outputAudioTranscription".into(), json!({}));
@@ -129,6 +120,28 @@ impl fmt::Debug for GeminiLiveConfig {
             .field("model", &self.model)
             .finish_non_exhaustive()
     }
+}
+
+fn realtime_input(options: &ConnectOptions) -> Map<String, Value> {
+    let mut input = Map::new();
+    let pc = options.provider_config.as_ref();
+    let automatic = if options.server_vad {
+        pc.and_then(activity_detection)
+    } else {
+        Some(json!({"disabled":true}))
+    };
+    if let Some(activity) = automatic {
+        input.insert("automaticActivityDetection".into(), activity);
+    }
+    if let Some(pc) = pc {
+        if pc.get("no_interruption").and_then(Value::as_bool) == Some(true) {
+            input.insert("activityHandling".into(), json!("NO_INTERRUPTION"));
+        }
+        if let Some(coverage) = pc.get("turn_coverage").and_then(Value::as_str) {
+            input.insert("turnCoverage".into(), json!(coverage));
+        }
+    }
+    input
 }
 
 fn activity_detection(pc: &Map<String, Value>) -> Option<Value> {

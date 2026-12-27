@@ -1,9 +1,10 @@
-//! OpenAI Realtime GA sessions with 24 kHz PCM, transcripts and image input.
+//! WebSocket speech clients for the OpenAI and xAI Realtime protocols.
 mod catalog;
 mod config;
 mod connection;
 mod events;
 mod output;
+mod xai;
 use crate::live::callbacks::Callbacks;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use bytes::Bytes;
@@ -21,6 +22,7 @@ use roomkit_realtime::{
 };
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+pub use xai::XaiRealtimeConfig;
 
 type Result<T> = std::result::Result<T, ChannelError>;
 
@@ -33,12 +35,44 @@ struct SessionSettings {
     pcm: bool,
 }
 
-/// A session-oriented client for the OpenAI Realtime API.
-pub struct OpenAIRealtimeProvider {
-    config: Arc<OpenAiRealtimeConfig>,
+/// OpenAI Realtime GA with 24 kHz PCM, transcripts and image input.
+pub type OpenAIRealtimeProvider = RealtimeClient<OpenAiRealtimeConfig>;
+/// Grok Realtime with native search tools and cumulative user transcripts.
+pub type XAIRealtimeProvider = RealtimeClient<XaiRealtimeConfig>;
+
+/// Shared realtime session management. Choose a provider alias for its wire format.
+pub struct RealtimeClient<C> {
+    config: Arc<C>,
     connections: Sessions<Action, SessionSettings>,
     callbacks: Arc<Callbacks>,
 }
+
+impl<C> RealtimeClient<C> {
+    fn configured(config: C) -> Self {
+        Self {
+            config: Arc::new(config),
+            connections: Sessions::default(),
+            callbacks: Arc::default(),
+        }
+    }
+}
+
+trait Service: Send + Sync + 'static {
+    const NAME: &'static str;
+    const SNAPSHOTS: bool;
+    const ACCEPTS_IMAGES: bool;
+    fn models() -> Vec<roomkit_ai::ModelInfo>;
+    fn voices() -> Vec<roomkit::voice::VoiceInfo>;
+    fn key(&self) -> &str;
+    fn model(&self) -> &str;
+    fn url(&self) -> Result<reqwest::Url>;
+    fn settings(&self, options: &ConnectOptions) -> Result<Settings>;
+    fn patch(
+        &self,
+        options: &roomkit_realtime::ReconfigureOptions,
+    ) -> Result<serde_json::Map<String, Value>>;
+}
+
 impl OpenAIRealtimeProvider {
     /// Configure a provider without opening an upstream session.
     ///
@@ -46,30 +80,26 @@ impl OpenAIRealtimeProvider {
     /// Returns an error for a missing model or API key, or an invalid WebSocket endpoint.
     pub fn new(config: OpenAiRealtimeConfig) -> Result<Self> {
         config.url()?;
-        Ok(Self {
-            config: Arc::new(config),
-            connections: Sessions::default(),
-            callbacks: Arc::default(),
-        })
+        Ok(Self::configured(config))
     }
 }
 fn message(role: &str, content: &Value) -> Value {
     json!({"type":"conversation.item.create","item":{"type":"message","role":role,"content":content}})
 }
-impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
+impl<C: Service> RealtimeVoiceProvider for RealtimeClient<C> {
     fn available_models() -> Vec<roomkit_ai::ModelInfo> {
-        catalog::models()
+        C::models()
     }
 
     fn available_voices() -> Vec<roomkit::voice::VoiceInfo> {
-        catalog::voices()
+        C::voices()
     }
 
     fn name(&self) -> &'static str {
-        "OpenAIRealtimeProvider"
+        C::NAME
     }
     fn model_name(&self) -> &str {
-        &self.config.model
+        self.config.model()
     }
     fn full_duplex(&self) -> bool {
         false
@@ -84,26 +114,14 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
                 .connections
                 .get(&s)
                 .ok_or("realtime session is not connected")?;
-            let mut patch = serde_json::Map::new();
-            if let Some(prompt) = &o.system_prompt {
-                patch.insert("instructions".into(), json!(prompt));
-            }
-            if let Some(voice) = &o.voice {
-                patch.insert("audio".into(), json!({"output":{"voice":voice}}));
-            }
-            if let Some(tools) = &o.tools {
-                patch.insert("tools".into(), self.config.tools(tools)?);
-            }
-            let pc = o.provider_config.as_ref();
-            let detail = pc
+            let patch = self.config.patch(o)?;
+            let detail = o
+                .provider_config
+                .as_ref()
                 .and_then(|p| p.get("image_detail"))
                 .map(|v| config::detail(Some(v)))
                 .transpose()?;
-            if let Some(pc) = pc {
-                config::reasoning(pc, &mut patch)?;
-            }
             if !patch.is_empty() {
-                patch.insert("type".into(), json!("realtime"));
                 c.command(Action::Send(
                     json!({"type":"session.update","session":patch}),
                     false,
@@ -124,19 +142,19 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
     }
     fn connect<'a>(&'a self, s: Arc<VoiceSession>, o: &'a ConnectOptions) -> VoiceFuture<'a> {
         Box::pin(async move {
-            let settings = Settings::new(&self.config, o)?;
+            let settings = self.config.settings(o)?;
             let config = Arc::clone(&self.config);
-            let secrets = Secrets::of([config.api_key.clone()]);
-            let turn = events::Turn::new(secrets.clone());
+            let secrets = Secrets::of([config.key().to_owned()]);
+            let turn = events::Turn::new(secrets.clone(), C::SNAPSHOTS);
             self.connections
                 .start(
                     s,
                     SessionSettings {
                         detail: Mutex::new(settings.detail),
-                        pcm: o.input_sample_rate == 24_000,
+                        pcm: settings.pcm,
                     },
                     Arc::clone(&self.callbacks),
-                    async move { connection::open(&config, &settings.update, &secrets).await },
+                    async move { connection::open(config.as_ref(), &settings.update, &secrets).await },
                     turn,
                 )
                 .await
@@ -199,6 +217,9 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
         o: &'a InjectImageOptions,
     ) -> VoiceFuture<'a> {
         Box::pin(async move {
+            if !C::ACCEPTS_IMAGES {
+                return Err("this realtime service does not accept images".into());
+            }
             if !matches!(o.mime_type.as_str(), "image/png" | "image/jpeg") {
                 return Err("OpenAI Realtime accepts PNG and JPEG images only".into());
             }
@@ -229,7 +250,7 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
     fn supports_tool_result_images(&self) -> bool {
         Self::available_models()
             .iter()
-            .any(|model| model.id == self.config.model && model.supports_vision == Some(true))
+            .any(|model| model.id == self.config.model() && model.supports_vision == Some(true))
     }
     fn submit_tool_parts<'a>(
         &'a self,
@@ -313,10 +334,10 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
     }
 }
 
-impl std::fmt::Debug for OpenAIRealtimeProvider {
+impl<C: Service> std::fmt::Debug for RealtimeClient<C> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("OpenAIRealtimeProvider")
-            .field("config", &self.config)
+        f.debug_struct(C::NAME)
+            .field("model", &self.config.model())
             .finish_non_exhaustive()
     }
 }
