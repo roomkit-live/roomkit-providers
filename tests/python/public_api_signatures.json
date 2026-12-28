@@ -2779,6 +2779,45 @@
     "__bases__": ["bases", "roomkit.turns.distributed.DistributedTurnBackend"],
     "__init__": ["def", "url=None", "*", "client=None", "key_prefix='roomkit:turns'", "timeouts=None", "_loop_back=False"]
   },
+  "roomkit_providers.video.CensorVideoFilter": {
+    "__bases__": ["bases", "roomkit.video.pipeline.filter.base.VideoFilterProvider"],
+    "__init__": ["def", "blocked_labels", "*", "replacement='black'", "grace_frames=0"],
+    "close": ["def"],
+    "filter": ["def", "frame", "context"],
+    "name": ["property"],
+    "reset": ["def"],
+    "reset_session": ["def", "session_id"]
+  },
+  "roomkit_providers.video.FaceTouchConfig": {
+    "__init__": ["def", "sensitivity=<FaceTouchSensitivity.MEDIUM: 'medium'>", "zones=frozenset([\"<FaceZone.CHIN: 'chin'>\", \"<FaceZone.LEFT_CHEEK: 'left_cheek'>\", \"<FaceZone.MOUTH: 'mouth'>\", \"<FaceZone.RIGHT_CHEEK: 'right_cheek'>\"])", "every_n_frames=3", "face_model='face_landmarker.task'", "hand_model='hand_landmarker.task'", "touch_distance_threshold=None", "confirmation_frames=None", "cooldown_frames=None", "z_depth_threshold=None"],
+    "resolved_confirmation": ["property"],
+    "resolved_cooldown": ["property"],
+    "resolved_touch_distance": ["property"],
+    "resolved_z_depth": ["property"]
+  },
+  "roomkit_providers.video.FaceTouchFilter": {
+    "__bases__": ["bases", "roomkit.video.pipeline.filter.base.VideoFilterProvider"],
+    "__init__": ["def", "config=None"],
+    "close": ["def"],
+    "filter": ["def", "frame", "context"],
+    "name": ["property"],
+    "reset": ["def"],
+    "reset_session": ["def", "session_id"]
+  },
+  "roomkit_providers.video.FaceTouchSensitivity": {
+    "__init__": ["def", "*values"]
+  },
+  "roomkit_providers.video.FaceZone": {
+    "__init__": ["def", "*values"]
+  },
+  "roomkit_providers.video.ImageOverlayRenderer": {
+    "__bases__": ["bases", "roomkit.video.pipeline.overlay.base.OverlayRenderer"],
+    "__init__": ["def"],
+    "clear_cache": ["def"],
+    "invalidate_cache": ["def", "overlay_id"],
+    "overlay_type": ["property"],
+    "render": ["def", "canvas", "overlay", "frame_width", "frame_height"]
+  },
   "roomkit_providers.video.LocalVideoBackend": {
     "__bases__": ["bases", "roomkit.video.backends.base.VideoBackend"],
     "__init__": ["def", "*", "device=0", "fps=30", "width=640", "height=480"],
@@ -2850,6 +2889,14 @@
     "name": ["property"],
     "resize": ["def", "frame"]
   },
+  "roomkit_providers.video.RichOverlayRenderer": {
+    "__bases__": ["bases", "roomkit.video.pipeline.overlay.base.OverlayRenderer"],
+    "__init__": ["def"],
+    "clear_cache": ["def"],
+    "invalidate_cache": ["def", "overlay_id"],
+    "overlay_type": ["property"],
+    "render": ["def", "canvas", "overlay", "frame_width", "frame_height"]
+  },
   "roomkit_providers.video.ScreenCaptureBackend": {
     "__bases__": ["bases", "roomkit.video.backends.base.VideoBackend"],
     "__init__": ["def", "*", "monitor=1", "region=None", "fps=5", "scale=1.0", "diff_threshold=0.0"],
@@ -2866,6 +2913,38 @@
     "send_video": ["async def", "session", "video"],
     "start_capture": ["async def", "session"],
     "stop_capture": ["async def", "session"]
+  },
+  "roomkit_providers.video.TextOverlayRenderer": {
+    "__bases__": ["bases", "roomkit.video.pipeline.overlay.base.OverlayRenderer"],
+    "__init__": ["def"],
+    "clear_cache": ["def"],
+    "invalidate_cache": ["def", "overlay_id"],
+    "overlay_type": ["property"],
+    "render": ["def", "canvas", "overlay", "frame_width", "frame_height"]
+  },
+  "roomkit_providers.video.VideoEffectTransform": {
+    "__bases__": ["bases", "roomkit.video.pipeline.transform.base.VideoTransformProvider"],
+    "__init__": ["def", "effect='grayscale'"],
+    "name": ["property"],
+    "transform": ["def", "frame"]
+  },
+  "roomkit_providers.video.WatermarkFilter": {
+    "__bases__": ["bases", "roomkit.video.pipeline.filter.base.VideoFilterProvider"],
+    "__init__": ["def", "text='RECORDING'", "*", "position='top-right'", "color=(255, 255, 255)", "bg_color=(0, 0, 0)", "font_scale=0.6", "thickness=1"],
+    "filter": ["def", "frame", "context"],
+    "name": ["property"]
+  },
+  "roomkit_providers.video.YOLODetectorFilter": {
+    "__bases__": ["bases", "roomkit.video.pipeline.filter.base.VideoFilterProvider"],
+    "__init__": ["def", "*", "model='yolo26n.pt'", "confidence=0.5", "classes=None", "every_n_frames=1", "draw_boxes=False"],
+    "close": ["def"],
+    "filter": ["def", "frame", "context"],
+    "name": ["property"],
+    "reset": ["def"],
+    "reset_session": ["def", "session_id"]
+  },
+  "roomkit_providers.video.subtitle_overlay": {
+    "__call__": ["def", "kit", "*", "overlay_filter=None", "translate_fn=None", "position=<OverlayPosition.BOTTOM_CENTER: 'bottom-center'>", "max_lines=2", "room_id=None", "**style"]
   },
   "roomkit_providers.vision.AppleVisionOCR": {
     "__bases__": ["bases", "roomkit.video.vision.base.VisionProvider"],

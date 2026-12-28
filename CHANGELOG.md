@@ -2,6 +2,21 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.26.0 — 2026-12-28
+
+### Video filters and overlays in Python
+
+- Import the filters, effects, renderers and `subtitle_overlay` from
+  `roomkit_providers.video`. Configure the pipeline, overlay state and hooks
+  with RoomKit. Each optional engine loads on use.
+- Use the `local-video` extra for watermarks, effects, text and image
+  overlays, `video-overlay` for Pillow tables, `mediapipe` for face touch
+  detection and `yolo` for Ultralytics.
+- Face touch sampling, confirmation and cooldowns are scoped to a camera
+  session. Alternating cameras no longer share a frame counter.
+- YOLO receives BGR arrays and preserves frame metadata when drawing boxes.
+  Text colors now follow the RGB order of the output frame.
+
 ## 0.25.0 — 2026-12-28
 
 ### Continuous video capture in Python

@@ -580,6 +580,12 @@
     "RedisTurnBackend"
   ],
   "roomkit_providers.video": [
+    "CensorVideoFilter",
+    "FaceTouchConfig",
+    "FaceTouchFilter",
+    "FaceTouchSensitivity",
+    "FaceZone",
+    "ImageOverlayRenderer",
     "LocalVideoBackend",
     "OpenCVVideoRecorder",
     "PyAVMediaRecorder",
@@ -587,7 +593,13 @@
     "PyAVVideoEncoder",
     "PyAVVideoRecorder",
     "PyAVVideoResizer",
-    "ScreenCaptureBackend"
+    "RichOverlayRenderer",
+    "ScreenCaptureBackend",
+    "TextOverlayRenderer",
+    "VideoEffectTransform",
+    "WatermarkFilter",
+    "YOLODetectorFilter",
+    "subtitle_overlay"
   ],
   "roomkit_providers.vision": [
     "AppleVisionOCR",

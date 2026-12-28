@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.25.0
+python -m pip install roomkit-providers==0.26.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -592,6 +592,64 @@ keeps the call open during the lookup. For a caller-owned WebRTC peer,
 install RoomKit 0.126.0 or newer. Authorize the caller and requested media
 before passing a `WebRTCOffer` to `await provider.negotiate_webrtc(offer)`.
 The caller exchanges media directly with the service.
+
+## Video filters and subtitles
+
+These Python adapters are available from `roomkit_providers.video` in
+0.26.0. Install the extras for the stages your application constructs.
+
+| Extra | Stages |
+| --- | --- |
+| `local-video` | `VideoEffectTransform`, `WatermarkFilter`, `TextOverlayRenderer`, `ImageOverlayRenderer` and the default renderer for `subtitle_overlay` |
+| `video-overlay` | `RichOverlayRenderer` for styled text and tables with Pillow |
+| `mediapipe` | `FaceTouchFilter`, configured with `FaceTouchConfig`, `FaceTouchSensitivity` and `FaceZone` |
+| `yolo` | `YOLODetectorFilter` for Ultralytics weights |
+
+`CensorVideoFilter` needs only the base package. Place it after the detector
+that supplies its labels. Each stage processes RGB24 frames.
+
+```bash
+python -m pip install "roomkit-providers[local-video,yolo]>=0.26.0"
+```
+
+```python
+from roomkit.video.pipeline import VideoPipelineConfig
+from roomkit_providers.video import CensorVideoFilter, WatermarkFilter, YOLODetectorFilter
+
+pipeline = VideoPipelineConfig(filters=[
+    YOLODetectorFilter(model="yolo26n.pt", classes={"person"}, every_n_frames=2),
+    CensorVideoFilter(blocked_labels={"person"}),
+    WatermarkFilter(text="Demo"),
+])
+```
+
+YOLO reuses the last labels between inferences. A new category generates
+one event. The category can generate another after a detection without it.
+A bad box retains the label for censoring. Detection can miss people.
+Do not rely on this pipeline alone to conceal sensitive information.
+
+`YOLODetectorFilter` uses the Ultralytics interface. Use its native
+weights or an Ultralytics-compatible export
+with the appropriate inference runtime. The Rust ONNX detector reads two
+outputs named `pred_boxes` and `logits`. Its example file cannot be passed
+directly to the Python filter.
+
+The detection engines can download model assets on first use. For offline
+inference, supply local weights and set `face_model` and `hand_model` to
+existing MediaPipe task files.
+
+For subtitles, keep one filter per room. This example requires a RoomKit
+SDK with the `room_id` option on `SubtitleManager`.
+
+```python
+from roomkit_providers.video import subtitle_overlay
+
+captions = subtitle_overlay(kit, room_id="demo", max_lines=1)
+pipeline = VideoPipelineConfig(filters=[captions])
+```
+
+For manual control, pass an `OverlayFilter` to the SDK's `SubtitleManager`.
+A custom renderer can handle the text without loading OpenCV.
 
 ## Continuous video capture
 
