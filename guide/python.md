@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.24.0
+python -m pip install roomkit-providers==0.25.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -592,6 +592,32 @@ keeps the call open during the lookup. For a caller-owned WebRTC peer,
 install RoomKit 0.126.0 or newer. Authorize the caller and requested media
 before passing a `WebRTCOffer` to `await provider.negotiate_webrtc(offer)`.
 The caller exchanges media directly with the service.
+
+## Continuous video capture
+
+Install only the extras needed for the devices you use.
+
+```bash
+python -m pip install "roomkit-providers[local-video,screen-capture]>=0.25.0"
+```
+
+```python
+from roomkit_providers.video import LocalVideoBackend, ScreenCaptureBackend
+
+camera = LocalVideoBackend(device=0, fps=15, width=640, height=480)
+screen = ScreenCaptureBackend(monitor=1, fps=5, scale=0.75, diff_threshold=0.01)
+```
+
+Pass one backend to the RoomKit video channel. The webcam uses OpenCV.
+The screen reader uses MSS and can limit the captured area with
+`region=(left, top, width, height)` in place of a monitor. Frame callbacks
+receive RGB24 bytes. Use `stop_capture(session)` and `start_capture(session)`
+to pause and resume on the same timeline. A failed read ends the session.
+Reconnect to get a new session after restoring the device.
+
+Each backend coordinates disconnect callbacks with shutdown when the
+SDK exposes `roomkit.video.VideoCallbackTasks`. On older SDKs a callback
+may finish after the backend closes.
 
 ## Video codecs and recording
 

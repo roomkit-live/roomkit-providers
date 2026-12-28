@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.24.0
+python -m pip install roomkit-providers==0.25.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -904,6 +904,13 @@ without opening another microphone.
 [Native overlays](crates/roomkit-providers-overlay/README.md) draw text,
 images, tables and room-scoped live subtitles on RGB24 frames. The local
 recording example can preview and save the same subtitled frames.
+
+### Continuous video capture
+
+Use `roomkit_providers.video.LocalVideoBackend` with the `local-video`
+extra for a webcam or `ScreenCaptureBackend` with the `screen-capture`
+extra for a monitor or region. Both deliver RGB frames to RoomKit.
+See the [Python guide](guide/python.md#continuous-video-capture).
 
 ### Video codecs
 

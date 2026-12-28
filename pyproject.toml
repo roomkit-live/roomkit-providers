@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "roomkit-providers"
-version = "0.24.0"
+version = "0.25.0"
 description = "RoomKit providers for AI, messaging and voice, implemented in Rust"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -39,6 +39,7 @@ classifiers = [
 [project.optional-dependencies]
 video = ["av>=12.0.0,!=19.1.0"]
 local-video = ["opencv-python-headless>=4.8"]
+screen-capture = ["mss>=9.0"]
 anam = ["anam>=0.12.0", "av>=12.0.0,!=19.1.0", "numpy>=1.26"]
 fastrtc = [
     "aiortc>=1.6",

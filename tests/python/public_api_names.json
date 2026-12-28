@@ -580,12 +580,14 @@
     "RedisTurnBackend"
   ],
   "roomkit_providers.video": [
+    "LocalVideoBackend",
     "OpenCVVideoRecorder",
     "PyAVMediaRecorder",
     "PyAVVideoDecoder",
     "PyAVVideoEncoder",
     "PyAVVideoRecorder",
-    "PyAVVideoResizer"
+    "PyAVVideoResizer",
+    "ScreenCaptureBackend"
   ],
   "roomkit_providers.vision": [
     "AppleVisionOCR",

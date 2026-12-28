@@ -2,6 +2,21 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.25.0 — 2026-12-28
+
+### Continuous video capture in Python
+
+- Use `roomkit_providers.video.LocalVideoBackend` with
+  `roomkit-providers[local-video]` for an OpenCV webcam. Use
+  `roomkit_providers.video.ScreenCaptureBackend` with
+  `roomkit-providers[screen-capture]` for a monitor or region via MSS.
+- Both sources keep the session clock and frame sequence across pauses.
+  A read failure ends the session and notifies disconnect listeners once.
+- Screen scaling honors fractional sizes. Change detection now samples all
+  three color channels, including changes confined to green or blue.
+- SDKs exposing `roomkit.video.VideoCallbackTasks` coordinate outstanding
+  device notifications with shutdown. Older SDKs dispatch them independently.
+
 ## 0.24.0 — 2026-12-28
 
 ### Python video codecs and recorders

@@ -2779,6 +2779,23 @@
     "__bases__": ["bases", "roomkit.turns.distributed.DistributedTurnBackend"],
     "__init__": ["def", "url=None", "*", "client=None", "key_prefix='roomkit:turns'", "timeouts=None", "_loop_back=False"]
   },
+  "roomkit_providers.video.LocalVideoBackend": {
+    "__bases__": ["bases", "roomkit.video.backends.base.VideoBackend"],
+    "__init__": ["def", "*", "device=0", "fps=30", "width=640", "height=480"],
+    "capabilities": ["property"],
+    "close": ["async def"],
+    "connect": ["async def", "room_id", "participant_id", "channel_id", "*", "metadata=None"],
+    "disconnect": ["async def", "session"],
+    "get_session": ["def", "session_id"],
+    "list_sessions": ["def", "room_id"],
+    "name": ["property"],
+    "on_client_disconnected": ["def", "callback"],
+    "on_session_ready": ["def", "callback"],
+    "on_video_received": ["def", "callback"],
+    "send_video": ["async def", "session", "video"],
+    "start_capture": ["async def", "session"],
+    "stop_capture": ["async def", "session"]
+  },
   "roomkit_providers.video.OpenCVVideoRecorder": {
     "__bases__": ["bases", "roomkit.video.recorder.base.VideoRecorder"],
     "__init__": ["def"],
@@ -2832,6 +2849,23 @@
     "__init__": ["def", "width=640", "height=480", "*", "keep_aspect=True"],
     "name": ["property"],
     "resize": ["def", "frame"]
+  },
+  "roomkit_providers.video.ScreenCaptureBackend": {
+    "__bases__": ["bases", "roomkit.video.backends.base.VideoBackend"],
+    "__init__": ["def", "*", "monitor=1", "region=None", "fps=5", "scale=1.0", "diff_threshold=0.0"],
+    "capabilities": ["property"],
+    "close": ["async def"],
+    "connect": ["async def", "room_id", "participant_id", "channel_id", "*", "metadata=None"],
+    "disconnect": ["async def", "session"],
+    "get_session": ["def", "session_id"],
+    "list_sessions": ["def", "room_id"],
+    "name": ["property"],
+    "on_client_disconnected": ["def", "callback"],
+    "on_session_ready": ["def", "callback"],
+    "on_video_received": ["def", "callback"],
+    "send_video": ["async def", "session", "video"],
+    "start_capture": ["async def", "session"],
+    "stop_capture": ["async def", "session"]
   },
   "roomkit_providers.vision.AppleVisionOCR": {
     "__bases__": ["bases", "roomkit.video.vision.base.VisionProvider"],

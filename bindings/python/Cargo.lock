@@ -6774,7 +6774,7 @@ dependencies = [
 
 [[package]]
 name = "roomkit-providers-python"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "futures-core",
  "futures-util",
