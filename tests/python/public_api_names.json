@@ -59,6 +59,11 @@
   "roomkit_providers.classifiers.system_one": [
     "SystemOneClassifier"
   ],
+  "roomkit_providers.conference": [
+    "LiveKitConferenceBackend",
+    "LiveKitConfig",
+    "VoicePublicationError"
+  ],
   "roomkit_providers.delivery": [
     "RedisDeliveryBackend"
   ],
@@ -406,6 +411,18 @@
     "VoiceMeUpSMS",
     "extract_voicemeup_meta"
   ],
+  "roomkit_providers.sources": [
+    "SSESource",
+    "WebSocketSource"
+  ],
+  "roomkit_providers.sources.sse": [
+    "SSESource",
+    "default_json_parser"
+  ],
+  "roomkit_providers.sources.websocket": [
+    "WebSocketSource",
+    "default_json_parser"
+  ],
   "roomkit_providers.store": [
     "PostgresAdvisoryLockManager",
     "PostgresSchemaError",
@@ -647,6 +664,7 @@
     "SIPVoiceBackend",
     "TWILIO_SAMPLE_RATE",
     "TwilioWebSocketBackend",
+    "WebSocketRealtimeTransport",
     "WebTransportBackend",
     "WebTransportConnectRequest",
     "huddle_announcement_parser",

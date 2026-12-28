@@ -2,6 +2,25 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.28.0 — 2026-12-28
+
+### Conference calls, event sources and realtime voice in Python
+
+- Use `LiveKitConferenceBackend`, `LiveKitConfig` and `VoicePublicationError`
+  from `roomkit_providers.conference`. Install `roomkit-providers[livekit]`
+  for calls. The Python adapter uses the LiveKit SDK and keeps the room,
+  participant, track and bot audio APIs.
+- Use `SSESource` and `WebSocketSource` from `roomkit_providers.sources`.
+  Both retain custom parsers, rate limits and optional reconnects. SSE
+  resumes from the last event ID. An invalid port no longer breaks the
+  display of a source name.
+- Use `WebSocketRealtimeTransport` from `roomkit_providers.voice` for
+  PCM16 over binary or base64 JSON frames. Install
+  `roomkit-providers[websocket]` for the WebSocket adapters.
+
+Install with `python -m pip install 'roomkit-providers[livekit,websocket]==0.28.0'`.
+Existing constructor arguments and the Rust workspace APIs are unchanged.
+
 ## 0.27.0 — 2026-12-28
 
 ### Python video avatars and browser streaming

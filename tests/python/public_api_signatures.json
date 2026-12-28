@@ -121,6 +121,33 @@
     "classify": ["async def", "state", "questions"],
     "close": ["async def"]
   },
+  "roomkit_providers.conference.LiveKitConferenceBackend": {
+    "__bases__": ["bases", "roomkit.conference.base.ConferenceBackend"],
+    "__init__": ["def", "config=None"],
+    "address_keys": ["property"],
+    "capabilities": ["property"],
+    "close": ["async def"],
+    "close_room": ["async def", "room_id"],
+    "ensure_room": ["async def", "room_id", "metadata=None", "e2ee=False"],
+    "join_as_bot": ["async def", "room_id", "identity", "grants"],
+    "leave": ["async def", "bot"],
+    "list_participants": ["async def", "room_id"],
+    "mint_access": ["async def", "room_id", "participant_id", "grants", "*", "display_name=None", "attributes=None"],
+    "mute_track": ["async def", "room_id", "track_id"],
+    "name": ["property"],
+    "publish_audio": ["async def", "bot", "chunk"],
+    "publish_video": ["async def", "bot", "frame"],
+    "remove_participant": ["async def", "room_id", "participant_id"],
+    "stop_playback": ["async def", "bot"],
+    "subscribe_track": ["async def", "bot", "track_id"],
+    "unmute_track": ["async def", "room_id", "track_id"],
+    "unsubscribe_track": ["async def", "bot", "track_id"],
+    "update_bot_grants": ["async def", "bot", "grants"]
+  },
+  "roomkit_providers.conference.LiveKitConfig": {
+    "__init__": ["def", "url=None", "api_key=None", "api_secret=None", "access_ttl=datetime.timedelta(seconds=900)", "audio_sample_rate=48000", "audio_channels=1", "publish_queue_ms=300", "remote_unmute=False", "sip_gateway=False", "room_metadata_key='roomkit'"]
+  },
+  "roomkit_providers.conference.VoicePublicationError": {},
   "roomkit_providers.delivery.RedisDeliveryBackend": {
     "__bases__": ["bases", "roomkit.delivery.base.DeliveryBackend"],
     "__init__": ["def", "url='redis://localhost:6379'", "*", "client=None", "stream_prefix='roomkit:delivery'", "group_name='roomkit-workers'", "max_dead_letter_size=10000", "claim_idle_seconds=60.0", "retry_delay=1.0", "max_retry_delay=60.0"],
@@ -1791,6 +1818,28 @@
   "roomkit_providers.sms.voicemeup.extract_voicemeup_meta": {
     "__call__": ["def", "payload"]
   },
+  "roomkit_providers.sources.SSESource": {
+    "__bases__": ["bases", "roomkit.sources.base.BaseSourceProvider"],
+    "__init__": ["def", "url", "channel_id", "*", "parser=None", "headers=None", "params=None", "timeout=30.0", "connect_timeout=5.0", "last_event_id=None", "reconnect=False", "max_reconnect_backoff=30.0", "rate_limit=None"],
+    "last_event_id": ["property"],
+    "name": ["property"],
+    "start": ["async def", "emit"],
+    "stop": ["async def"]
+  },
+  "roomkit_providers.sources.WebSocketSource": {
+    "__bases__": ["bases", "roomkit.sources.base.BaseSourceProvider"],
+    "__init__": ["def", "url", "channel_id", "*", "parser=None", "headers=None", "subprotocols=None", "ping_interval=20.0", "ping_timeout=20.0", "close_timeout=10.0", "max_size=1048576", "origin=None", "reconnect=False", "max_reconnect_backoff=30.0", "rate_limit=None"],
+    "name": ["property"],
+    "send": ["async def", "message"],
+    "start": ["async def", "emit"],
+    "stop": ["async def"]
+  },
+  "roomkit_providers.sources.sse.default_json_parser": {
+    "__call__": ["def", "channel_id"]
+  },
+  "roomkit_providers.sources.websocket.default_json_parser": {
+    "__call__": ["def", "channel_id"]
+  },
   "roomkit_providers.store.PostgresAdvisoryLockManager": {
     "__bases__": ["bases", "roomkit.core.locks.RoomLockManager"],
     "__init__": ["def", "dsn=None", "*", "pool=None", "min_size=1", "max_size=10"],
@@ -3291,6 +3340,18 @@
     "on_client_disconnected": ["def", "callback"],
     "on_session_ready": ["def", "callback"],
     "send_audio": ["async def", "session", "audio"]
+  },
+  "roomkit_providers.voice.WebSocketRealtimeTransport": {
+    "__bases__": ["bases", "roomkit.voice.backends.base.VoiceBackend"],
+    "__init__": ["def", "*", "authenticate=None", "audio_format='binary'"],
+    "accept": ["async def", "session", "connection"],
+    "close": ["async def"],
+    "disconnect": ["async def", "session"],
+    "name": ["property"],
+    "on_audio_received": ["def", "callback"],
+    "on_client_disconnected": ["def", "callback"],
+    "send_audio": ["async def", "session", "audio"],
+    "send_message": ["async def", "session", "message"]
   },
   "roomkit_providers.voice.WebTransportBackend": {
     "__bases__": ["bases", "roomkit.voice.backends.base.VoiceBackend"],

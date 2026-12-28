@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.27.0
+python -m pip install roomkit-providers==0.28.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -30,6 +30,11 @@ Existing applications can still pass matching configuration objects from RoomKit
 See the [Python guide](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md)
 for examples and the [changelog](https://github.com/roomkit-live/roomkit-providers/blob/main/CHANGELOG.md)
 for release notes.
+
+For [LiveKit conferences and inbound events](guide/python.md#conferences-and-event-sources),
+use `roomkit_providers.conference` and `roomkit_providers.sources`. Install
+`roomkit-providers[livekit]` for LiveKit and `roomkit-providers[websocket]`
+for WebSocket events or realtime voice. SSE needs only the base package.
 
 For [local microphone capture and playback](guide/python.md#local-microphone-and-speakers),
 install `roomkit-providers[local-audio]` and import `LocalAudioBackend` and

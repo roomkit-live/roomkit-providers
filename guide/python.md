@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.27.0
+python -m pip install roomkit-providers==0.28.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -47,6 +47,41 @@ installation supports text messages, contact lookup and one-to-one audio and vid
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
 
+## Conferences and event sources
+
+Since 0.28.0, install `roomkit-providers[livekit]` and set `LIVEKIT_URL`,
+`LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` on the server. Explicit settings
+in `LiveKitConfig` take precedence. RoomKit still supplies the conference
+channel, grants and mock backend.
+
+```python
+from roomkit_providers.conference import LiveKitConferenceBackend, LiveKitConfig
+
+backend = LiveKitConferenceBackend(LiveKitConfig(audio_sample_rate=48_000))
+```
+
+Keep the backend open for the life of the conference and call
+`await backend.close()` at shutdown. The Python adapter uses LiveKit's
+Python SDK. Rust applications continue to use `roomkit-providers-livekit`.
+
+SSE is included. Install `roomkit-providers[websocket]` for WebSocket input.
+Pass the channel ID that should receive the messages.
+
+```python
+from roomkit_providers.sources import SSESource, WebSocketSource
+
+events = SSESource("https://example.org/events", "chat", reconnect=True)
+messages = WebSocketSource("wss://example.org/messages", "chat")
+```
+
+Both adapters accept JSON objects with `sender_id` and `text`. Use `parser=`
+for a custom format. The default parsers are available as `default_json_parser`
+in `roomkit_providers.sources.sse` and `roomkit_providers.sources.websocket`.
+For SSE, supply `last_event_id=` to resume from a saved event ID. When
+`reconnect=True`, the source remembers the ID across connections.
+Use `rate_limit=` to limit deliveries and `max_reconnect_backoff=` to cap
+the delay between retries.
+
 ## Voice transports
 
 Use the optional Python adapters in `roomkit_providers.voice` with RoomKit's
@@ -54,6 +89,7 @@ voice and audio/video channels. Install only the extras your application needs.
 
 | Transport | Install with pip | Import from `roomkit_providers.voice` |
 | --- | --- | --- |
+| Realtime PCM16 over WebSocket | `roomkit-providers[websocket]` | `WebSocketRealtimeTransport` |
 | WebRTC voice | `roomkit-providers[fastrtc]` | `FastRTCVoiceBackend`, `mount_fastrtc_voice` |
 | WebRTC audio and video | `roomkit-providers[fastrtc]` | `FastRTCVideoBackend`, `mount_fastrtc_av` |
 | WebRTC speech to speech | `roomkit-providers[fastrtc]` | `FastRTCRealtimeTransport`, `mount_fastrtc_realtime` |

@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from ._sip_video import SIPVideoBackend
     from ._twilio_ws import TWILIO_SAMPLE_RATE, TwilioWebSocketBackend
     from ._webtransport import WebTransportBackend, WebTransportConnectRequest
+    from ._ws_transport import WebSocketRealtimeTransport
 
 _MODULES = {
     "AuthResolver": "_sip_auth",
@@ -52,6 +53,7 @@ _MODULES = {
     "SIPVoiceBackend": "_sip",
     "TWILIO_SAMPLE_RATE": "_twilio_ws",
     "TwilioWebSocketBackend": "_twilio_ws",
+    "WebSocketRealtimeTransport": "_ws_transport",
     "WebTransportBackend": "_webtransport",
     "WebTransportConnectRequest": "_webtransport",
     "huddle_announcement_parser": "_buzz_huddle",
@@ -84,6 +86,7 @@ __all__ = [
     "SIPVoiceBackend",
     "TWILIO_SAMPLE_RATE",
     "TwilioWebSocketBackend",
+    "WebSocketRealtimeTransport",
     "WebTransportBackend",
     "WebTransportConnectRequest",
     "huddle_announcement_parser",
