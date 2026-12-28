@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "roomkit-providers"
-version = "0.26.0"
+version = "0.27.0"
 description = "RoomKit providers for AI, messaging and voice, implemented in Rust"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -37,6 +37,9 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
+websocket-avatar = ["websockets>=14.2"]
+websocket-video = ["fastapi>=0.115"]
+musetalk = ["opencv-python-headless>=4.8", "Pillow>=10.3"]
 video = ["av>=12.0.0,!=19.1.0"]
 local-video = ["opencv-python-headless>=4.8"]
 video-overlay = ["Pillow>=10.3"]

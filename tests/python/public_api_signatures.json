@@ -2835,6 +2835,18 @@
     "start_capture": ["async def", "session"],
     "stop_capture": ["async def", "session"]
   },
+  "roomkit_providers.video.MuseTalkAvatarProvider": {
+    "__bases__": ["bases", "roomkit.video.avatar.base.AvatarProvider"],
+    "__init__": ["def", "musetalk_dir", "*", "fps=30", "batch_size=8", "device='cuda'", "bbox_shift=0", "whisper_dir='models/whisper'"],
+    "feed_audio": ["def", "pcm_data", "sample_rate=16000"],
+    "flush": ["def"],
+    "fps": ["property"],
+    "get_idle_frame": ["def"],
+    "is_started": ["property"],
+    "name": ["property"],
+    "start": ["async def", "reference_image", "*", "width=512", "height=512"],
+    "stop": ["async def"]
+  },
   "roomkit_providers.video.OpenCVVideoRecorder": {
     "__bases__": ["bases", "roomkit.video.recorder.base.VideoRecorder"],
     "__init__": ["def"],
@@ -2934,6 +2946,35 @@
     "filter": ["def", "frame", "context"],
     "name": ["property"]
   },
+  "roomkit_providers.video.WebSocketAvatarProvider": {
+    "__bases__": ["bases", "roomkit.video.avatar.base.AvatarProvider"],
+    "__init__": ["def", "base_url", "*", "timeout=30.0", "connect_timeout=5.0", "fps=30", "sample_rate=16000"],
+    "feed_audio": ["def", "pcm_data", "sample_rate=16000"],
+    "flush": ["def"],
+    "fps": ["property"],
+    "get_idle_frame": ["def"],
+    "is_started": ["property"],
+    "name": ["property"],
+    "start": ["async def", "reference_image", "*", "width=512", "height=512"],
+    "stop": ["async def"]
+  },
+  "roomkit_providers.video.WebSocketVideoBackend": {
+    "__bases__": ["bases", "roomkit.video.backends.base.VideoBackend"],
+    "__init__": ["def", "*", "default_width=640", "default_height=480", "default_codec='h264'"],
+    "add_video_tap": ["def", "callback"],
+    "capabilities": ["property"],
+    "close": ["async def"],
+    "connect": ["async def", "room_id", "participant_id", "channel_id", "*", "metadata=None"],
+    "disconnect": ["async def", "session"],
+    "get_session": ["def", "session_id"],
+    "list_sessions": ["def", "room_id"],
+    "name": ["property"],
+    "on_client_disconnected": ["def", "callback"],
+    "on_session_ready": ["def", "callback"],
+    "on_video_received": ["def", "callback"],
+    "send_video": ["async def", "session", "video"],
+    "set_session_factory": ["def", "factory"]
+  },
   "roomkit_providers.video.YOLODetectorFilter": {
     "__bases__": ["bases", "roomkit.video.pipeline.filter.base.VideoFilterProvider"],
     "__init__": ["def", "*", "model='yolo26n.pt'", "confidence=0.5", "classes=None", "every_n_frames=1", "draw_boxes=False"],
@@ -2942,6 +2983,9 @@
     "name": ["property"],
     "reset": ["def"],
     "reset_session": ["def", "session_id"]
+  },
+  "roomkit_providers.video.mount_websocket_video": {
+    "__call__": ["def", "app", "backend", "*", "path='/video/ws'"]
   },
   "roomkit_providers.video.subtitle_overlay": {
     "__call__": ["def", "kit", "*", "overlay_filter=None", "translate_fn=None", "position=<OverlayPosition.BOTTOM_CENTER: 'bottom-center'>", "max_lines=2", "room_id=None", "**style"]

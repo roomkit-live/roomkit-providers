@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.26.0
+python -m pip install roomkit-providers==0.27.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -592,6 +592,88 @@ keeps the call open during the lookup. For a caller-owned WebRTC peer,
 install RoomKit 0.126.0 or newer. Authorize the caller and requested media
 before passing a `WebRTCOffer` to `await provider.negotiate_webrtc(offer)`.
 The caller exchanges media directly with the service.
+
+## Browser video
+
+Install `roomkit-providers[websocket-video]>=0.27.0` for FastAPI and use a
+WebSocket-capable ASGI server. Mount the video route once per application.
+Use a session factory to associate each connection with its RoomKit room.
+
+```python
+from fastapi import FastAPI
+from roomkit_providers.video import WebSocketVideoBackend, mount_websocket_video
+
+app = FastAPI()
+backend = WebSocketVideoBackend(default_codec="raw_rgb24")
+mount_websocket_video(app, backend, path="/video/ws")
+```
+
+The browser sends JSON configuration with `type="config"`, `width`, `height`
+and `codec`. Each binary video message starts with a flags byte and a
+big-endian unsigned 32-bit sequence number. Bit 0 marks keyframes and
+bits 1–3 select H.264 (0), VP8 (1) or RGB24 (2). This transport has its
+own framing. Use the avatar protocol below for audio-driven animation.
+
+## Video avatars
+
+Version 0.27.0 moves two Python adapters to `roomkit_providers.video`.
+Both implement the SDK's `AvatarProvider`. They return a list of RGB24
+frames from `feed_audio` and `flush`. These operations are synchronous.
+When calling them directly from an async application, run them on a worker
+thread. Give each server session its own avatar instance.
+
+### Remote animation
+
+Install `roomkit-providers[websocket-avatar]>=0.27.0`. The server receives
+the reference portrait and audio. Use a trusted endpoint with HTTPS outside
+loopback.
+
+```python
+import asyncio
+from roomkit_providers.video import WebSocketAvatarProvider
+
+async def animate(portrait: bytes, pcm: bytes):
+    avatar = WebSocketAvatarProvider("http://127.0.0.1:8765", sample_rate=16000)
+    await avatar.start(portrait, width=512, height=512)
+    try:
+        frames = await asyncio.to_thread(avatar.feed_audio, pcm, 16000)
+        frames.extend(await asyncio.to_thread(avatar.flush))
+        return frames
+    finally:
+        await avatar.stop()
+```
+
+Paths are relative to the base URL. The server accepts a JSON `POST /start`
+with a base64 `reference_image`, `width`, `height` and `sample_rate`.
+It may return `fps` in the JSON response. Send signed little-endian mono
+PCM16 at the configured rate to `/ws/stream`. Each binary reply starts with
+unsigned 16-bit big-endian width and height followed by packed RGB24 pixels.
+An empty reply ends the batch. Send empty bytes to flush. `GET /idle_frame`
+returns one such frame. `POST /stop` ends the session.
+
+### Local animation
+
+Install `roomkit-providers[musetalk]>=0.27.0` for OpenCV and Pillow.
+Separately install a trusted MuseTalk v1.5 checkout, its inference
+dependencies and CUDA-enabled PyTorch. Use the checkout's model layout
+with `models/musetalkV15`, `models/sd-vae`, `models/whisper` and
+`models/face-parse-bisent/79999_iter.pth`. The parser reads the ResNet
+weights already present in that checkpoint. The adapter never disables
+PyTorch's weights-only loading policy. Use one checkout per process.
+
+```python
+from roomkit_providers.video import MuseTalkAvatarProvider
+
+avatar = MuseTalkAvatarProvider("/path/to/MuseTalk", fps=30, device="cuda")
+```
+
+Use the same lifecycle as the remote adapter. Send a PNG or JPEG portrait
+and mono PCM16 audio. The adapter resamples to 16 kHz for Whisper. Call
+`flush()` at the end of each turn. With OpenCV 4 and the bundled Haar
+cascade it locates the face automatically. If no face is found or the
+cascade is unavailable, including on OpenCV 5, it uses a center crop and
+logs a warning. Center the face in the portrait or install an OpenCV 4
+build with Haar support.
 
 ## Video filters and subtitles
 

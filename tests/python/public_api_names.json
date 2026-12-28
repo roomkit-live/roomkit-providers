@@ -587,6 +587,7 @@
     "FaceZone",
     "ImageOverlayRenderer",
     "LocalVideoBackend",
+    "MuseTalkAvatarProvider",
     "OpenCVVideoRecorder",
     "PyAVMediaRecorder",
     "PyAVVideoDecoder",
@@ -598,7 +599,10 @@
     "TextOverlayRenderer",
     "VideoEffectTransform",
     "WatermarkFilter",
+    "WebSocketAvatarProvider",
+    "WebSocketVideoBackend",
     "YOLODetectorFilter",
+    "mount_websocket_video",
     "subtitle_overlay"
   ],
   "roomkit_providers.vision": [

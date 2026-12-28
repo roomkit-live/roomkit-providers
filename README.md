@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.26.0
+python -m pip install roomkit-providers==0.27.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -904,6 +904,17 @@ without opening another microphone.
 [Native overlays](crates/roomkit-providers-overlay/README.md) draw text,
 images, tables and room-scoped live subtitles on RGB24 frames. The local
 recording example can preview and save the same subtitled frames.
+
+### Browser video
+
+Use `roomkit_providers.video.WebSocketVideoBackend` to exchange frames with
+a browser. See [mounting the FastAPI route](guide/python.md#browser-video).
+
+### Python video avatars
+
+Use `roomkit_providers.video.MuseTalkAvatarProvider` with a local GPU
+or `WebSocketAvatarProvider` with a remote animation server.
+See the [avatar setup and wire format](guide/python.md#video-avatars).
 
 ### Python video filters and overlays
 

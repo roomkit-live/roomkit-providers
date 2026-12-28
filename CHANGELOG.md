@@ -2,6 +2,24 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.27.0 — 2026-12-28
+
+### Python video avatars and browser streaming
+
+- Import `MuseTalkAvatarProvider` and `WebSocketAvatarProvider` from
+  `roomkit_providers.video`. Keep `AvatarProvider` and `MockAvatarProvider`
+  in the RoomKit SDK.
+- Use the `musetalk` extra with a local MuseTalk v1.5 checkout and weights.
+  The adapter keeps PyTorch's loading policy, handles short PCM blocks and
+  resamples input for Whisper. OpenCV builds without Haar detection use
+  a center crop. Supply a centered portrait in that case.
+- Use the `websocket-avatar` extra for remote animation. The HTTP and
+  WebSocket endpoints keep the same reverse proxy prefix. The connection
+  accepts RGB frames at the requested resolution.
+- Import `WebSocketVideoBackend` and `mount_websocket_video` from the same
+  package for browser video. Use the `websocket-video` extra for FastAPI.
+  Invalid control messages leave the last valid dimensions intact.
+
 ## 0.26.0 — 2026-12-28
 
 ### Video filters and overlays in Python
