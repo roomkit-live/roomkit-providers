@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.23.0
+python -m pip install roomkit-providers==0.24.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -369,6 +369,10 @@ Microsoft Foundry with local turn detection in [Python](guide/python.md#azure-ma
 [PersonaPlex](crates/roomkit-providers-personaplex/README.md) support realtime
 speech in Rust and Python. The [Python guide](guide/python.md#prism-personaplex-and-anam)
 also covers the optional Anam WebRTC and avatar adapters.
+
+For [video codecs and recording](guide/python.md#video-codecs-and-recording),
+install `roomkit-providers[video]` for PyAV or `roomkit-providers[local-video]`
+for OpenCV and import the adapters from `roomkit_providers.video`.
 
 [Rime STT](crates/roomkit-providers-rime/README.md) accepts a language hint or
 detects the language for each utterance. See the [Python example](guide/python.md#rime-speech-recognition).

@@ -2779,6 +2779,60 @@
     "__bases__": ["bases", "roomkit.turns.distributed.DistributedTurnBackend"],
     "__init__": ["def", "url=None", "*", "client=None", "key_prefix='roomkit:turns'", "timeouts=None", "_loop_back=False"]
   },
+  "roomkit_providers.video.OpenCVVideoRecorder": {
+    "__bases__": ["bases", "roomkit.video.recorder.base.VideoRecorder"],
+    "__init__": ["def"],
+    "close": ["def"],
+    "name": ["property"],
+    "start": ["def", "session", "config"],
+    "stop": ["def", "handle"],
+    "tap_frame": ["def", "handle", "frame"]
+  },
+  "roomkit_providers.video.PyAVMediaRecorder": {
+    "__bases__": ["bases", "roomkit.recorder.base.MediaRecorder"],
+    "__init__": ["def"],
+    "close": ["def"],
+    "name": ["property"],
+    "on_data": ["def", "handle", "track", "data", "timestamp_ms"],
+    "on_recording_start": ["def", "config"],
+    "on_recording_stop": ["def", "handle"],
+    "on_track_added": ["def", "handle", "track"],
+    "on_track_removed": ["def", "handle", "track"]
+  },
+  "roomkit_providers.video.PyAVVideoDecoder": {
+    "__bases__": ["bases", "roomkit.video.pipeline.decoder.base.VideoDecoderProvider"],
+    "__init__": ["def", "output_format='rgb24'"],
+    "close": ["def"],
+    "decode": ["def", "frame"],
+    "decode_for_session": ["def", "session_id", "frame"],
+    "name": ["property"],
+    "reset": ["def"],
+    "reset_session": ["def", "session_id"]
+  },
+  "roomkit_providers.video.PyAVVideoEncoder": {
+    "__bases__": ["bases", "roomkit.video.pipeline.encoder.base.VideoEncoderProvider"],
+    "__init__": ["def", "width=512", "height=512", "fps=30", "codec='libx264'", "bitrate=2500000", "preset='veryfast'"],
+    "close": ["def"],
+    "encode": ["def", "frame"],
+    "flush": ["def"],
+    "name": ["property"],
+    "reset": ["def"]
+  },
+  "roomkit_providers.video.PyAVVideoRecorder": {
+    "__bases__": ["bases", "roomkit.video.recorder.base.VideoRecorder"],
+    "__init__": ["def"],
+    "close": ["def"],
+    "name": ["property"],
+    "start": ["def", "session", "config"],
+    "stop": ["def", "handle"],
+    "tap_frame": ["def", "handle", "frame"]
+  },
+  "roomkit_providers.video.PyAVVideoResizer": {
+    "__bases__": ["bases", "roomkit.video.pipeline.resizer.base.VideoResizerProvider"],
+    "__init__": ["def", "width=640", "height=480", "*", "keep_aspect=True"],
+    "name": ["property"],
+    "resize": ["def", "frame"]
+  },
   "roomkit_providers.vision.AppleVisionOCR": {
     "__bases__": ["bases", "roomkit.video.vision.base.VisionProvider"],
     "__init__": ["def"],

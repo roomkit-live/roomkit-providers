@@ -2,6 +2,22 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.24.0 — 2026-12-28
+
+### Python video codecs and recorders
+
+- Import `PyAVVideoDecoder`, `PyAVVideoEncoder`, `PyAVVideoResizer`,
+  `PyAVVideoRecorder` and `PyAVMediaRecorder` from `roomkit_providers.video`.
+  Install `roomkit-providers[video]` for PyAV and its FFmpeg libraries.
+- Install `roomkit-providers[local-video]` for `OpenCVVideoRecorder`.
+  Concurrent recordings of the same camera now get distinct file names.
+- PyAV camera recordings reject playlists before writing media. Room
+  recordings retain their single-file and encryption requirements.
+- The SDK continues to define the pipeline stages, sessions, configuration
+  and recording contracts. Rust applications keep using the native
+  `roomkit-providers-ffmpeg` crate. Neither video extra is required for
+  applications using other providers.
+
 ## 0.23.0 — 2026-12-27
 
 ### Realtime voice and avatars

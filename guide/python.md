@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.23.0
+python -m pip install roomkit-providers==0.24.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -592,6 +592,36 @@ keeps the call open during the lookup. For a caller-owned WebRTC peer,
 install RoomKit 0.126.0 or newer. Authorize the caller and requested media
 before passing a `WebRTCOffer` to `await provider.negotiate_webrtc(offer)`.
 The caller exchanges media directly with the service.
+
+## Video codecs and recording
+
+Install `roomkit-providers[video]>=0.24.0` for FFmpeg through PyAV, or
+`roomkit-providers[local-video]>=0.24.0` for the OpenCV camera recorder.
+Import the implementations from the same package. Both dependencies load
+only when a stage needs them.
+
+```python
+from roomkit.video.pipeline import VideoPipelineConfig
+from roomkit_providers.video import (
+    PyAVVideoDecoder,
+    PyAVVideoEncoder,
+    PyAVVideoResizer,
+)
+
+incoming = VideoPipelineConfig(
+    decoder=PyAVVideoDecoder(output_format="rgb24"),
+    resizer=PyAVVideoResizer(width=640, height=480),
+)
+outgoing = PyAVVideoEncoder(fps=30)
+```
+
+Use `PyAVVideoRecorder` or `OpenCVVideoRecorder` with the SDK's
+`VideoRecordingConfig` to record one camera. Use `PyAVMediaRecorder` with
+`MediaRecordingConfig` and `RoomRecorderBinding` for synchronized room audio
+and video. Configure an encryption provider or set
+`storage_encrypted_at_rest=True` only when the destination encrypts the
+recording. The latter flag declares a property of the storage system.
+It does not encrypt files.
 
 ## Prism, PersonaPlex and Anam
 
