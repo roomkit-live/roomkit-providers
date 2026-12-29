@@ -64,6 +64,12 @@
     "LiveKitConfig",
     "VoicePublicationError"
   ],
+  "roomkit_providers.console": [
+    "Choice",
+    "RoomKitConsole",
+    "terminal_input",
+    "terminal_select"
+  ],
   "roomkit_providers.delivery": [
     "RedisDeliveryBackend"
   ],

@@ -2,6 +2,20 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.29.0 — 2026-12-29
+
+### Python terminal consoles
+
+- Install `roomkit-providers[console]` for the voice dashboard, Markdown,
+  pinned CLI prompt, discussion screen and interactive choices. Import
+  `RoomKitConsole`, `Choice`, `terminal_input` and `terminal_select` from
+  `roomkit_providers.console`. The classic CLI still works with the base SDK.
+- The interactive shell submits messages to the room selected by the caller
+  even when a channel is shared. Failed commands log the exception type
+  without the command arguments.
+- The dashboard restores logging and releases hooks if startup fails.
+  The SDK continues to own discussion actions, visibility and routing.
+
 ## 0.28.0 — 2026-12-28
 
 ### Conference calls, event sources and realtime voice in Python

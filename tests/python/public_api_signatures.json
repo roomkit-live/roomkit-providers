@@ -148,6 +148,17 @@
     "__init__": ["def", "url=None", "api_key=None", "api_secret=None", "access_ttl=datetime.timedelta(seconds=900)", "audio_sample_rate=48000", "audio_channels=1", "publish_queue_ms=300", "remote_unmute=False", "sip_gateway=False", "room_metadata_key='roomkit'"]
   },
   "roomkit_providers.conference.VoicePublicationError": {},
+  "roomkit_providers.console.RoomKitConsole": {
+    "__init__": ["def", "kit", "*", "log_level=10", "refresh_rate=4.0"],
+    "state": ["property"],
+    "stop": ["async def"]
+  },
+  "roomkit_providers.console.terminal_input": {
+    "__call__": ["async def", "prompt=''"]
+  },
+  "roomkit_providers.console.terminal_select": {
+    "__call__": ["async def", "options", "*", "title=''", "default=None"]
+  },
   "roomkit_providers.delivery.RedisDeliveryBackend": {
     "__bases__": ["bases", "roomkit.delivery.base.DeliveryBackend"],
     "__init__": ["def", "url='redis://localhost:6379'", "*", "client=None", "stream_prefix='roomkit:delivery'", "group_name='roomkit-workers'", "max_dead_letter_size=10000", "claim_idle_seconds=60.0", "retry_delay=1.0", "max_retry_delay=60.0"],

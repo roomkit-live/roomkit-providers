@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.28.0
+python -m pip install roomkit-providers==0.29.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -898,6 +898,10 @@ Select **WebRTC** to send microphone audio and hear replies on a native browser 
 Use `--serve-mock` to hear a local microphone echo without credentials. Running the example with no arguments checks two audio exchanges and hangup against a local GPT-Live stand-in.
 
 ### Terminal consoles
+
+For Python, install `roomkit-providers[console]` and import `RoomKitConsole`
+from `roomkit_providers.console`. The [terminal guide](guide/python.md#terminal-consoles)
+covers the dashboard, inline prompts and the CLI channel.
 
 [Console](crates/roomkit-providers-console/README.md) provides a pinned
 CLI prompt with streamed replies, Markdown and queued input. Its voice

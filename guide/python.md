@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.28.0
+python -m pip install roomkit-providers==0.29.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -46,6 +46,34 @@ installation supports text messages, contact lookup and one-to-one audio and vid
 
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
+
+## Terminal consoles
+
+Install the extra with `python -m pip install "roomkit-providers[console]>=0.29.0"`.
+Open the dashboard inside the application's event loop and close it before
+the kit so the terminal and the original logging handlers are restored.
+
+```python
+from roomkit_providers.console import RoomKitConsole
+
+async def run_with_dashboard(kit, run_call):
+    dashboard = RoomKitConsole(kit)
+    try:
+        await run_call()
+    finally:
+        await dashboard.stop()
+```
+
+Use `terminal_input` and `terminal_select` from the same module in commands
+that need a reply. They borrow the active prompt and fall back to standard
+input in a pipe. For example, `await terminal_select([("y", "Allow"), ("n", "Deny")])`
+returns `"y"`, `"n"` or `None` on cancellation.
+
+Keep importing `CLIChannel` and `DiscussionConsole` from `roomkit`.
+The updated SDK forwards `markdown=True` and `console=True` to these renderers.
+RoomKit 0.123.0 still uses its bundled CLI renderer. Upgrade the SDK and
+provider together to share one prompt. Classic mode needs neither Rich nor
+prompt_toolkit.
 
 ## Conferences and event sources
 
