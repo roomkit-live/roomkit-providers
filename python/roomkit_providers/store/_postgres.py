@@ -75,6 +75,11 @@ _QUERIES = {
 _TABLE = {operation: table for table, operations in _QUERIES.items() for operation in operations}
 
 
+def _schema() -> tuple[str, int]:
+    """DDL and table layout shared with the asyncpg compatibility adapter."""
+    return _native._PostgresStore.schema()
+
+
 def _json(value: Any) -> Any:
     return json.loads(value) if isinstance(value, str) else value
 

@@ -2,6 +2,19 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.30.0 — 2026-12-29
+
+### PostgreSQL and Redis connection ownership
+
+- Native PostgreSQL and Redis providers accept connection settings and own
+  the connections they open. Their imports and constructor options are unchanged.
+- The RoomKit SDK can now load its compatibility adapters from this package
+  when an application supplies an asyncpg pool or a redis.asyncio client.
+  Keep the SDK import and install the matching RoomKit extra for this path.
+  Closing a backend leaves the supplied pool or client open.
+- PostgreSQL uses one schema definition for native connections and shared
+  pools. Switching between these drivers requires no schema upgrade.
+
 ## 0.29.0 — 2026-12-29
 
 ### Python terminal consoles

@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.29.0
+python -m pip install roomkit-providers==0.30.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -46,6 +46,22 @@ installation supports text messages, contact lookup and one-to-one audio and vid
 
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
+
+## Sharing database connections
+
+For a new application, import `PostgresStore` from `roomkit_providers.store`
+and the Redis backends from `roomkit_providers.delivery`, `roomkit_providers.realtime`,
+`roomkit_providers.orchestration` or `roomkit_providers.turns`. These providers
+manage their own connections. Give them a DSN or a URL. They reject an existing
+Python pool or client to prevent silently opening another connection.
+
+If your application already shares an asyncpg pool or a redis.asyncio client,
+keep the deprecated SDK imports and install `roomkit[postgres]` or `roomkit[redis]`.
+Starting with this migration, those imports load compatibility code from
+`roomkit-providers>=0.30.0`. Keep the SDK and provider up to date together.
+The SDK imports issue a FutureWarning. Close the backend before closing the
+shared client. The Redis turn backend still needs its URL for the heartbeat
+and inbox connections that it owns.
 
 ## Terminal consoles
 

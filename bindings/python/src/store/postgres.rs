@@ -30,6 +30,13 @@ fn closed() -> PyErr {
 
 #[pymethods]
 impl PythonPostgres {
+    /// Share the exact same DDL with Python callers supplying an asyncpg pool.
+    #[staticmethod]
+    fn schema() -> (&'static str, i32) {
+        use roomkit_providers_postgres::{POSTGRES_SCHEMA, POSTGRES_SCHEMA_VERSION};
+        (POSTGRES_SCHEMA, POSTGRES_SCHEMA_VERSION)
+    }
+
     #[new]
     fn new(dsn: Option<String>) -> PyResult<Self> {
         fork::ensure_unforked()?;
