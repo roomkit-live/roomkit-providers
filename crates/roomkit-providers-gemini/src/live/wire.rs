@@ -1,9 +1,9 @@
 //! The Gemini Developer API's bidirectional JSON protocol.
 use super::{GeminiLiveConfig, Result};
-use crate::request::contents::function_response_body;
+use crate::{endpoint::dial_bidi, request::contents::function_response_body};
 use futures_util::{SinkExt, StreamExt};
 use roomkit::voice::VoiceSession;
-use roomkit_providers_client::realtime::{Event, Protocol, Reopening, Socket, dial, send};
+use roomkit_providers_client::realtime::{Event, Protocol, Reopening, Socket, send};
 use roomkit_realtime::{RealtimeToolArguments, TranscriptionRole};
 use serde_json::{Value, json};
 use std::{collections::HashMap, sync::Arc};
@@ -29,13 +29,7 @@ pub(super) async fn open(
     setup: &Value,
     history: &[Value],
 ) -> Result<(Socket, Option<String>)> {
-    let mut socket = dial(
-        config.url()?.as_str(),
-        "x-goog-api-key",
-        &config.api_key,
-        "Gemini Live",
-    )
-    .await?;
+    let mut socket = dial_bidi(config.url()?.as_str(), &config.api_key, "Gemini Live").await?;
     send(&mut socket, setup).await?;
     while let Some(message) = socket.next().await.transpose()? {
         if let Message::Close(frame) = message {

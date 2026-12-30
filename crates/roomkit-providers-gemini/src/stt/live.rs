@@ -1,12 +1,13 @@
 //! Keep both directions live until the microphone ends, then drain late words.
 use super::{GeminiTranscribeConfig, Result, config, failed, invalid, transport};
+use crate::endpoint::dial_bidi;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::{
     StreamExt, TryStreamExt,
     stream::{self, BoxStream},
 };
 use roomkit::voice::{AudioChunk, SttAudio, SttProvider, TranscriptionResult, VoiceFuture};
-use roomkit_providers_client::realtime::{Socket, UpgradeRefusal, dial, send, websocket_url};
+use roomkit_providers_client::realtime::{Socket, UpgradeRefusal, send, websocket_url};
 use roomkit_providers_speech::Audio;
 use serde_json::{Value, json};
 use std::{collections::VecDeque, time::Duration};
@@ -71,12 +72,7 @@ fn parse(message: Message) -> Result<Option<Value>> {
     Ok(Some(value))
 }
 async fn open(cfg: &GeminiTranscribeConfig, language: Option<&str>) -> Result<Socket> {
-    let dial = dial(
-        &cfg.base_url,
-        crate::endpoint::KEY_HEADER,
-        &cfg.api_key,
-        "Gemini Transcribe",
-    );
+    let dial = dial_bidi(&cfg.base_url, &cfg.api_key, "Gemini Transcribe");
     let mut socket = timeout(Duration::from_secs_f64(cfg.connect_timeout), dial)
         .await
         .map_err(transport)?

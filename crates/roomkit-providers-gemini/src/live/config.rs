@@ -22,6 +22,9 @@ pub struct GeminiLiveConfig {
 
 impl GeminiLiveConfig {
     /// Select Gemini 4 Live on Google's public endpoint.
+    ///
+    /// `api_key` is an API key, or the `name` of a short-lived token that a
+    /// server made for the device that connects.
     pub fn new(api_key: impl Into<String>) -> Self {
         Self {
             api_key: api_key.into(),

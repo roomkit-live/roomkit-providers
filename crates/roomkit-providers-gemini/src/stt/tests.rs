@@ -1,5 +1,59 @@
-use super::{GeminiSTTConfig, Result, Transcript};
+use super::{
+    GeminiSTTConfig, GeminiTranscribeConfig, GeminiTranscribeProvider, Result, Transcript,
+};
+use futures_util::{SinkExt, StreamExt, stream};
+use roomkit::voice::{AudioChunk, SttProvider};
 use serde_json::json;
+use tokio_tungstenite::tungstenite::{
+    Message,
+    handshake::server::{ErrorResponse, Request, Response},
+};
+
+#[expect(
+    clippy::result_large_err,
+    clippy::unnecessary_wraps,
+    reason = "tungstenite fixes the handshake callback's response type"
+)]
+fn check_token(req: &Request, res: Response) -> std::result::Result<Response, ErrorResponse> {
+    assert!(
+        req.uri()
+            .path()
+            .ends_with(".BidiGenerateContentConstrained")
+    );
+    assert_eq!(req.headers()["authorization"], "Token auth_tokens/offline");
+    assert!(!req.headers().contains_key("x-goog-api-key"));
+    Ok(res)
+}
+
+#[tokio::test]
+async fn a_short_lived_token_opens_the_recognizer() -> Result<()> {
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
+    let mut cfg = GeminiTranscribeConfig::new("auth_tokens/offline");
+    let path = reqwest::Url::parse(&cfg.base_url)?.path().to_owned();
+    cfg.base_url = format!("ws://{}{path}", listener.local_addr()?);
+    let provider = GeminiTranscribeProvider::new(cfg)?;
+    let peer = async {
+        let (tcp, _) = listener.accept().await?;
+        let mut ws = tokio_tungstenite::accept_hdr_async(tcp, check_token).await?;
+        // The setup, the audio, then the end of the microphone.
+        for _ in 0..3 {
+            ws.next().await.ok_or("the recognizer left early")??;
+            ws.send(Message::text(r#"{"setupComplete":{}}"#)).await?;
+        }
+        let heard =
+            json!({"serverContent":{"inputTranscription":{"text":"Bonjour"},"turnComplete":true}});
+        ws.send(Message::text(heard.to_string())).await?;
+        Ok(ws)
+    };
+    let audio = stream::iter([Ok(AudioChunk::new(vec![1, 0].into()))]).boxed();
+    let words = provider.transcribe_stream(audio, None).collect::<Vec<_>>();
+    let (served, words): (Result<_>, _) = tokio::join!(peer, words);
+    served?;
+    let words = words.into_iter().collect::<Result<Vec<_>>>()?;
+    assert_eq!(words.len(), 1);
+    assert_eq!(words.first().map(|w| w.text.as_str()), Some("Bonjour"));
+    Ok(())
+}
 
 #[test]
 fn dedicated_recognition_sends_audio_only() -> Result<()> {

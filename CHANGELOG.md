@@ -4,6 +4,13 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+### Short-lived tokens for Gemini Live
+
+- `GeminiLiveProvider` and `GeminiTranscribeProvider` accept a
+  [short-lived token](crates/roomkit-providers-gemini/README.md#short-lived-tokens)
+  in place of the API key, so that a phone can call Gemini without holding
+  the key. Google refused these tokens before.
+
 ### Shared local models
 
 - Python's [local model helpers](guide/python.md#local-model-files) and CLI

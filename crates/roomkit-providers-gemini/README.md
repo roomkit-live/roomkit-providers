@@ -126,6 +126,23 @@ updated during a call. On Gemini Live 1 with `low`, `medium` or `high` thinking,
 [declare at least one function at setup](https://aistudio.google.com/docs/live-api/session-management#context-updates)
 if you plan to add or replace tools during the call.
 
+### Short-lived tokens
+
+Do not ship an API key in an application. Let a server of yours
+[make a token](https://aistudio.google.com/docs/live-api/ephemeral-tokens)
+with `POST /v1beta/auth_tokens`, and pass its `name`, which starts with
+`auth_tokens/`, in place of the key. `GeminiTranscribeProvider` takes one too.
+
+- By default a token opens one session, within a minute, and the call can last
+  30 minutes. Resuming a call is not another use. `live_captions` opens a
+  second session on another model: set `uses` to 2 and do not lock the model.
+- To hold a token to a prompt, a model or tools, name those fields in its
+  `fieldMask`. A token made with `bidiGenerateContentSetup` and no `fieldMask`
+  replaces the whole setup of the provider, including its tools.
+- These tokens open the Live API only. Google
+  [makes other tokens](https://aistudio.google.com/docs/live-api/live-interactions#auth-tokens)
+  for Live Duplex 1. The other providers of this crate need an API key.
+
 ### Gemini Live Duplex 1
 
 Set `config.model = "gemini-live-duplex-1".into();` or run the browser example

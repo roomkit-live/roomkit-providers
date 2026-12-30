@@ -58,7 +58,8 @@ impl Default for GeminiTranscribeConfig {
     }
 }
 impl GeminiTranscribeConfig {
-    /// Set credentials and keep automatic language detection.
+    /// Set an API key or a short-lived token, and keep automatic language
+    /// detection.
     pub fn new(api_key: impl Into<String>) -> Self {
         Self {
             api_key: api_key.into(),

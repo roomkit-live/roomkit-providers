@@ -89,6 +89,67 @@ fn check_key(
     Ok(res)
 }
 
+const BIDI: &str = "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+
+/// Google reads a short-lived token on this method and in this header only.
+#[expect(
+    clippy::result_large_err,
+    clippy::unnecessary_wraps,
+    reason = "tungstenite fixes the handshake callback's response type"
+)]
+fn check_token(
+    req: &Request,
+    res: Response,
+) -> Result<Response, tokio_tungstenite::tungstenite::handshake::server::ErrorResponse> {
+    assert_eq!(req.uri().to_string(), format!("{BIDI}Constrained"));
+    assert_eq!(req.headers()["authorization"], "Token auth_tokens/offline");
+    assert!(!req.headers().contains_key("x-goog-api-key"));
+    Ok(res)
+}
+
+#[tokio::test]
+async fn a_short_lived_token_opens_the_call_and_its_captions() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let mut config = GeminiLiveConfig::new("auth_tokens/offline");
+    config.base_url = format!("ws://{}{BIDI}", listener.local_addr().unwrap());
+    config.live_captions = true;
+    let provider = GeminiLiveProvider::new(config).unwrap();
+    let server = tokio::spawn(async move {
+        let mut models = Vec::new();
+        let mut sockets = Vec::new();
+        for _ in 0..2 {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut ws = accept_hdr_async(stream, check_token).await.unwrap();
+            let message = ws.next().await.unwrap().unwrap();
+            let asked: Value = serde_json::from_str(message.to_text().unwrap()).unwrap();
+            models.push(asked["setup"]["model"].clone());
+            ws.send(Message::text(r#"{"setupComplete":{}}"#))
+                .await
+                .unwrap();
+            sockets.push(ws);
+        }
+        models
+    });
+    let session = session();
+    provider
+        .connect(Arc::clone(&session), &ConnectOptions::default())
+        .await
+        .unwrap();
+    provider
+        .send_audio(&session, Bytes::from_static(&[1, 0]))
+        .await
+        .unwrap();
+    let models = timeout(Duration::from_secs(3), server)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        models,
+        ["models/gemini-4-live", "models/gemini-3.5-transcribe-live"]
+    );
+    provider.close().await.unwrap();
+}
+
 async fn audio_peer(listener: TcpListener) {
     let (stream, _) = listener.accept().await.unwrap();
     let mut ws = accept_hdr_async(stream, check_key).await.unwrap();
