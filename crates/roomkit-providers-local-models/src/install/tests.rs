@@ -100,6 +100,27 @@ async fn an_archive_is_extracted_inside_its_directory_and_removed() {
 }
 
 #[tokio::test]
+async fn a_file_compressed_alone_is_decompressed_under_its_own_name() {
+    let file = ModelFile::new("https://host/fr-de.tzf.gz?download=1", "a".repeat(64)).unwrap();
+    assert_eq!(file.decompressed(), Some("fr-de.tzf"));
+    let plain = ModelFile::new("https://host/model.onnx", "a".repeat(64)).unwrap();
+    assert_eq!(plain.decompressed(), None);
+
+    let directory = tempfile::tempdir().unwrap();
+    let packed = directory.path().join(file.name());
+    let dest = directory.path().join("fr-de.tzf");
+    let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    gzip.write_all(b"weights").unwrap();
+    fs::write(&packed, gzip.finish().unwrap()).unwrap();
+    decompress(packed.clone(), dest.clone()).await.unwrap();
+    assert_eq!(fs::read(&dest).unwrap(), b"weights");
+    assert!(!packed.exists());
+
+    fs::write(&packed, b"not compressed").unwrap();
+    assert!(decompress(packed, dest).await.is_err());
+}
+
+#[tokio::test]
 async fn a_model_replaces_an_older_one_and_a_failure_leaves_it_in_place() {
     let directory = tempfile::tempdir().unwrap();
     let target = directory.path().join("tiny");

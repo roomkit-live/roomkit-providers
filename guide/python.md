@@ -254,6 +254,7 @@ pipeline = AudioPipelineConfig(
 | `SherpaOnnxVADProvider` | `roomkit_providers.pipeline.vad` | `sherpa-pipeline` |
 | `SherpaOnnxDiarizationProvider` | `roomkit_providers.pipeline.diarization` | `sherpa-pipeline` |
 | `SherpaOnnxWakeWordDetector` | `roomkit_providers.pipeline.wake` | `sherpa-pipeline` |
+| `TinyAsrWakeWordDetector` | `roomkit_providers.pipeline.wake` | Included in the wheel |
 | `SmartTurnDetector` | `roomkit_providers.pipeline.turn` | `smart-turn` |
 
 Import each configuration from the same module as its provider.
@@ -274,6 +275,12 @@ with `python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06`.
 Pass `SherpaOnnxWakeWordDetector.kroko_fr(["hey nova"])` to the SDK's
 `WakeWordListener`. The detector accepts mono or stereo PCM16. Call
 `reset(stream)` before changing the input rate of a stream.
+
+`TinyAsrWakeWordDetector` listens the same way on weights that allow commercial
+use. [Download the French pack](../crates/roomkit-providers-tinyasr/README.md#weights),
+then pass `TinyAsrWakeWordDetector.french(["hey nova"], directory="tinyasr/models")`
+to the listener. The [TinyASR guide](../crates/roomkit-providers-tinyasr/README.md#compared-with-kroko)
+compares the two detectors.
 
 The gain stage accepts aligned mono or stereo PCM16 at 8, 16, 32, 44.1
 or 48 kHz. If you process frames directly, pass the same stream identifier
@@ -1856,6 +1863,10 @@ Import `TranscribeCppSTTProvider` from `roomkit_providers.stt.transcribe_cpp`
 to run a local Cohere Transcribe 2 or Nano GGUF in the Python process.
 The [transcribe.cpp guide](../crates/roomkit-providers-transcribe-cpp/README.md)
 covers device selection, Vulkan builds and WAV transcription.
+
+`TinyAsrSTTProvider` from `roomkit_providers.stt.tinyasr` runs a 37 MB pack of
+languages on CPU. The [TinyASR guide](../crates/roomkit-providers-tinyasr/README.md#speech-recognition)
+covers the weights and the spoken languages.
 
 The optional `parakeet` build exposes `roomkit_providers.stt.parakeet.ParakeetMultitalkerSTTProvider`. Give it the Multitalker TDT model directory and the Sortformer ONNX path. A voice channel with a local VAD submits each completed passage and publishes the words attributed to each speaker. Independent bindings have their own speaker labels. See the [provider guide](../crates/roomkit-providers-nemotron/README.md#python) for installation and a channel example.
 

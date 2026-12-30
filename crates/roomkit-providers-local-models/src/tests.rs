@@ -13,9 +13,9 @@ fn every_model_of_the_catalogue_is_one_a_provider_can_be_given() {
     for model in models {
         assert!(KINDS.contains(&model.kind.as_str()), "{}", model.name);
         assert!(!model.files.is_empty() && !model.paths.is_empty());
-        // The one archive format that is extracted.
+        // An archive in a format that is not extracted.
         for file in &model.files {
-            let archive = [".gz", ".tgz", ".xz", ".zip", ".tar"];
+            let archive = [".tar.gz", ".tgz", ".xz", ".zip", ".tar"];
             assert!(!archive.iter().any(|end| file.name().ends_with(end)));
         }
         // `LocalModelConfig::directory` holds every file.

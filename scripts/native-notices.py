@@ -107,6 +107,7 @@ UPSTREAM_FILES: dict[str, tuple[str, ...]] = {
     "objc2-encode-4.1.0": (f"{UPSTREAM}/objc2-7b1abfd-LICENSE.md",),
     "block2-0.6.2": (f"{UPSTREAM}/objc2-7b1abfd-LICENSE.md",),
     "objc2-0.6.5": (f"{UPSTREAM}/objc2-7b1abfd-LICENSE.md",),
+    "piper-plus-g2p-0.5.4": (f"{UPSTREAM}/piper-plus-8b0a1c0-LICENSE.md",),
     "profiling-1.0.18": (f"{UPSTREAM}/profiling-8271551-LICENSE-MIT.txt",),
     "profiling-procmacros-1.0.18": (f"{UPSTREAM}/profiling-8271551-LICENSE-MIT.txt",),
     "rhai_codegen-3.3.0": (f"{UPSTREAM}/rhai-aaf9090-LICENSE-MIT.txt",),
@@ -180,9 +181,16 @@ def linked(metadata: dict[str, Any]) -> list[dict[str, Any]]:
     return [packages[package_id] for package_id in sorted(reached)]
 
 
+def ours(package: dict[str, Any]) -> bool:
+    """Whether a package is the repository's own: a path crate, but not a copy
+    of another project's under `vendor`."""
+    vendored = Path(package["manifest_path"]).is_relative_to(ROOT / "vendor")
+    return package["source"] is None and not vendored
+
+
 def normal_dependencies(metadata: dict[str, Any]) -> list[str]:
-    """Locked non-path packages reachable from the root by normal dependencies."""
-    return sorted(key(package) for package in linked(metadata) if package["source"] is not None)
+    """Locked packages of others reachable from the root by normal dependencies."""
+    return sorted(key(package) for package in linked(metadata) if not ours(package))
 
 
 def taken_under(expression: str) -> set[str]:
@@ -246,7 +254,7 @@ def render(metadata: dict[str, Any]) -> str:
     parts = [TITLE]
     packages = sorted(metadata["packages"], key=lambda item: (item["name"], item["version"]))
     for package in packages:
-        if package["source"] is None:
+        if ours(package):
             # A crate of the repository: the notice of the code it ports.
             source = Path(package["manifest_path"]).parent
             for path in sorted(source.glob("LICENSE-*")):

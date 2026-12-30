@@ -168,6 +168,15 @@ class EmbeddedProvider[C: Config](Provider[C]):
         )
 
 
+class PackProvider[C: Config](Provider[C]):
+    """A native recognizer loading a pack of languages, run on CPU threads."""
+
+    def __init__(self, model_path: str | Path, *, language: str = "fr", threads: int = 4) -> None:
+        self._configure(
+            self._config(model_path=str(model_path), language=language, threads=threads)
+        )
+
+
 def _request(
     client: _native.RecordingRecognizer, source: str | Path | AudioContent | AudioChunk | AudioFrame
 ) -> Awaitable[str]:

@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "bindings/python-forms"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0-alpha.1"
@@ -122,6 +123,8 @@ rustls = { version = "0.23", default-features = false }
 rustls-platform-verifier = "0.7"
 parakeet-rs = { version = "=0.4.4", default-features = false, features = ["cpu", "sortformer"] }
 transcribe-cpp = { version = "=0.6.0", default-features = false }
+# Copied from its repository: see vendor/tinyasr/README.md.
+tinyasr = { version = "0.1.0", path = "vendor/tinyasr" }
 regex = "1"
 rmp-serde = "1.3.1"
 serde = "1"
@@ -216,6 +219,10 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.sha2]
+opt-level = 3
+
+# Speech recognition in plain Rust: unoptimized, it runs behind real time.
+[profile.dev.package.tinyasr]
 opt-level = 3
 
 # Pin Uzu's Linux shader compiler bindings, including their ARM c_char fix.

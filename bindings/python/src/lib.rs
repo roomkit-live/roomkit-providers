@@ -78,12 +78,14 @@ mod vendor;
 mod vendors;
 mod vision;
 mod voice_library;
+mod wake;
 mod whatsapp_personal;
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     runtime::install(module)?;
     module.add_class::<agc::GainController>()?;
+    module.add_class::<wake::Detector>()?;
     module.add_class::<duplex::DuplexCpp>()?;
     module.add_class::<audio_telemetry::Track>()?;
     module.add("_engines", vendors::ENGINES.to_vec())?;

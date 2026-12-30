@@ -271,6 +271,7 @@ SPECIALIZED_PROVIDERS = {
     "WorkerProvider": "stt",
     "TimelineProvider": "tts",
     "EmbeddedProvider": "stt",
+    "PackProvider": "stt",
     "StreamingProvider": "stt",
     "RecordingProvider": "stt",
     "LocalStreamingProvider": "stt",
@@ -967,6 +968,12 @@ class GenericTests(unittest.TestCase):
                     )
                     self.assertEqual(kind_of(classes[0]), "configuration")
                     self.assertFalse(classes[1].keywords)
+                elif binding.name == "wake.rs":
+                    # The detector is one of RoomKit's, and its settings no provider's.
+                    self.assertEqual(
+                        [[ast.unparse(base) for base in node.bases] for node in classes],
+                        [[], ["WakeWordDetector"]],
+                    )
                 else:
                     for node in classes:
                         self.assertFalse(node.bases or node.keywords)

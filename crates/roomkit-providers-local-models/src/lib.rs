@@ -27,13 +27,14 @@ use std::{
 pub const MODELS_DIR_ENV: &str = "ROOMKIT_MODELS_DIR";
 
 /// What each kind of model is for.
-pub const KINDS: [&str; 6] = [
+pub const KINDS: [&str; 7] = [
     "sherpa-onnx-stt",
     "sherpa-onnx-tts",
     "sherpa-onnx-vad",
     "sherpa-onnx-denoiser",
     "smart-turn",
     "nearfield-denoiser",
+    "tinyasr",
 ];
 
 /// Why a model could not be found or downloaded.
@@ -84,7 +85,8 @@ impl TryFrom<PinnedFile> for ModelFile {
 
 impl ModelFile {
     /// The file at `url`, whose content has this SHA-256 in lowercase hex. A file
-    /// whose name ends in `.tar.bz2` is extracted into the model's directory.
+    /// whose name ends in `.tar.bz2` is extracted into the model's directory, and one
+    /// that ends in `.gz` is decompressed there.
     ///
     /// # Errors
     /// The URL is not `https`, names no file, or the SHA-256 is not one.
@@ -123,6 +125,12 @@ impl ModelFile {
     }
     fn is_archive(&self) -> bool {
         self.name().ends_with(".tar.bz2")
+    }
+    /// The name of the file once decompressed, for one that is compressed alone.
+    fn decompressed(&self) -> Option<&str> {
+        self.name()
+            .strip_suffix(".gz")
+            .filter(|name| !name.is_empty())
     }
 }
 

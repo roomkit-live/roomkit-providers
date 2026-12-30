@@ -1,0 +1,25 @@
+[package]
+name = "roomkit-providers-tinyasr"
+description = "Embedded TinyASR speech recognition and wake phrases for RoomKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytes.workspace = true
+roomkit.workspace = true
+roomkit-providers-speech = { path = "../roomkit-providers-speech", features = ["wake"] }
+serde = { workspace = true, features = ["derive"] }
+thiserror.workspace = true
+tinyasr.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+
+[dev-dependencies]
+hound.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

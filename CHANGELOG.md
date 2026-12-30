@@ -2,6 +2,19 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## Unreleased
+
+### Wake phrases for commercial use
+
+- `TinyAsrWakeWordDetector` waits for French phrases chosen at run time, in Rust
+  and Python, on [weights under the Apache License 2.0](crates/roomkit-providers-tinyasr/README.md).
+  It replaces `SherpaOnnxWakeWordDetector` where the noncommercial Kroko weights
+  cannot be used. It uses almost no CPU in silence and more during speech.
+- `TinyAsrSttProvider` in Rust and `TinyAsrSTTProvider` in Python transcribe
+  speech on CPU with the same engine.
+- `roomkit-local-models download tinyasr-fr-de` installs the weights. The
+  catalogue now accepts files compressed with gzip.
+
 ## 0.30.0 — 2026-12-29
 
 ### PostgreSQL and Redis connection ownership

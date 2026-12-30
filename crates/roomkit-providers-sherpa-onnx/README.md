@@ -152,7 +152,7 @@ The provider loads the weights once. Each input stream has its own decoder for m
 
 ## Wake phrases
 
-`SherpaOnnxWakeWordDetector` waits for French phrases you choose at run time, without training a model for each one. It transcribes with the Kroko French export on CPU and compares the sound of the words with each phrase. Install the weights with `cargo run --release --locked -p roomkit-providers-local-models -- download zipformer-fr-kroko-2025-08-06`. [Their terms](https://huggingface.co/Banafo/Kroko-ASR/blob/de5691bd6bc42533dd620fca38ee09edb96b8e29/README.md) restrict that export to noncommercial use.
+`SherpaOnnxWakeWordDetector` waits for French phrases you choose at run time, without training a model for each one. It transcribes with the Kroko French export on CPU and compares the sound of the words with each phrase. Install the weights with `cargo run --release --locked -p roomkit-providers-local-models -- download zipformer-fr-kroko-2025-08-06`. [Their terms](https://huggingface.co/Banafo/Kroko-ASR/blob/de5691bd6bc42533dd620fca38ee09edb96b8e29/README.md) restrict that export to noncommercial use. [TinyASR](../roomkit-providers-tinyasr/README.md#compared-with-kroko) detects phrases the same way on weights that allow commercial use.
 
 ```rust
 use roomkit::voice::{WakeWordListener, WakeWordListenerOptions};

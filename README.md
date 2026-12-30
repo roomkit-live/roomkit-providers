@@ -365,7 +365,9 @@ Whisper and Moonshine v2, depending on the selected export.
 For [speaker identification and wake phrases](guide/python.md#audio-pipeline),
 install `roomkit-providers[sherpa-pipeline]`. Python exposes these local
 adapters in `roomkit_providers.pipeline.diarization` and
-`roomkit_providers.pipeline.wake`.
+`roomkit_providers.pipeline.wake`. For wake phrases on weights that allow
+commercial use, choose [TinyASR](crates/roomkit-providers-tinyasr/README.md)
+in the same module. It needs no extra.
 
 [Azure MAI STT](crates/roomkit-providers-azure/README.md) streams speech to
 Microsoft Foundry with local turn detection in [Python](guide/python.md#azure-mai-speech-recognition) and Rust.
@@ -767,6 +769,7 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-soniox`](crates/roomkit-providers-soniox/README.md) | Omnio interactions with speech, typed messages, application state and functions |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs Agents (`ElevenLabsRealtimeProvider`) and speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
 | [`crates/roomkit-providers-transcribe-cpp`](crates/roomkit-providers-transcribe-cpp/README.md) | Embedded Cohere Transcribe 2 and Nano GGUF recognition with CPU, Metal or Vulkan in Rust and Python |
+| [`crates/roomkit-providers-tinyasr`](crates/roomkit-providers-tinyasr/README.md) | TinyASR wake phrases and speech recognition on CPU, on weights that allow commercial use, in Rust and Python |
 | [`crates/roomkit-providers-duplex-cpp`](crates/roomkit-providers-duplex-cpp/README.md) | Local DuplexKit engine with a Rust session shared by Python |
 | [`crates/roomkit-providers-mlx-audio`](crates/roomkit-providers-mlx-audio/README.md) | Local Cohere Transcribe 2 and Nano speech recognition with MLX Audio on Apple silicon, in Rust and Python |
 | [`crates/roomkit-providers-zonos`](crates/roomkit-providers-zonos/README.md) | ZONOS3 Mini voice discovery and streaming 44.1 kHz speech in Rust and Python |

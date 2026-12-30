@@ -306,11 +306,17 @@
   ],
   "roomkit_providers.pipeline.wake": [
     "SherpaOnnxWakeWordConfig",
-    "SherpaOnnxWakeWordDetector"
+    "SherpaOnnxWakeWordDetector",
+    "TinyAsrWakeWordConfig",
+    "TinyAsrWakeWordDetector"
   ],
   "roomkit_providers.pipeline.wake.sherpa_onnx": [
     "SherpaOnnxWakeWordConfig",
     "SherpaOnnxWakeWordDetector"
+  ],
+  "roomkit_providers.pipeline.wake.tinyasr": [
+    "TinyAsrWakeWordConfig",
+    "TinyAsrWakeWordDetector"
   ],
   "roomkit_providers.rcs.telnyx": [
     "TelnyxRCS",
@@ -489,6 +495,9 @@
   "roomkit_providers.stt.sherpa_onnx": [
     "SherpaOnnxSTTConfig",
     "SherpaOnnxSTTProvider"
+  ],
+  "roomkit_providers.stt.tinyasr": [
+    "TinyAsrSTTProvider"
   ],
   "roomkit_providers.stt.transcribe_cpp": [
     "TranscribeCppSTTProvider"

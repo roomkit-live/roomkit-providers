@@ -1,13 +1,12 @@
 //! Wake phrases chosen at run time, without training a model for each one.
-mod phonemes;
 mod stream;
 
 use crate::stt::{SherpaOnnxSttConfig, transducer};
-use phonemes::phonemes;
 use roomkit::{
     ChannelError,
     voice::{AudioFrame, WakeWordDetection, WakeWordDetector},
 };
+use roomkit_providers_speech::wake::{WakeAudio, WakePhrase};
 use sherpa_onnx::{OnlineRecognizer, OnlineRecognizerConfig};
 use std::{
     collections::HashMap,
@@ -16,10 +15,7 @@ use std::{
     path::Path,
     sync::{Arc, Mutex, PoisonError},
 };
-use stream::{Model, Phrase, Stream};
-
-/// Fewer sounds than this occur by chance in ordinary speech.
-const MIN_PHONEMES: usize = 5;
+use stream::{Model, Stream};
 
 /// Sensitivity of the wake phrase detector.
 #[derive(Debug, Clone)]
@@ -79,18 +75,12 @@ impl SherpaOnnxWakeWordDetector {
         config: &SherpaOnnxWakeWordConfig,
     ) -> Result<Self, ChannelError> {
         config.validate()?;
-        let phrases = phrases
-            .iter()
-            .map(|p| phrase(p.as_ref()))
-            .collect::<Result<Vec<_>, _>>()?;
-        if phrases.is_empty() {
-            return Err("name at least one wake phrase".into());
-        }
+        let phrases = WakePhrase::parse_all(phrases)?;
         let boosted = config.boost > 0.0;
         let hotwords = phrases
             .iter()
             .filter(|_| boosted)
-            .flat_map(|p| spellings(&p.text))
+            .flat_map(|p| spellings(p.text()))
             .collect::<Vec<_>>()
             .join("/");
         let model = Model {
@@ -134,13 +124,7 @@ impl WakeWordDetector for SherpaOnnxWakeWordDetector {
         frame: &AudioFrame,
         stream: &str,
     ) -> Result<Option<WakeWordDetection>, ChannelError> {
-        let sample = usize::from(frame.channels) * 2;
-        if frame.sample_width != 2
-            || !matches!(frame.channels, 1 | 2)
-            || !frame.data.len().is_multiple_of(sample)
-        {
-            return Err("the wake word detector requires mono or stereo PCM16".into());
-        }
+        WakeAudio::check(frame)?;
         let detection = self
             .stream(stream, frame.sample_rate)?
             .lock()
@@ -161,21 +145,6 @@ impl WakeWordDetector for SherpaOnnxWakeWordDetector {
             .unwrap_or_else(PoisonError::into_inner)
             .take();
     }
-}
-
-fn phrase(text: &str) -> Result<Phrase, ChannelError> {
-    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if !text
-        .chars()
-        .all(|c| c.is_alphabetic() || matches!(c, ' ' | '\'' | '’' | '-'))
-    {
-        return Err(format!("write the wake phrase {text:?} in words only").into());
-    }
-    let phonemes = phonemes(&text);
-    if phonemes.len() < MIN_PHONEMES {
-        return Err(format!("the wake phrase {text:?} is too short").into());
-    }
-    Ok(Phrase { text, phonemes })
 }
 
 /// The ways Kroko may write a phrase. It hears the greeting "hey" as "Et".

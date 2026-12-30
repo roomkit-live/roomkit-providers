@@ -29,6 +29,46 @@
    "paths": {
     "model": "nearfield-v2.3-best.onnx"
    }
+  },
+  {
+   "name": "tinyasr-fr-de",
+   "kind": "tinyasr",
+   "description": "Speech recognition and French wake phrases, TinyASR, French and German, 16 kHz, CPU",
+   "size_mb": 34,
+   "files": [
+    {
+     "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/fr-de.tzf.gz",
+     "sha256": "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226"
+    },
+    {
+     "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/silero_vad.onnx.gz",
+     "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+    }
+   ],
+   "paths": {
+    "model": "fr-de.tzf",
+    "vad": "silero_vad.onnx"
+   }
+  },
+  {
+   "name": "tinyasr-en-es-it-pt",
+   "kind": "tinyasr",
+   "description": "Speech recognition, TinyASR, English, Spanish, Italian and Portuguese, 16 kHz, CPU",
+   "size_mb": 34,
+   "files": [
+    {
+     "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/en-es-it-pt.tzf.gz",
+     "sha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"
+    },
+    {
+     "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/silero_vad.onnx.gz",
+     "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+    }
+   ],
+   "paths": {
+    "model": "en-es-it-pt.tzf",
+    "vad": "silero_vad.onnx"
+   }
   }
  ]
 }

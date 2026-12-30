@@ -16,6 +16,8 @@ path = "src/main.rs"
 [dependencies]
 # The archives sherpa-onnx publishes its models in.
 bzip2 = "0.6"
+# TinyASR publishes each of its files compressed alone.
+flate2 = "1"
 tar = { version = "0.4", default-features = false }
 roomkit-providers-http = { workspace = true }
 reqwest = { workspace = true, features = ["rustls-no-provider"] }

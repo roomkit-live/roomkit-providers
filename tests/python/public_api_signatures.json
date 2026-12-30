@@ -1183,6 +1183,19 @@
     "reset": ["def", "stream"],
     "validate_phrase": ["staticmethod", "phrase"]
   },
+  "roomkit_providers.pipeline.wake.TinyAsrWakeWordConfig": {
+    "__init__": ["def", "max_distance=0.125", "boost=3.0"]
+  },
+  "roomkit_providers.pipeline.wake.TinyAsrWakeWordDetector": {
+    "__bases__": ["bases", "roomkit.voice.wake.base.WakeWordDetector"],
+    "__init__": ["def", "native"],
+    "close": ["def"],
+    "french": ["classmethod", "phrases", "config=None", "*", "directory"],
+    "name": ["property"],
+    "process": ["def", "frame", "stream"],
+    "reset": ["def", "stream"],
+    "validate_phrase": ["staticmethod", "phrase"]
+  },
   "roomkit_providers.rcs.telnyx.TelnyxRCS": {
     "__bases__": ["bases", "roomkit.providers.rcs.base.RCSProvider"],
     "__init__": ["def", "config", "public_key=None"],
@@ -2253,6 +2266,18 @@
     "supports_streaming": ["property"],
     "transcribe": ["async def", "audio", "*", "language=None"],
     "transcribe_stream": ["async gen def", "audio_stream", "*", "language=None"],
+    "warmup": ["async def"]
+  },
+  "roomkit_providers.stt.tinyasr.TinyAsrSTTProvider": {
+    "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
+    "__init__": ["def", "model_path", "*", "language='fr'", "threads=4"],
+    "close": ["async def"],
+    "open_diarization_session": ["def"],
+    "supports_batch_previews": ["property"],
+    "supports_diarization": ["property"],
+    "supports_language_override": ["property"],
+    "supports_segmented_diarization": ["property"],
+    "transcribe": ["async def", "audio", "*", "language=None"],
     "warmup": ["async def"]
   },
   "roomkit_providers.stt.transcribe_cpp.TranscribeCppSTTProvider": {

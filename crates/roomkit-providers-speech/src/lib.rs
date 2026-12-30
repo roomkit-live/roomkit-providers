@@ -37,6 +37,9 @@ pub fn finish_audio(audio: Audio<'_>, rate: u32) -> Audio<'_> {
     .boxed()
 }
 
+#[cfg(feature = "wake")]
+pub mod wake;
+
 #[cfg(feature = "remote")]
 pub mod remote;
 

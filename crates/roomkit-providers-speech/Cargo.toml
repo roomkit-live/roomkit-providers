@@ -14,6 +14,7 @@ bytes.workspace = true
 base64.workspace = true
 futures-util.workspace = true
 roomkit.workspace = true
+piper-plus-g2p = { version = "=0.5.4", default-features = false, features = ["french"], optional = true }
 
 roomkit-providers-client = { workspace = true, features = ["realtime"], optional = true }
 roomkit-providers-http = { workspace = true, optional = true }
@@ -30,3 +31,5 @@ workspace = true
 
 [features]
 remote = ["dep:roomkit-ai", "dep:roomkit-providers-client", "dep:roomkit-providers-http", "dep:reqwest", "dep:tokio", "dep:tokio-tungstenite", "dep:serde_json"]
+# Compare typed wake phrases with recognized French words.
+wake = ["dep:piper-plus-g2p"]

@@ -107,6 +107,7 @@ mod soniox_realtime;
 mod system_one_classifiers;
 mod telnyx_rcs;
 mod telnyx_sms;
+mod tinyasr_stt;
 mod transcribe_cpp_stt;
 mod xai_realtime;
 
@@ -227,6 +228,7 @@ pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
     super::stt::SttEntry::of::<inworld_stt::Inworld>(),
     super::stt::SttEntry::of::<mlx_audio_stt::MlxAudio>(),
     super::stt::SttEntry::of::<parakeet_stt::Parakeet>(),
+    super::stt::SttEntry::of::<tinyasr_stt::TinyAsr>(),
     super::stt::SttEntry::of::<transcribe_cpp_stt::TranscribeCpp>(),
 ];
 

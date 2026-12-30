@@ -1,6 +1,7 @@
 //! Fetch, verify and install a local model's files.
 use crate::{LocalModel, LocalModelError, ModelFile, models_root};
 use bzip2::read::MultiBzDecoder;
+use flate2::read::MultiGzDecoder;
 use sha2::{Digest, Sha256};
 use std::{
     error::Error,
@@ -78,6 +79,10 @@ async fn install(
             let archive = tmp.path().join(file.name());
             fetch(http, file.url(), file.sha256(), &archive).await?;
             extract(archive, staging.clone()).await?;
+        } else if let Some(name) = file.decompressed() {
+            let packed = tmp.path().join(file.name());
+            fetch(http, file.url(), file.sha256(), &packed).await?;
+            decompress(packed, staging.join(name)).await?;
         } else {
             let dest = staging.join(file.name());
             fetch(http, file.url(), file.sha256(), &dest).await?;
@@ -128,13 +133,30 @@ async fn fetch(
 
 async fn extract(archive: PathBuf, dest: PathBuf) -> Result<(), LocalModelError> {
     let step = format!("cannot extract {}", archive.display());
-    let extracted = tokio::task::spawn_blocking(move || {
+    unpack(step, move || {
         let file = fs::File::open(&archive)?;
         // `unpack` leaves out an entry that would land outside `dest`.
         tar::Archive::new(MultiBzDecoder::new(file)).unpack(dest)?;
         fs::remove_file(archive)
-    });
-    match extracted.await {
+    })
+    .await
+}
+
+async fn decompress(packed: PathBuf, dest: PathBuf) -> Result<(), LocalModelError> {
+    let step = format!("cannot decompress {}", packed.display());
+    unpack(step, move || {
+        let mut content = MultiGzDecoder::new(fs::File::open(&packed)?);
+        std::io::copy(&mut content, &mut fs::File::create(dest)?)?;
+        fs::remove_file(packed)
+    })
+    .await
+}
+
+async fn unpack(
+    step: String,
+    work: impl FnOnce() -> std::io::Result<()> + Send + 'static,
+) -> Result<(), LocalModelError> {
+    match tokio::task::spawn_blocking(work).await {
         Ok(done) => done.map_err(|e| failed(&step, &e)),
         Err(panicked) => Err(failed(&step, &panicked)),
     }

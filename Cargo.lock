@@ -7982,6 +7982,7 @@ name = "roomkit-providers-local-models"
 version = "0.1.0-alpha.1"
 dependencies = [
  "bzip2 0.6.1",
+ "flate2",
  "reqwest 0.13.5",
  "roomkit-providers-http",
  "serde",
@@ -8456,6 +8457,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "futures-util",
+ "piper-plus-g2p",
  "reqwest 0.13.5",
  "roomkit",
  "roomkit-ai",
@@ -8545,6 +8547,20 @@ dependencies = [
  "roomkit-providers-http",
  "serde",
  "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "roomkit-providers-tinyasr"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "bytes",
+ "hound",
+ "roomkit",
+ "roomkit-providers-speech",
+ "serde",
+ "thiserror 2.0.21",
+ "tinyasr",
  "tokio",
 ]
 
@@ -10450,6 +10466,10 @@ checksum = "2c9d3793400a45f954c52e73d068316d76b6f4e36977e3fcebb13a2721e80237"
 dependencies = [
  "crunchy",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
 
 [[package]]
 name = "tinystr"
