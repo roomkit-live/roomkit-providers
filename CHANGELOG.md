@@ -2,7 +2,7 @@
 
 User-visible changes in the Python package and Rust workspace.
 
-## Unreleased
+## 0.31.1 — 2026-12-30
 
 ### Wake phrases that are heard more often
 
