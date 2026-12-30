@@ -165,6 +165,8 @@ shader-slang = { git = "https://github.com/FloatyMonkey/slang-rs", rev = "2e6d0c
 # Keep the pool, its TLS connector and the Postgres store on the same driver
 # until rust-postgres/rust-postgres#1409 ships, as RoomKit's Rust core does.
 [patch.crates-io]
+# Temporary UTF-8 fix for RUSTSEC-2026-0733. See vendor/eventsource-stream/PATCH.md.
+eventsource-stream = { path = "../../vendor/eventsource-stream" }
 tokio-postgres = { git = "https://github.com/sboily/rust-postgres", rev = "068bbab6cf2bd3867aa897d1e296126dfed650f8" }
 postgres-types = { git = "https://github.com/sboily/rust-postgres", rev = "068bbab6cf2bd3867aa897d1e296126dfed650f8" }
 postgres-protocol = { git = "https://github.com/sboily/rust-postgres", rev = "068bbab6cf2bd3867aa897d1e296126dfed650f8" }

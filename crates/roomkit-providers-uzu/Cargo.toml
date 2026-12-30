@@ -35,3 +35,7 @@ uzu = { git = "https://github.com/sboily/uzu", rev = "9d799be98a0c778fa9d01c9b64
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+eventsource-stream = "0.2.3"
+futures-util.workspace = true

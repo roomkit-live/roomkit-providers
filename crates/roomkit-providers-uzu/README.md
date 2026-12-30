@@ -123,6 +123,21 @@ async fn ask() -> Result<String, ProviderError> {
 
 Use a Tokio runtime. Building Uzu from source on the Mac requires Rust 1.98 or later and Xcode 27 or later with the Metal toolchain. Applications using the prebuilt wheel only need the system frameworks.
 
+### Temporary dependency patch
+
+Cargo applies patches from the application workspace root. If you use Uzu
+from another Rust workspace, copy [the patched parser](../../vendor/eventsource-stream/PATCH.md)
+to `vendor/eventsource-stream` in that workspace and add this entry to
+the root `Cargo.toml` until a fixed release is available.
+
+```toml
+[patch.crates-io]
+eventsource-stream = { path = "vendor/eventsource-stream" }
+```
+
+Check that `cargo tree -i eventsource-stream` lists the local path.
+The Python build applies this patch automatically.
+
 ### Linux with Vulkan
 
 Uzu 0.7.12 offers an experimental Vulkan backend. Install a Vulkan 1.3 driver. Building the engine requires ALSA development headers (`libasound2-dev` on Ubuntu). Building its shaders requires libclang and either the Vulkan SDK (`VULKAN_SDK`) or Slang 2026.17 or later (`SLANG_DIR`). Add the `vulkan` feature to your Rust dependency, or build from this workspace:
