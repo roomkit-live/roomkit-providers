@@ -16,6 +16,10 @@
   "roomkit_providers.audio_telemetry": [
     "AudioTelemetry"
   ],
+  "roomkit_providers.buzz.agent": [
+    "BuzzAgent",
+    "BuzzAgentStopCause"
+  ],
   "roomkit_providers.buzz.relay": [
     "Buzz",
     "BuzzConfig",
@@ -423,6 +427,13 @@
   ],
   "roomkit_providers.sms": [
     "extract_sms_meta"
+  ],
+  "roomkit_providers.sms.compat": [
+    "extract_sinch_meta",
+    "extract_sms_meta",
+    "extract_telnyx_meta",
+    "extract_twilio_meta",
+    "extract_voicemeup_meta"
   ],
   "roomkit_providers.sms.sinch": [
     "SinchConfig",

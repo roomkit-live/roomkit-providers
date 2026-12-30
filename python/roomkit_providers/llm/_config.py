@@ -221,13 +221,16 @@ class Config(BaseModel):
     def model_post_init(self, context: Any, /) -> None:
         """Refuse a base URL that does not read, then decide the switches
         the vendor decides from the model, each unless it was stated."""
-        if isinstance(getattr(self, "base_url", None), str):
+        for field in sorted(type(self)._urls):
+            value = getattr(self, field, None)
+            if not isinstance(value, str):
+                continue
             try:
-                urlsplit(self.base_url.strip())
-            except ValueError:
-                # The reader's own words quote the URL, which may hold a
-                # credential.
-                raise ValueError("base_url does not read as a URL") from None
+                urlsplit(value.strip())
+            except ValueError as error:
+                # Never echo urllib's message. It may quote the full authority.
+                suffix = " (invalid under NFKC normalization)" if "NFKC" in str(error) else ""
+                raise ValueError(f"{field} does not read as a URL{suffix}") from None
         unset = type(self)._decided - self.model_fields_set
         if unset:
             self._decide(unset)

@@ -60,6 +60,11 @@ class SinchConfig(
     connect_timeout: float = 5.0
     api_base_url: str | None = None
 
+    @property
+    def api_url(self) -> str:
+        host = self.api_base_url or f"https://{self.region}.sms.api.sinch.com"
+        return f"{host}/xms/v1/{self.service_plan_id}/batches"
+
 
 if TYPE_CHECKING:
     from roomkit.providers.sinch import SinchConfig as RoomKitSinchConfig

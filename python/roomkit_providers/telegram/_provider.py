@@ -18,6 +18,7 @@ list of messages a webhook brings.
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Callable
 from contextlib import suppress
 from copy import deepcopy
@@ -25,13 +26,49 @@ from dataclasses import dataclass
 from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel, TypeAdapter
-from roomkit.models import InboundMessage, LocationContent, ProviderResult, RoomEvent, TextContent
+from roomkit.models import (
+    CompositeContent,
+    EditContent,
+    EventContent,
+    InboundMessage,
+    LocationContent,
+    MediaContent,
+    ProviderResult,
+    RichContent,
+    RoomEvent,
+    SystemContent,
+    TemplateContent,
+    TextContent,
+    ToolCallContent,
+)
 from roomkit.providers.telegram import TelegramProvider as RoomKitTelegramProvider
 from roomkit.telemetry import NoopTelemetryProvider
 
 from .. import _native, _process
+from .._delivery_event import delivery_event
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
+
+logger = logging.getLogger("roomkit_providers.telegram")
+
+
+def _content(content: EventContent) -> EventContent:
+    """Keep Telegram's native parts, excluding application-only objects."""
+    match content:
+        case CompositeContent(parts=parts):
+            return CompositeContent(parts=[_content(part) for part in parts])
+        case MediaContent():
+            return content.model_copy(update={"size_bytes": None})
+        case RichContent():
+            keys = ("text", "callback_data", "url")
+            buttons = [{k: b[k] for k in keys if k in b} for b in content.buttons]
+            return content.model_copy(update={"buttons": buttons, "cards": []})
+        case SystemContent() | TemplateContent():
+            return TextContent(body=content.body or "")
+        case ToolCallContent():
+            return TextContent(body="")
+        case _:
+            return content
 
 
 class Provider[C: BaseModel](RoomKitTelegramProvider):
@@ -84,6 +121,7 @@ class Provider[C: BaseModel](RoomKitTelegramProvider):
     def _hold(self, native: _native._TelegramProvider) -> None:
         """Hold `native`, the name it gives itself, and whether it changes a
         message by Telegram's ids."""
+        self._closed = False
         self._native = native
         self._name = native.name
         self._changes_by_provider_message_id = native.changes_by_provider_message_id
@@ -101,12 +139,23 @@ class Provider[C: BaseModel](RoomKitTelegramProvider):
         once, when it is built."""
         return self._changes_by_provider_message_id
 
+    def _open(self) -> None:
+        if self._closed:
+            raise RuntimeError("Cannot send a request, as the client has been closed.")
+
     async def send(self, event: RoomEvent, to: str) -> ProviderResult:
         """Send ``event`` to the Telegram chat ``to``: what the vendor makes
         of that is its own, as RoomKit's provider of the vendor makes it."""
+        self._open()
+        content = event.content
+        if isinstance(content, EditContent) and not isinstance(content.new_content, TextContent):
+            return ProviderResult(
+                success=False, error="unsupported_change", metadata={"retryable": False}
+            )
+        sent = delivery_event(event, _content(content))
         _process.start()
         with failing_as_roomkit():
-            given, send_ms = await self._native.send(event.model_dump_json(), to)
+            given, send_ms = await self._native.send(sent.model_dump_json(), to)
             # A provider may measure its request and fail after it: the
             # measure is written first, as RoomKit's own providers write it.
             for measured in send_ms:
@@ -125,6 +174,7 @@ class Provider[C: BaseModel](RoomKitTelegramProvider):
         """The vendor's method ``method``, called with ``arguments``: what
         it gave, as JSON. How long its request took is written as a send's
         is; what it raised is RoomKit's error."""
+        self._open()
         _process.start()
         with failing_as_roomkit():
             given, send_ms = await self._native.api_call(method, json.dumps(arguments))
@@ -228,13 +278,20 @@ class Provider[C: BaseModel](RoomKitTelegramProvider):
         """Resolve an inbound ``file_id`` to a file path, or None where the
         platform refused the file or the call failed."""
         found = await self._api("get_file", file_id=file_id)
-        return found if isinstance(found, str) else None
+        if isinstance(found, str):
+            return found
+        logger.warning("Telegram getFile failed")
+        return None
 
     async def download_file(self, file_path: str) -> bytes | None:
         """The bytes behind a path ``get_file`` gave, or None where the
         download failed."""
+        self._open()
         _process.start()
-        return await self._native.download_file(file_path)
+        data = await self._native.download_file(file_path)
+        if data is None:
+            logger.warning("Telegram file download failed")
+        return data
 
     def _measured(self, send_ms: float) -> None:
         """Writes how long the provider's request took on the telemetry
@@ -251,8 +308,9 @@ class Provider[C: BaseModel](RoomKitTelegramProvider):
         """Release what the provider holds. It never raises: where nothing
         can be released any more, in a forked child or once the interpreter
         is exiting, it does nothing."""
-        if _process.forked():
+        if self._closed or _process.forked():
             return
+        self._closed = True
         _process.start()
         with suppress(RuntimeError):
             await self._native.close()
@@ -276,6 +334,7 @@ class Api:
 
     __init__ = Provider.__init__
     _hold = Provider._hold
+    _open = Provider._open
     _api = Provider._api
     _measured = Provider._measured
     close = Provider.close
@@ -482,8 +541,10 @@ def webhook_reader(
         Check the webhook's signature first: the endpoint is public, and a
         forged payload reads as well as the vendor's."""
         _process.start()
+        if message_key and not isinstance(payload, dict):
+            return []
         request = payload
-        if message_key and isinstance(payload, dict) and message_key in payload:
+        if message_key and message_key in payload:
             request = {**payload, message_key: _message_ids(payload[message_key])}
         read = _native.telegram_webhook(vendor, json.dumps(request), channel_id)
         messages = json.loads(read)

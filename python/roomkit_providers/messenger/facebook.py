@@ -55,6 +55,10 @@ class MessengerConfig(
     connect_timeout: float = 5.0
     api_base_url: str = "https://graph.facebook.com"
 
+    @property
+    def base_url(self) -> str:
+        return f"{self.api_base_url}/{self.api_version}/me/messages"
+
 
 if TYPE_CHECKING:
     from roomkit.providers.messenger import MessengerConfig as RoomKitMessengerConfig

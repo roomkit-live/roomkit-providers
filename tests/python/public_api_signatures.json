@@ -39,6 +39,13 @@
     "push_frame": ["def", "frame"],
     "push_pcm": ["def", "data", "sample_rate"]
   },
+  "roomkit_providers.buzz.agent.BuzzAgent": {
+    "__init__": ["def", "kit", "sources", "*", "exit_after_inactivity=None", "on_owner_command=None"],
+    "run": ["async def"]
+  },
+  "roomkit_providers.buzz.agent.BuzzAgentStopCause": {
+    "__init__": ["def", "*values"]
+  },
   "roomkit_providers.buzz.relay.Buzz": {
     "__bases__": ["bases", "roomkit.providers.buzz.base.BuzzRelayProvider"],
     "__init__": ["def", "source"],
@@ -940,7 +947,9 @@
   "roomkit_providers.llm.vllm.VLLMConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "model", "base_url='http://localhost:8000/v1'", "api_key=SecretStr('**********')", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "headers=None", "top_p=None", "top_k=None", "min_p=None", "presence_penalty=None", "repetition_penalty=None", "extra_body=None", "enable_thinking=None", "reasoning_effort=None", "supports_response_schema=None", "supports_response_schema_with_tools=None"],
-    "model_post_init": ["def", "context", "/"]
+    "chat_template_kwargs": ["def"],
+    "model_post_init": ["def", "context", "/"],
+    "sampling_body": ["def"]
   },
   "roomkit_providers.llm.xai.XAI": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
@@ -1079,6 +1088,7 @@
   "roomkit_providers.messenger.facebook.MessengerConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "page_access_token", "app_secret=None", "api_version='v21.0'", "timeout=30.0", "connect_timeout=5.0", "api_base_url='https://graph.facebook.com'"],
+    "base_url": ["property"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.messenger.facebook.parse_messenger_webhook": {
@@ -1266,6 +1276,7 @@
   "roomkit_providers.rcs.twilio.TwilioRCSConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "account_sid", "auth_token", "messaging_service_sid", "timeout=10.0", "connect_timeout=5.0", "api_base_url='https://api.twilio.com'"],
+    "api_url": ["property"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.rcs.twilio.parse_twilio_rcs_webhook": {
@@ -1797,12 +1808,28 @@
     "supports_tools": ["property"],
     "truncate_audio": ["async def", "session", "audio_end_ms"]
   },
+  "roomkit_providers.sms.compat.extract_sinch_meta": {
+    "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.sms.compat.extract_sms_meta": {
+    "__call__": ["def", "provider", "payload"]
+  },
+  "roomkit_providers.sms.compat.extract_telnyx_meta": {
+    "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.sms.compat.extract_twilio_meta": {
+    "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.sms.compat.extract_voicemeup_meta": {
+    "__call__": ["def", "payload"]
+  },
   "roomkit_providers.sms.extract_sms_meta": {
     "__call__": ["def", "provider", "payload"]
   },
   "roomkit_providers.sms.sinch.SinchConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "service_plan_id", "api_token", "from_number", "region='us'", "webhook_secret=None", "timeout=10.0", "connect_timeout=5.0", "api_base_url=None"],
+    "api_url": ["property"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.sms.sinch.SinchSMS": {
@@ -1843,6 +1870,7 @@
   "roomkit_providers.sms.twilio.TwilioConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "account_sid", "auth_token", "from_number", "messaging_service_sid=None", "timeout=10.0", "connect_timeout=5.0", "api_base_url='https://api.twilio.com'"],
+    "api_url": ["property"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.sms.twilio.TwilioSMS": {
@@ -1863,6 +1891,7 @@
   "roomkit_providers.sms.voicemeup.VoiceMeUpConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "username", "auth_token", "from_number", "environment='production'", "timeout=10.0", "connect_timeout=5.0", "api_base_url=None"],
+    "base_url": ["property"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.sms.voicemeup.VoiceMeUpSMS": {

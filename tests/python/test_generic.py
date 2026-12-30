@@ -80,6 +80,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/turns/_ports.py",
     "python/roomkit_providers/__init__.py",
     "python/roomkit_providers/_declared.py",
+    "python/roomkit_providers/_delivery_event.py",
     "python/roomkit_providers/_event_text.py",
     "python/roomkit_providers/_native.pyi",
     "python/roomkit_providers/_process.py",
@@ -677,6 +678,35 @@ def _conversion_call(call: ast.Call) -> bool:
     )
 
 
+def _config_view(node: ast.AST, fields: set[str]) -> bool:
+    """Read-only URL properties and projections of declared, non-private fields only."""
+    if not isinstance(node, ast.FunctionDef) or ast.unparse(node.args) != "self":
+        return False
+    if node.name in {"base_url", "api_url"}:
+        if not _speech_setting(node) or ast.unparse(node.decorator_list[0]) != "property":
+            return False
+    elif node.name in {"sampling_body", "chat_template_kwargs"}:
+        if node.decorator_list or not isinstance(node.body[-1], ast.Return):
+            return False
+        if not isinstance(node.body[-1].value, ast.DictComp):
+            return False
+    else:
+        return False
+    for item in ast.walk(node):
+        if isinstance(
+            item, (ast.Call, ast.Delete, ast.Raise, ast.Import, ast.ImportFrom, ast.AugAssign)
+        ):
+            return False
+        if isinstance(item, ast.Attribute) and not (
+            isinstance(item.ctx, ast.Load)
+            and isinstance(item.value, ast.Name)
+            and item.value.id == "self"
+            and item.attr in fields
+        ):
+            return False
+    return True
+
+
 def _speech_setting(node: ast.AST) -> bool:
     """Only derived values and private JSON serializers of declared fields."""
     if not isinstance(node, ast.FunctionDef) or len(node.decorator_list) != 1:
@@ -1162,7 +1192,7 @@ class GenericTests(unittest.TestCase):
     def test_a_vendor_s_classes_hold_a_class_statement_s_worth(self) -> None:
         """A vendor's provider is a class statement and a docstring: it
         defines no method, so it overrides none. Its configuration states
-        its members, their validation rules and named presets."""
+        its members, their validation rules, read-only views and named presets."""
         for vendor, module in sorted(package_modules().items()):
             tree = ast.parse(module.read_text(encoding="utf-8"))
             classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
@@ -1209,6 +1239,11 @@ class GenericTests(unittest.TestCase):
                     if kind_of(node) == "provider":
                         self.assertEqual([type(part).__name__ for part in body], [])
                     else:
+                        members = {
+                            part.target.id
+                            for part in body
+                            if isinstance(part, ast.AnnAssign) and isinstance(part.target, ast.Name)
+                        }
                         others = [
                             getattr(part, "name", type(part).__name__)
                             for part in body
@@ -1217,6 +1252,7 @@ class GenericTests(unittest.TestCase):
                                 or _is_a_member_s_rule(part)
                                 or _is_preset(part)
                                 or (speech and _speech_setting(part))
+                                or _config_view(part, members)
                             )
                         ]
                         self.assertEqual(others, [])
@@ -1380,6 +1416,16 @@ class Sample(TimelineProvider[C, Event], config=C, event=Event):
         self.assertFalse(_timeline_event(event, []))
         event.body.append(ast.parse("def start(): pass").body[0])
         self.assertFalse(_timeline_event(event, [provider]))
+
+    def test_configuration_views_only_read_declared_fields(self) -> None:
+        def allowed(body: str) -> bool:
+            node = ast.parse(f"@property\ndef api_url(self):\n    {body}").body[0]
+            return _config_view(node, {"host"})
+
+        self.assertTrue(allowed("return self.host"))
+        self.assertFalse(allowed("return self.other"))
+        self.assertFalse(allowed("return fetch(self.host)"))
+        self.assertFalse(allowed("self.host = 'changed'"))
 
     def test_speech_settings_are_only_data(self) -> None:
         for name in ("urllib.request import urlopen", "base64 import *", "socket import socket"):

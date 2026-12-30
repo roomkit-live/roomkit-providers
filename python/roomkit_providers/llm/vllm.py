@@ -84,6 +84,31 @@ class VLLMConfig(Config, vendor="vllm", stands_for="roomkit.providers.vllm.VLLMC
     supports_response_schema: bool | None = None
     supports_response_schema_with_tools: bool | None = None
 
+    def sampling_body(self) -> dict[str, Any]:
+        """Return the configured sampling fields, including explicit zeroes."""
+        return {
+            key: value
+            for key, value in (
+                ("top_p", self.top_p),
+                ("top_k", self.top_k),
+                ("min_p", self.min_p),
+                ("presence_penalty", self.presence_penalty),
+                ("repetition_penalty", self.repetition_penalty),
+            )
+            if value is not None
+        }
+
+    def chat_template_kwargs(self) -> dict[str, Any]:
+        """Return the configured reasoning settings for the chat template."""
+        return {
+            key: value
+            for key, value in (
+                ("enable_thinking", self.enable_thinking),
+                ("reasoning_effort", self.reasoning_effort),
+            )
+            if value is not None
+        }
+
 
 if TYPE_CHECKING:
     from roomkit.providers.vllm import VLLMConfig as RoomKitVLLMConfig

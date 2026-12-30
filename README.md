@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.31.1
+python -m pip install roomkit-providers==0.32.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -276,14 +276,23 @@ The Buzz relay source and its provider are in Rust and in Python:
 `BuzzRelay`, `Buzz` and `BuzzConfig` from `roomkit_providers.buzz.relay`,
 in place of RoomKit's `BuzzRelaySource` and `BuzzProvider`, without
 buzzkit, beside `parse_buzz_event`, `parse_buzz_reaction` and
-`default_message_parser`. The relay is a RoomKit source, which RoomKit's
-`BuzzAgent` runs, and `Buzz` the provider of RoomKit's `BuzzChannel`; each
-takes RoomKit's own configuration as well. Three differences from RoomKit's:
-the source holds no buzzkit `client`, a host posts through `Buzz`;
-`huddle_announcement_parser` and `KIND_HUDDLE_STARTED` are not exported
-yet, and RoomKit's own work as `parser=` and `kinds=`; a `channel_id` that
-is empty or starts or ends with whitespace, and a kind outside 0 to 65535,
-are refused with `ValueError` when the source is built.
+`default_message_parser`. Use `BuzzAgent` and `BuzzAgentStopCause` from
+`roomkit_providers.buzz.agent` to run a Python application. Pass the relay
+to the agent before attaching it. The runner attaches each source, handles
+owner shutdown and closes the kit when it exits.
+
+```python
+from roomkit_providers.buzz.agent import BuzzAgent
+from roomkit_providers.buzz.relay import Buzz, BuzzRelay
+from roomkit.channels import BuzzChannel
+
+async def run(kit, relay: BuzzRelay):
+    kit.register_channel(BuzzChannel(relay.channel_id, provider=Buzz(relay)))
+    return await BuzzAgent(kit, [relay]).run()
+```
+
+Use `Buzz` for posts. For huddles, import `huddle_announcement_parser`
+and `KIND_HUDDLE_STARTED` from `roomkit_providers.voice`.
 
 PolarGrid, on the chat completions of its edges, is in Python too:
 `PolarGrid` and `PolarGridConfig` from `roomkit_providers.llm.polargrid`, in

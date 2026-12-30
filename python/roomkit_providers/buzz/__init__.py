@@ -4,7 +4,7 @@ Each vendor's module holds a RoomKit source of a Buzz relay, which takes
 the place of RoomKit's ``BuzzRelaySource``, and a RoomKit
 ``BuzzRelayProvider`` built over it, which takes the place of RoomKit's
 ``BuzzProvider``: given to RoomKit's ``BuzzChannel`` as RoomKit's own is,
-and run by RoomKit's ``BuzzAgent`` as RoomKit's source is. It holds their
+and run by the package's ``BuzzAgent`` as RoomKit's source is. It holds their
 configuration, under the vendor's own name, and the readers of an event, as
 RoomKit's functions of the same names read one.
 

@@ -2,6 +2,21 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.32.0 — 2026-12-30
+
+### Python messaging and configuration
+
+- Run native Buzz relays with `roomkit_providers.buzz.agent.BuzzAgent`.
+  Terminal relay errors survive shutdown. The runner waits for the source
+  to release its connection before closing the kit.
+- Telegram and Teams now keep application state out of outgoing messages.
+  Telegram ignores non-object webhook updates and refuses calls after close.
+- Read legacy SMS timestamps with their original offset through
+  `roomkit_providers.sms.compat`. The standard SMS API continues to use UTC.
+- Read computed delivery URLs and vLLM sampling and template options from
+  the provider configurations. Invalid URL authorities are rejected without
+  disclosing credentials, including on Azure chat and image endpoints.
+
 ## 0.31.1 — 2026-12-30
 
 ### Wake phrases that are heard more often

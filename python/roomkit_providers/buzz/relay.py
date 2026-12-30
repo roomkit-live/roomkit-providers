@@ -9,7 +9,7 @@
     await kit.attach_source("buzz", relay)
 
 ``BuzzRelay`` is a RoomKit source: it takes the place of RoomKit's
-``BuzzRelaySource``, with the same arguments, and RoomKit's ``BuzzAgent``
+``BuzzRelaySource``, with the same arguments, and ``roomkit_providers.buzz.agent.BuzzAgent``
 runs it as it runs RoomKit's. ``Buzz`` is a RoomKit ``BuzzRelayProvider``
 built over it: it takes the place of RoomKit's ``BuzzProvider``. The
 readers of an event are RoomKit's functions of the same names.

@@ -37,6 +37,7 @@ from roomkit.providers.teams import TeamsProvider as RoomKitTeamsProvider
 from roomkit.telemetry import NoopTelemetryProvider
 
 from .. import _native, _process
+from .._delivery_event import delivery_event
 from .._event_text import extract_event_text
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
@@ -146,10 +147,14 @@ class Provider[C: BaseModel](RoomKitTeamsProvider):
                 error="no_conversation_reference",
                 metadata={"conversation_id": to, "retryable": False},
             )
+        content = event.content
+        if not isinstance(content, EditContent | DeleteContent):
+            content = TextContent(body=extract_event_text(event))
+        sent = delivery_event(event, content, threaded=True)
         _process.start()
         with failing_as_roomkit():
             given, send_ms = await self._native.send_to_reference(
-                json.dumps(reference), event.model_dump_json()
+                json.dumps(reference), sent.model_dump_json()
             )
         for measured in send_ms:
             self._measured(measured)

@@ -60,6 +60,15 @@ class VoiceMeUpConfig(
     connect_timeout: float = 5.0
     api_base_url: str | None = None
 
+    @property
+    def base_url(self) -> str:
+        host = self.api_base_url or (
+            "https://dev-clients.voicemeup.com"
+            if self.environment == "sandbox"
+            else "https://clients.voicemeup.com"
+        )
+        return f"{host}/api/v1.1/json/"
+
 
 if TYPE_CHECKING:
     from roomkit.providers.voicemeup import VoiceMeUpConfig as RoomKitVoiceMeUpConfig

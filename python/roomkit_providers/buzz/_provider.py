@@ -250,6 +250,7 @@ class Source[C: BaseModel](BaseSourceProvider):
         loop = asyncio.get_running_loop()
         mine = object()
         events, turns = await self._started(mine)
+        listener = None
         try:
             with failing_as_roomkit():
                 try:
@@ -261,7 +262,7 @@ class Source[C: BaseModel](BaseSourceProvider):
             # A start a stop ended says it stopped, unless a newer start
             # owns the source, or is starting it.
             if self._running in (mine, None):
-                await self._ended()
+                listener = await self._ended()
         finally:
             # A start abandoned with its event loop, the loop closed, is
             # collected with its source once nothing else holds them: the
@@ -270,6 +271,10 @@ class Source[C: BaseModel](BaseSourceProvider):
             # no longer running but open, it leaves the connection to a stop.
             if _running_loop() is loop:
                 await self._released(mine)
+        # The listener may immediately close the kit. If the source is still
+        # active, shutdown calls stop() and erases the terminal relay error.
+        if listener is not None and self._running is None and not self._should_stop():
+            listener()
 
     async def _started(self, mine: object) -> tuple[_native._Stream, _native._BuzzTurns]:
         """The native source started, for the start `mine`: its stream of
@@ -300,21 +305,19 @@ class Source[C: BaseModel](BaseSourceProvider):
                 self._set_status(SourceStatus.ERROR, str(exc))
                 raise
 
-    async def _ended(self) -> None:
+    async def _ended(self) -> Callable[[], None] | None:
         """What the start says once the native source's events ended: a
-        relay that closed for good tells the listener ``_watch_end`` names;
+        terminal relay error returns the listener to call after release;
         a source the owner's ``!shutdown`` stopped is stopped, as RoomKit's
         stops itself. A stopped source's error is cleared, as RoomKit's
         start clears it as it returns."""
         if not self._should_stop():
             if self._native.status == SourceStatus.ERROR:
-                listener = self._end_listener
-                if listener is not None:
-                    listener()
-                return
+                return self._end_listener
             await super().stop()
             logger.info("Buzz source %s stopped", self._channel_id)
         self._set_status(SourceStatus.STOPPED)
+        return None
 
     async def _released(self, mine: object) -> None:
         """Closes the native source's connection where the start `mine`

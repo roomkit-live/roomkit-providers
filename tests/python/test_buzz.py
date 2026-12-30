@@ -1,6 +1,6 @@
 """The package's Buzz relay source, provider and configuration, as RoomKit's
 own: the same names, parameters and defaults, RoomKit's configuration
-accepted, no text showing the key; and RoomKit's ``BuzzAgent`` running a
+accepted, no text showing the key; and the package's ``BuzzAgent`` running a
 ``BuzzRelay`` as it runs RoomKit's ``BuzzRelaySource``, against a local
 fake of a relay."""
 
@@ -29,11 +29,12 @@ from fake_endpoint import Fake
 from pydantic import ValidationError
 from roomkit import RoomKit
 from roomkit.channels import BuzzChannel
-from roomkit.providers.buzz import BuzzAgent, BuzzAgentStopCause, BuzzProvider
 from roomkit.providers.buzz import BuzzConfig as RoomKitBuzzConfig
+from roomkit.providers.buzz import BuzzProvider
 from roomkit.sources import buzz as roomkit_buzz
 from roomkit.sources.base import SourceStatus
 from roomkit_providers.buzz import relay
+from roomkit_providers.buzz.agent import BuzzAgent, BuzzAgentStopCause
 from roomkit_providers.buzz.relay import Buzz, BuzzConfig, BuzzRelay
 
 # The agent's key of the capture: a fixed test key, no one's.
@@ -365,8 +366,7 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
 
 
 class BuzzAgentTests(unittest.IsolatedAsyncioTestCase):
-    """RoomKit's ``BuzzAgent`` runs the package's source in place of
-    RoomKit's: it takes the owner's commands over, hears the source end by
+    """The runner takes over owner commands, hears the source end by
     itself, and stops it through the kit, the agent's goodbye said on the
     wire."""
 
@@ -375,7 +375,7 @@ class BuzzAgentTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.authority.close)
 
     async def run_agent(self, name: str) -> tuple[BuzzAgentStopCause, BuzzRelay, list[Any]]:
-        """RoomKit's agent running a kit whose Buzz channel is the
+        """The agent runs a kit whose Buzz channel is the
         package's, over the source of the capture's case `name`, against a
         fake relay that serves the case: why the agent stopped, the source,
         and the frames the fake saw."""
@@ -389,12 +389,28 @@ class BuzzAgentTests(unittest.IsolatedAsyncioTestCase):
             fake.serve(replay, source._native.until_handled)
             kit = RoomKit()
             kit.register_channel(BuzzChannel("buzz", provider=Buzz(source)))
-            agent = BuzzAgent(kit, [source])
+            released = False
+            original = source._released
+
+            async def release(mine: object) -> None:
+                nonlocal released
+                await original(mine)
+                released = True
+
+            class ObservedAgent(BuzzAgent):
+                def _source_ended(self) -> None:
+                    self.released_at_notification = released
+                    super()._source_ended()
+
+            source._released = release
+            agent = ObservedAgent(kit, [source])
             try:
                 cause = await asyncio.wait_for(agent.run(), DEADLINE)
             finally:
                 replay.stopped()
             connections = await asyncio.wait_for(fake.connections_written(), DEADLINE)
+        if cause == BuzzAgentStopCause.SOURCE_ENDED:
+            self.assertTrue(agent.released_at_notification)
         return cause, source, connections[0]["frames"]
 
     # The relay closing with 1008 (the community deleted) ends the source
@@ -414,7 +430,7 @@ class BuzzAgentTests(unittest.IsolatedAsyncioTestCase):
     # commands over: it stops, and its kit's close stops the source, which
     # says it is offline and closes the connection.
     async def test_the_owner_s_shutdown_stops_the_agent(self) -> None:
-        with self.assertLogs("roomkit.providers.buzz.agent", "INFO") as logged:
+        with self.assertLogs("roomkit_providers.buzz.agent", "INFO") as logged:
             cause, source, frames = await self.run_agent(
                 "a_shutdown_from_the_owner_named_by_owner_pubkey"
             )

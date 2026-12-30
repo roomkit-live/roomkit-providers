@@ -56,6 +56,10 @@ class TwilioRCSConfig(
     connect_timeout: float = 5.0
     api_base_url: str = "https://api.twilio.com"
 
+    @property
+    def api_url(self) -> str:
+        return f"{self.api_base_url}/2010-04-01/Accounts/{self.account_sid}/Messages.json"
+
 
 if TYPE_CHECKING:
     from roomkit.providers.twilio import TwilioRCSConfig as RoomKitTwilioRCSConfig
