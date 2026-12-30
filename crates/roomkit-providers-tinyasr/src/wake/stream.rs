@@ -1,5 +1,5 @@
 //! Voice activity and recent audio of one microphone.
-use super::activity::{Activity, BLOCK, Heard};
+use super::activity::{Activity, BLOCK, Heard, Reading};
 use roomkit::{
     ChannelError,
     voice::{AudioFrame, WakeWordDetection},
@@ -17,11 +17,14 @@ const LEAD: usize = 4_800;
 /// The last word heard may be the beginning of a longer one, until this long after
 /// its end, in seconds.
 const WORD_END: f64 = 0.2;
-/// Boosting can turn other words into the phrase. What is heard without it may differ
+/// Boosting can turn other words into the phrase. Without it, an invented name comes out
+/// as the nearest French words, "ok nova" as "ok, on va": what is heard then may differ
 /// from the phrase this many times more.
-const UNBOOSTED_DISTANCE: f64 = 1.2;
-/// The two readings may place the start of the phrase this far apart, in seconds.
-const START_MARGIN: f64 = 0.3;
+const UNBOOSTED_DISTANCE: f64 = 3.0;
+/// The same while the speech goes on: closer, the phrase needs no second reading.
+const UNBOOSTED_FIRST_DISTANCE: f64 = 2.0;
+/// The two readings may place the phrase this far apart, in seconds.
+const PLACE_MARGIN: f64 = 0.3;
 
 /// The loaded models and what they listen for, shared by every stream.
 pub(super) struct Model {
@@ -98,29 +101,48 @@ impl Stream {
     ) -> Result<Option<WakeMatch<'a>>, ChannelError> {
         let words = self.words(model, model.boost)?;
         let found = find_wake_phrase(&words, &model.phrases, model.max_distance);
+        let end = found
+            .and_then(|found| words.get(found.last))
+            .map_or(now, |word| word.end);
         let heard = found.map(|found| Heard {
             phrase: found.phrase.text().into(),
-            complete: found.last + 1 < words.len()
-                || words
-                    .get(found.last)
-                    .is_some_and(|word| now - word.end >= WORD_END),
+            complete: found.last + 1 < words.len() || now - end >= WORD_END,
         });
-        if !self.activity.recognized(heard) {
-            return Ok(None);
-        }
+        let reading = self.activity.recognized(heard);
         let Some(found) = found else { return Ok(None) };
-        let confirmed = model.boost <= 0.0 || self.sounds_like(model, &found)?;
-        Ok(confirmed.then_some(found))
+        let certain = match reading {
+            Reading::Unfinished => false,
+            _ if model.boost <= 0.0 => true,
+            Reading::First => self
+                .heard_unboosted(model, &found, end, UNBOOSTED_FIRST_DISTANCE)?
+                .unwrap_or(false),
+            // In a noisy room nothing may be heard without the boost: that proves nothing.
+            Reading::Settled => self
+                .heard_unboosted(model, &found, end, UNBOOSTED_DISTANCE)?
+                .unwrap_or(true),
+        };
+        Ok(certain.then_some(found))
     }
 
-    /// Whether the phrase is still there when recognition does not favor it. In a noisy
-    /// room nothing may be heard without the boost: that proves nothing.
-    fn sounds_like(&self, model: &Model, found: &WakeMatch<'_>) -> Result<bool, ChannelError> {
+    /// Whether the phrase is still there, `looser` times further, when recognition does
+    /// not favor it. None if no word is heard in its place.
+    fn heard_unboosted(
+        &self,
+        model: &Model,
+        found: &WakeMatch<'_>,
+        end: f64,
+        looser: f64,
+    ) -> Result<Option<bool>, ChannelError> {
         let mut words = self.words(model, 0.0)?;
-        words.retain(|word| word.end > found.start - START_MARGIN);
+        words.retain(|word| {
+            word.end > found.start - PLACE_MARGIN && word.start < end + PLACE_MARGIN
+        });
+        if words.is_empty() {
+            return Ok(None);
+        }
         let phrase = std::slice::from_ref(found.phrase);
-        let distance = model.max_distance * UNBOOSTED_DISTANCE;
-        Ok(words.is_empty() || find_wake_phrase(&words, phrase, distance).is_some())
+        let distance = model.max_distance * looser;
+        Ok(Some(find_wake_phrase(&words, phrase, distance).is_some()))
     }
 
     fn words(&self, model: &Model, boost: f32) -> Result<Vec<HeardWord>, ChannelError> {

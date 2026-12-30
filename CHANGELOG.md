@@ -2,6 +2,17 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## Unreleased
+
+### Wake phrases that are heard more often
+
+- `TinyAsrWakeWordDetector` hears more phrases, above all invented names such as
+  "Nova", and wakes sooner. In 105 recordings of real voices it finds 100 names,
+  up from 84. Similar phrases wake it more often: set `max_distance` to 0.0625
+  where [that matters more](crates/roomkit-providers-tinyasr/README.md#compared-with-kroko).
+- In Python, `TinyAsrWakeWordDetector.french(phrases)` finds the model that
+  `roomkit-local-models download tinyasr-fr-de` installed. `directory` is optional.
+
 ## 0.31.0 — 2026-12-30
 
 ### Offline model discovery

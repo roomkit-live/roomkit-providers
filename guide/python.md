@@ -312,9 +312,8 @@ Pass `SherpaOnnxWakeWordDetector.kroko_fr(["hey nova"])` to the SDK's
 `reset(stream)` before changing the input rate of a stream.
 
 `TinyAsrWakeWordDetector` listens the same way on weights that allow commercial
-use. [Download the French pack](../crates/roomkit-providers-tinyasr/README.md#weights),
-then pass `TinyAsrWakeWordDetector.french(["hey nova"], directory="tinyasr/models")`
-to the listener. The [TinyASR guide](../crates/roomkit-providers-tinyasr/README.md#compared-with-kroko)
+use. Download them with `python -m roomkit_providers.local_models download tinyasr-fr-de`,
+then pass `TinyAsrWakeWordDetector.french(["hey nova"])` to the listener. The [TinyASR guide](../crates/roomkit-providers-tinyasr/README.md#compared-with-kroko)
 compares the two detectors.
 
 The gain stage accepts aligned mono or stereo PCM16 at 8, 16, 32, 44.1

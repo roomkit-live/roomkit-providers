@@ -20,12 +20,11 @@ cargo run --release --locked -p roomkit-providers-local-models -- path tinyasr-f
 ```
 
 The directory holds `fr-de.tzf` (37 MB) and `silero_vad.onnx`. `tinyasr-en-es-it-pt`
-recognizes English, Spanish, Italian and Portuguese. Without this repository,
-download the files and decompress them:
+recognizes English, Spanish, Italian and Portuguese. The Python package downloads
+the same files to the same place:
 
 ```sh
-hf download TelegramMessenger/TinyASR models/fr-de.tzf.gz models/silero_vad.onnx.gz --revision 0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239 --local-dir tinyasr
-gunzip tinyasr/models/*.gz
+python -m roomkit_providers.local_models download tinyasr-fr-de
 ```
 
 ## Wake phrases
@@ -48,13 +47,15 @@ let wake = listener.listen().await?;
 ```python
 from roomkit_providers.pipeline.wake import TinyAsrWakeWordDetector
 
-detector = TinyAsrWakeWordDetector.french(["salut marcel"], directory="tinyasr/models")
+detector = TinyAsrWakeWordDetector.french(["salut marcel"])
 ```
 
 Voice activity detection runs all the time. While someone speaks, the last four
 seconds are transcribed about three times a second and the sound of the words is
-compared with each phrase. A phrase counts once its last word is over and a second
-reading agrees. Frames are mono or stereo PCM16 at any rate.
+compared with each phrase. Once the last word of a phrase is over, the same audio is
+read again without favoring the phrase. If the two readings are close, the detector
+wakes at once. If they are further apart, it waits for the end of speech or for
+another reading. Frames are mono or stereo PCM16 at any rate.
 
 Prefer a phrase of two words or more. One with fewer than five sounds is refused,
 because it occurs by chance in ordinary speech. Raise `max_distance` to accept
@@ -65,26 +66,32 @@ recognition favors the phrases: lower it if similar names wake the detector.
 
 Both detectors heard the same audio, with their default settings and five phrases:
 360 clips that hold a phrase and 288 that hold a similar one, from the 18 French
-voices of macOS, without noise and over chatter at 10 and 5 dB. These clips were
-not used to choose the settings. The false wakes were counted over 2.2 hours of
-read French (FLEURS), half of which served to choose the settings. CPU and memory were measured on an Apple M5 Max.
+voices of macOS, without noise and over chatter at 10 and 5 dB. The names come from
+105 recordings of people reading French (FLEURS): two words of the sentence, such as
+"professeur Pamela", were the phrase. None of these clips was used to choose the
+settings. The false wakes were counted over 2.2 hours of the same readings, which
+also served to choose the settings, with seven phrases for TinyASR and five for
+Kroko. CPU and memory were measured on an Apple M5 Max.
 
 | | TinyASR | [Kroko](../roomkit-providers-sherpa-onnx/README.md#wake-phrases) |
 | --- | --- | --- |
 | Terms of the weights | Apache-2.0 | Noncommercial |
-| Phrases heard, no noise | 99 of 120 | 95 of 120 |
-| Phrases heard, 10 dB | 58 of 120 | 55 of 120 |
-| Phrases heard, 5 dB | 42 of 120 | 26 of 120 |
-| Median time from the start of the phrase | 0.8 to 1.1 s | 1.0 to 1.7 s |
-| Woken by a similar phrase | 76 of 288 | 20 of 288 |
-| False wakes in 2.2 h of other speech | 0 | 0 |
+| Names heard inside a sentence, real voices | 100 of 105 | 82 of 105 |
+| Phrases heard, no noise | 104 of 120 | 95 of 120 |
+| Phrases heard, 10 dB | 61 of 120 | 55 of 120 |
+| Phrases heard, 5 dB | 43 of 120 | 26 of 120 |
+| Median time from the start of the phrase | 0.7 to 0.9 s | 1.0 to 1.7 s |
+| Woken by a similar phrase | 109 of 288 | 20 of 288 |
+| False wakes in 2.2 h of other speech | 1 | 0 |
 | One CPU core, in silence / during speech | 0.1% / 17% | 5% / 5% |
 | Memory | 108 MB | 265 MB |
 
 TinyASR confuses similar names more often. "Salut Marcelin" wakes both detectors
-when they wait for "salut marcel", but "Et Marcel" and, in noise, "Salut Martial"
-wake this one alone. Choose a phrase that resembles nothing said around the
-microphone. Very short phrases such as "dis siri" are often missed by both.
+when they wait for "salut marcel", but "Salut Martial" and "Et Marcel" often wake
+this one alone. Choose a phrase that resembles nothing said around the
+microphone, or set `max_distance` to 0.0625: similar phrases then wake it 71 times
+instead of 109, and it hears 90 of the 105 names and 103 of the 120 phrases without
+noise. Very short phrases such as "dis siri" are often missed by both.
 Synthetic voices are no substitute for a trial with the people and the microphone
 of your application.
 
@@ -104,9 +111,10 @@ async fn recognize(audio: SttAudio) -> Result<String, roomkit::ChannelError> {
 ```
 
 ```python
+from roomkit_providers.local_models import local_model_dir
 from roomkit_providers.stt.tinyasr import TinyAsrSTTProvider
 
-stt = TinyAsrSTTProvider("tinyasr/models/fr-de.tzf", language="fr")
+stt = TinyAsrSTTProvider(local_model_dir("tinyasr-fr-de") / "fr-de.tzf", language="fr")
 ```
 
 Give it mono 16 kHz PCM16. The model loads on warmup or first speech, and

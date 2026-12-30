@@ -1227,7 +1227,7 @@
     "__bases__": ["bases", "roomkit.voice.wake.base.WakeWordDetector"],
     "__init__": ["def", "native"],
     "close": ["def"],
-    "french": ["classmethod", "phrases", "config=None", "*", "directory"],
+    "french": ["classmethod", "phrases", "config=None", "*", "directory=None"],
     "name": ["property"],
     "process": ["def", "frame", "stream"],
     "reset": ["def", "stream"],

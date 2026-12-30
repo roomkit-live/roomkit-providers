@@ -6,9 +6,11 @@ import tempfile
 import unittest
 import wave
 from pathlib import Path
+from unittest import mock
 
 from roomkit.providers.ai import ProviderError
 from roomkit.voice import AudioChunk, AudioFrame, WakeWordDetector
+from roomkit_providers.local_models import MODELS_DIR_ENV, ModelNotDownloadedError
 from roomkit_providers.pipeline.wake import TinyAsrWakeWordConfig, TinyAsrWakeWordDetector
 from roomkit_providers.stt.tinyasr import TinyAsrSTTProvider
 
@@ -86,6 +88,12 @@ class TinyAsrWakeTests(unittest.TestCase):
                 TinyAsrWakeWordDetector.french(phrases, directory="missing")
         with self.assertRaises(TypeError):
             TinyAsrWakeWordDetector.french("salut marcel", directory="missing")
+        with (
+            tempfile.TemporaryDirectory() as empty,
+            mock.patch.dict(os.environ, {MODELS_DIR_ENV: empty}),
+            self.assertRaisesRegex(ModelNotDownloadedError, "download tinyasr-fr-de"),
+        ):
+            TinyAsrWakeWordDetector.french(["salut marcel"])
         for settings in ({"max_distance": 1}, {"max_distance": float("nan")}, {"boost": -1}):
             with self.assertRaises(ValueError):
                 TinyAsrWakeWordConfig(**settings)

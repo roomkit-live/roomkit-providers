@@ -33,6 +33,17 @@ pub(super) struct Heard {
     pub(super) complete: bool,
 }
 
+/// How settled the phrase of one recognition is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Reading {
+    /// There is no phrase, or its last word may go on.
+    Unfinished,
+    /// The phrase is whole, but the speech goes on and may still change it.
+    First,
+    /// Speech ended, or the previous recognition found the same phrase.
+    Settled,
+}
+
 /// Speech and silence of one microphone, block after block.
 #[derive(Debug, Default)]
 pub(super) struct Activity {
@@ -86,16 +97,21 @@ impl Activity {
         self.rest = u32::try_from(time.as_millis() * SHARE / BLOCK_MS).unwrap_or(u32::MAX);
     }
 
-    /// Note what a recognition found. True when the phrase is certain: its last word is
-    /// over, and speech ended or the previous recognition found the same phrase.
-    pub(super) fn recognized(&mut self, heard: Option<Heard>) -> bool {
+    /// Note what a recognition found, and how settled it is.
+    pub(super) fn recognized(&mut self, heard: Option<Heard>) -> Reading {
         let previous = self.candidate.take();
-        let Some(heard) = heard else { return false };
-        let certain = heard.complete && (self.over() || previous.as_ref() == Some(&heard.phrase));
-        if !certain {
-            self.candidate = Some(heard.phrase);
+        let Some(heard) = heard else {
+            return Reading::Unfinished;
+        };
+        if heard.complete && (self.over() || previous.as_ref() == Some(&heard.phrase)) {
+            return Reading::Settled;
         }
-        certain
+        self.candidate = Some(heard.phrase);
+        if heard.complete {
+            Reading::First
+        } else {
+            Reading::Unfinished
+        }
     }
 
     /// Whether the last sentence is over and forgotten.
@@ -159,20 +175,25 @@ mod tests {
     fn a_phrase_is_heard_twice_while_someone_speaks() {
         let mut activity = Activity::default();
         assert_eq!(blocks(&mut activity, 0.9, 16), [16]);
-        assert!(!activity.recognized(Some(heard("salut marcel", true))));
+        let salut = || Some(heard("salut marcel", true));
+        assert_eq!(activity.recognized(salut()), Reading::First);
         assert_eq!(blocks(&mut activity, 0.9, 8), [8]);
-        assert!(activity.recognized(Some(heard("salut marcel", true))));
+        assert_eq!(activity.recognized(salut()), Reading::Settled);
     }
 
     #[test]
     fn another_phrase_or_an_unfinished_word_starts_over() {
         let mut activity = Activity::default();
         blocks(&mut activity, 0.9, 16);
-        assert!(!activity.recognized(Some(heard("salut marcel", true))));
-        assert!(!activity.recognized(Some(heard("hey alexa", true))));
-        assert!(!activity.recognized(Some(heard("hey alexa", false))));
-        assert!(!activity.recognized(None));
-        assert!(!activity.recognized(Some(heard("hey alexa", true))));
+        for (found, reading) in [
+            (Some(heard("salut marcel", true)), Reading::First),
+            (Some(heard("hey alexa", true)), Reading::First),
+            (Some(heard("hey alexa", false)), Reading::Unfinished),
+            (None, Reading::Unfinished),
+            (Some(heard("hey alexa", true)), Reading::First),
+        ] {
+            assert_eq!(activity.recognized(found), reading);
+        }
     }
 
     #[test]
@@ -180,6 +201,7 @@ mod tests {
         let mut activity = Activity::default();
         blocks(&mut activity, 0.9, 16);
         blocks(&mut activity, 0.1, 8);
-        assert!(activity.recognized(Some(heard("salut marcel", true))));
+        let found = Some(heard("salut marcel", true));
+        assert_eq!(activity.recognized(found), Reading::Settled);
     }
 }

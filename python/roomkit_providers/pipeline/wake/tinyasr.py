@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Self
 from roomkit.voice import WakeWordDetection, WakeWordDetector
 
 from roomkit_providers._native import _WakeWordDetector
+from roomkit_providers.local_models import local_model_dir
 
 from ._matching import parse_phrase
 
@@ -55,25 +56,27 @@ class TinyAsrWakeWordDetector(WakeWordDetector):
         phrases: Sequence[str],
         config: TinyAsrWakeWordConfig | None = None,
         *,
-        directory: str | Path,
+        directory: str | Path | None = None,
     ) -> Self:
         """Listen for these phrases with the French and German pack.
 
         Args:
             phrases: Each in two words or more, preferably.
             config: The sensitivity.
-            directory: Where ``fr-de.tzf`` and ``silero_vad.onnx`` are.
+            directory: Where ``fr-de.tzf`` and ``silero_vad.onnx`` are. By default, the
+                model ``python -m roomkit_providers.local_models download
+                tinyasr-fr-de`` installed.
 
         Raises:
             ValueError: No phrase, one that is too short or holds anything but
                 words, or model files that cannot be read.
+            ModelNotDownloadedError: The model is not downloaded.
         """
         if isinstance(phrases, str):
             raise TypeError("phrases is a list of phrases")
         config = config or TinyAsrWakeWordConfig()
-        return cls(
-            _WakeWordDetector(Path(directory), list(phrases), config.max_distance, config.boost)
-        )
+        files = local_model_dir("tinyasr-fr-de") if directory is None else Path(directory)
+        return cls(_WakeWordDetector(files, list(phrases), config.max_distance, config.boost))
 
     @staticmethod
     def validate_phrase(phrase: str) -> str:
