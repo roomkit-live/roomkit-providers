@@ -1,5 +1,4 @@
-//! PolarGrid's catalogue: Python's (`catalog/models.json`, written by
-//! `scripts/generate_polargrid_catalogue.py`). The chat models it offers;
+//! PolarGrid's catalogue: shared with Python (`catalog/models.json`). The chat models it offers;
 //! every model it knows, a pilot and a speech model among them, which a
 //! listing backfills from; the edges and their friendly names, which a
 //! configuration pins one by; and the edges polargrid-sdk knows, the URL a

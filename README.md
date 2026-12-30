@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.30.0
+python -m pip install roomkit-providers==0.31.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -301,7 +301,7 @@ See [Python transport configuration](guide/python.md#what-a-roomkit-user-sees-di
   retries and failures are written once, in Rust.
 - **What a provider is stays in the core.** The request, its messages and
   tools, the response, the events of a streamed answer, typed failures and
-  model catalogues are RoomKit's: a provider here implements RoomKit's
+  the model metadata type are RoomKit's. A provider here implements RoomKit's
   provider trait in Rust and is a RoomKit `AIProvider` in Python. This
   repository defines none of it.
 - **The core is tied to no vendor.** A vendor's code lives here, so that
@@ -806,7 +806,6 @@ The generic HTTP webhook provider (`WebhookHttp`): a room's message posted as JS
 | `guide/python.md` | The Python guide |
 | `scripts/check-python.py` | Builds a wheel and a source distribution, installs each beside RoomKit and runs the Python tests and the examples on it (`scripts/artifact_files.py` holds what a distribution may contain, `scripts/native-notices.py` the notices of the extension's dependencies, `scripts/api-snapshot.py` rewrites the API snapshot, `scripts/roomkit_env.py` names the RoomKit of the environment) |
 | `scripts/no-network.sh` | Runs a command where no network is reachable but loopback, without the proxy and certificate variables of the machine: the tests, the examples and the benches go through it. Where the machine lets a user make no such place, it runs nothing and fails, unless `ROOMKIT_PROVIDERS_ALLOW_NETWORK=1` is set (`scripts/no-network-test.sh` checks it) |
-| `scripts/generate_openai_catalogue.py` | Writes the model catalogues of RoomKit's Python for OpenAI, DeepSeek, Kimi, MiniMax, xAI, Cerebras, Qwen and OpenRouter, which each provider reads its models' rules from |
 | `scripts/generate_python_forms.py` | Writes what RoomKit's Python gives, which the contract's tests compare with: the JSON forms of its models and the decisions of its call rules |
 | `scripts/generate_python_public_urls.py` | Writes what RoomKit's Python `validate_public_url` decides of a table of URLs, which the HTTP crate's tests replay |
 | `scripts/generate_python_api_base_urls.py` | Writes what RoomKit's Python `validate_api_base_url` decides of a table of base URLs, which the HTTP crate's tests replay |
@@ -820,7 +819,6 @@ The generic HTTP webhook provider (`WebhookHttp`): a room's message posted as JS
 | `scripts/generate_python_proxy_cases.py` | Writes which proxy the client of RoomKit's Python providers takes for a table of environments, which the client crate's tests replay |
 | `scripts/generate_openai_config_forms.py` | Writes the JSON forms of RoomKit's Python `OpenAIConfig`, which the OpenAI crate's tests compare with |
 | `scripts/generate_openai_chat_cases.py` | Runs RoomKit's Python OpenAI provider against a fake endpoint and writes what it sends and reads, case by case (`scripts/openai_chat_cases.py` holds the cases) |
-| `scripts/generate_anthropic_catalogue.py` | Writes Anthropic's model catalogue of RoomKit's Python, which the provider reads its models' rules from |
 | `scripts/generate_anthropic_config_forms.py` | Writes the JSON forms of RoomKit's Python `AnthropicConfig`, which the Anthropic crate's tests compare with |
 | `scripts/generate_anthropic_messages_cases.py` | Runs RoomKit's Python Anthropic provider against a fake endpoint and writes what it sends and reads, case by case (`scripts/anthropic_messages_cases.py` holds the cases) |
 | `scripts/wire_capture.py` | What the scripts that capture a provider's wire cases share: what a case is, how the fake answers, how an exchange, an outcome and a failure are written, and the send of an email, an SMS, an RCS or a Messenger provider, and an RCS provider's check of a number |

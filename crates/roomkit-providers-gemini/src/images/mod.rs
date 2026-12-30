@@ -56,8 +56,7 @@ const RETRY: Rule = Rule {
     past_it: Past::Final,
 };
 
-/// The catalogue of Gemini's image models, Python's (`catalog/images.json`,
-/// written by `scripts/generate_gemini_catalogue.py`).
+/// The catalogue of Gemini's image models, shared with Python (`catalog/images.json`).
 static CATALOGUE: LazyLock<Vec<ImageCatalogEntry>> = LazyLock::new(|| {
     let written: Value =
         serde_json::from_str(include_str!("../../catalog/images.json")).unwrap_or_default();

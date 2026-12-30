@@ -12,6 +12,7 @@
   "_shared/_withheld.py",
   "_shared/delivery.py",
   "_shared/knowledge.py",
+  "_shared/polargrid.py",
   "_shared/postgres.py",
   "_shared/postgres_lock.py",
   "_shared/postgres_mappers.py",

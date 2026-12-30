@@ -392,6 +392,11 @@ class RegionalProvider[C: BaseModel](Provider[C], abstract=True):
     """Offline catalog and the actual route selected by the provider."""
 
     @classmethod
+    def _catalogue_details(cls) -> str:
+        _process.enter()
+        return _native.catalogue_details(cls._configured_by._vendor)
+
+    @classmethod
     def available_regions(cls) -> list[Region]:
         _process.enter()
         return TypeAdapter(list[Region]).validate_json(_native.regions(cls._configured_by._vendor))

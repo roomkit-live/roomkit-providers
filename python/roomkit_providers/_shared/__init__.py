@@ -1,1 +1,1 @@
-"""Compatibility adapters for SDK applications sharing Python database clients."""
+"""Compatibility adapters for SDK imports and shared Python clients."""

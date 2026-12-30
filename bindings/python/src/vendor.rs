@@ -60,6 +60,9 @@ pub(crate) trait Vendor: 'static {
     /// carries the same.
     const LABEL: &'static str;
 
+    /// Additional offline metadata for SDK compatibility, outside the public list.
+    const CATALOGUE_DETAILS: &'static str = "{}";
+
     fn regions() -> Result<String, Failure> {
         written(&(), "the regions")
     }
@@ -146,6 +149,7 @@ pub(crate) struct Entries {
     label: &'static str,
     provider: fn(Python<'_>, &str, Option<String>, bool, bool) -> PyResult<PythonProvider>,
     form: fn(Python<'_>, &str) -> PyResult<String>,
+    catalogue_details: &'static str,
     regions: fn() -> Result<String, Failure>,
     catalogue: fn(Python<'_>) -> PyResult<String>,
     replaying: Replaying,
@@ -169,6 +173,7 @@ impl Entries {
             label: V::LABEL,
             provider: provider_of::<V>,
             form: form_of::<V>,
+            catalogue_details: V::CATALOGUE_DETAILS,
             regions: V::regions,
             catalogue: catalogue_of::<V>,
             replaying: replaying_of::<V>,
@@ -333,6 +338,12 @@ fn regions(py: Python<'_>, vendor: &str) -> PyResult<String> {
     })
 }
 
+/// Return additional metadata only when a compatibility adapter requests it.
+#[pyfunction]
+fn catalogue_details(vendor: &str) -> PyResult<&'static str> {
+    Ok(entries(vendor)?.catalogue_details)
+}
+
 /// The curated catalogue of `vendor` as a JSON list, with no request.
 #[pyfunction]
 fn catalogue(py: Python<'_>, vendor: &str) -> PyResult<String> {
@@ -403,6 +414,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(provider, module)?)?;
     module.add_function(wrap_pyfunction!(config_form, module)?)?;
     module.add_function(wrap_pyfunction!(regions, module)?)?;
+    module.add_function(wrap_pyfunction!(catalogue_details, module)?)?;
     module.add_function(wrap_pyfunction!(catalogue, module)?)?;
     module.add_function(wrap_pyfunction!(_replaying, module)?)?;
     module.add_class::<PythonReplayWaits>()

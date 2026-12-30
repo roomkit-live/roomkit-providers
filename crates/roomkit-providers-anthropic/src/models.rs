@@ -1,6 +1,4 @@
-//! Anthropic's model catalogue: Python's (`catalog/models.json`, written by
-//! `scripts/generate_anthropic_catalogue.py`), and what the provider reads
-//! of a model's entry, whatever the endpoint that serves the model.
+//! Anthropic's offline catalogue and model-specific request rules.
 
 use std::sync::LazyLock;
 

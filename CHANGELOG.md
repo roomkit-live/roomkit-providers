@@ -2,7 +2,17 @@
 
 User-visible changes in the Python package and Rust workspace.
 
-## Unreleased
+## 0.31.0 — 2026-12-30
+
+### Offline model discovery
+
+- Rust and Python now use the catalogues in this repository for 14 chat
+  clients and five image clients. Call `available_models()` on the provider
+  class without a key or a network connection. SDK migrations also pick up
+  the retirement of two Meta Contributor models and capability metadata
+  for four Mistral 5 models.
+- The optional Uzu engine uses a patched event stream reader that consumes
+  the full UTF-8 byte order mark.
 
 ### Short-lived tokens for Gemini Live
 

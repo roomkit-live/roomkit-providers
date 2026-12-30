@@ -23,6 +23,10 @@ impl Vendor for PolarGrid {
     const RECORDED_AS: &'static str = "PolarGridAIProvider";
     const LABEL: &'static str = "polargrid";
 
+    // Older SDKs also expose aliases and models outside the public listing.
+    const CATALOGUE_DETAILS: &'static str =
+        include_str!("../../../../crates/roomkit-providers-polargrid/catalog/models.json");
+
     fn regions() -> Result<String, Failure> {
         written(&Self::Provider::available_regions(), "the regions")
     }

@@ -259,7 +259,7 @@ Its configuration, `GeminiImageConfig`, is apart from the conversational one,
 as Python's is: image models disjoint from the conversational ones, a tier and
 a media type every request asks unless it asks its own, two minutes to answer
 and five seconds to connect unless given. Its catalogue, `catalog/images.json`,
-is Python's (`scripts/generate_gemini_catalogue.py`).
+is shared with Python.
 
 - An image is an interaction of the Interactions API (`POST
   v1beta/interactions`, the key in `x-goog-api-key`) with an image response

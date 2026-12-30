@@ -57,8 +57,7 @@ const RATIO_ALIASES: [(&str, &str); 2] = [("13:6", "19.5:9"), ("6:13", "9:19.5")
 /// smallest that covers its largest side.
 const SIZE_TIERS: [(u32, &str); 2] = [(1024, "1k"), (2048, "2k")];
 
-/// The catalogue of xAI's image models, Python's (`catalog/xai_images.json`,
-/// written by `scripts/generate_openai_catalogue.py`).
+/// The catalogue of xAI's image models, shared with Python (`catalog/xai_images.json`).
 static CATALOGUE: LazyLock<Vec<ImageCatalogEntry>> = LazyLock::new(|| {
     let written: Value =
         serde_json::from_str(include_str!("../../../catalog/xai_images.json")).unwrap_or_default();

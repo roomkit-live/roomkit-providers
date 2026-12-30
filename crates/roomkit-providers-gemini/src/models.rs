@@ -1,6 +1,4 @@
-//! Gemini's model catalogue: Python's (`catalog/models.json`, written by
-//! `scripts/generate_gemini_catalogue.py`), what the provider reads of a
-//! model's entry, and the Developer API's listing as Python reads it.
+//! Gemini's offline catalogue and the Developer API's live listing.
 
 use std::sync::LazyLock;
 

@@ -825,9 +825,8 @@ default header's value and the credentials a base URL carries whole.
 Its configuration, `OpenAiImageConfig`, is apart from the conversational one,
 as Python's `OpenAIImageConfig` is: another endpoint, of models disjoint from
 the conversational ones, two minutes to answer and five seconds to connect
-unless given. Its catalogue, `catalog/images.json`, is Python's
-(`scripts/generate_openai_catalogue.py`): each model with its image
-capabilities.
+unless given. Its catalogue, `catalog/images.json`, lists each model's
+image capabilities and is shared with Python.
 
 - A generation is sent to `images/generations` as JSON; a request with
   reference images is an edit, sent to `images/edits` as multipart, the

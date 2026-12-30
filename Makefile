@@ -40,13 +40,12 @@ PYTHON_SOURCES := python tests/python benchmarks scripts/check-python.py \
 	python-sendgrid-email-cases python-elasticemail-email-cases \
 	python-twilio-sms-cases python-sinch-sms-cases python-telnyx-sms-cases \
 	python-voicemeup-sms-cases \
-	python-openai-catalogue \
-	python-anthropic-config python-anthropic-messages-cases python-anthropic-catalogue \
-	python-gemini-config python-gemini-cases python-gemini-catalogue \
+	python-anthropic-config python-anthropic-messages-cases \
+	python-gemini-config python-gemini-cases \
 	python-gemini-image-cases python-gemini-interaction-fields \
-	python-mistral-config python-mistral-cases python-mistral-catalogue \
-	python-ollama-config python-ollama-cases python-ollama-catalogue python-ollama-images \
-	python-polargrid-config python-polargrid-cases python-polargrid-catalogue \
+	python-mistral-config python-mistral-cases \
+	python-ollama-config python-ollama-cases python-ollama-images \
+	python-polargrid-config python-polargrid-cases \
 	python-vertex-config python-vertex-cases \
 	named-cases \
 	python-wheel python-check python-msrv api-snapshot
@@ -282,11 +281,6 @@ python-proxy-cases:
 python-openai-config:
 	$(PYTHON) scripts/generate_openai_config_forms.py
 
-# Rewrites the catalogues of the models the OpenAI crate's providers read,
-# OpenAI's and each vendor's, from RoomKit's Python.
-python-openai-catalogue:
-	$(PYTHON) scripts/generate_openai_catalogue.py
-
 # Rewrites the fixture of what RoomKit's Python OpenAI provider sends and
 # reads on Chat Completions, case by case. PYTHON is the environment
 # scripts/openai_capture_requirements.txt pins. The script answers its own
@@ -366,11 +360,6 @@ python-voicemeup-sms-cases:
 python-anthropic-config:
 	$(PYTHON) scripts/generate_anthropic_config_forms.py
 
-# Rewrites the catalogue of Anthropic's models the provider reads, from
-# RoomKit's Python.
-python-anthropic-catalogue:
-	$(PYTHON) scripts/generate_anthropic_catalogue.py
-
 # Rewrites the fixture of what RoomKit's Python Anthropic provider sends and
 # reads on the Messages API, case by case. PYTHON is the environment
 # scripts/anthropic_capture_requirements.txt pins. The script answers its own
@@ -381,11 +370,6 @@ python-anthropic-messages-cases:
 # Rewrites the fixture of the JSON forms of RoomKit's Python `GeminiConfig`.
 python-gemini-config:
 	$(PYTHON) scripts/generate_gemini_config_forms.py
-
-# Rewrites the catalogue of Gemini's models the provider reads, from
-# RoomKit's Python.
-python-gemini-catalogue:
-	$(PYTHON) scripts/generate_gemini_catalogue.py
 
 # Rewrites the fixture of what RoomKit's Python Gemini provider sends and
 # reads on the Developer API, case by case. PYTHON is the environment
@@ -411,11 +395,6 @@ python-gemini-interaction-fields:
 python-mistral-config:
 	$(PYTHON) scripts/generate_mistral_config_forms.py
 
-# Rewrites the catalogue of Mistral's models the provider reads, from
-# RoomKit's Python.
-python-mistral-catalogue:
-	$(PYTHON) scripts/generate_mistral_catalogue.py
-
 # Rewrites the fixture of what RoomKit's Python Mistral provider sends and
 # reads on Mistral's chat completions, case by case. PYTHON is the
 # environment scripts/mistral_capture_requirements.txt pins. The script
@@ -426,11 +405,6 @@ python-mistral-cases:
 # Rewrites the fixture of the JSON forms of RoomKit's Python `OllamaConfig`.
 python-ollama-config:
 	$(PYTHON) scripts/generate_ollama_config_forms.py
-
-# Rewrites the catalogue of Ollama's models the provider reads, from
-# RoomKit's Python.
-python-ollama-catalogue:
-	$(PYTHON) scripts/generate_ollama_catalogue.py
 
 # Rewrites the fixture of what the ollama SDK sends of an image text, or
 # refuses. PYTHON is the environment scripts/ollama_capture_requirements.txt
@@ -449,11 +423,6 @@ python-ollama-cases:
 # `PolarGridConfig`.
 python-polargrid-config:
 	$(PYTHON) scripts/generate_polargrid_config_forms.py
-
-# Rewrites the catalogue of PolarGrid's models and edges the provider reads,
-# from RoomKit's Python and polargrid-sdk.
-python-polargrid-catalogue:
-	$(PYTHON) scripts/generate_polargrid_catalogue.py
 
 # Rewrites the fixture of what RoomKit's Python PolarGrid provider sends and
 # reads on an edge's chat completions and on the autorouter, case by case.

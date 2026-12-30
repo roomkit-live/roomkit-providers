@@ -1,8 +1,4 @@
-//! Ollama's model catalogue: Python's (`catalog/models.json`, written by
-//! `scripts/generate_ollama_catalogue.py`), a snapshot of popular models for
-//! their context windows; and the listing of the models a server holds as
-//! Python reads it, `/api/tags`, then `/api/show` for each model's
-//! capabilities.
+//! Ollama's offline context limits and live capabilities from /api/tags and /api/show.
 
 use std::sync::LazyLock;
 

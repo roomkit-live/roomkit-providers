@@ -203,19 +203,19 @@ the crate lists: the same command writes the notice of that data as
 `crates/roomkit-providers-http/LICENSE-UNICODE`, and the crate is
 `MIT AND Unicode-3.0`.
 
-`roomkit-providers-openai` has two fixtures and a catalogue, written with
+`roomkit-providers-openai` has two fixtures, written with
 the same `PYTHON`, which needs RoomKit's `openai` extra for the second:
 
 ```sh
 make python-openai-config
 make python-openai-chat-cases
-make python-openai-catalogue
 ```
 
-The catalogue (`catalog/models.json`) is OpenAI's models as RoomKit's Python
-lists them: the provider reads from it what OpenAI's own endpoint takes of a
-model. A wire case names the catalogue facts it rests on, and the replay
-fails when the catalogue of the crate says otherwise.
+Maintain model entries directly in each crate's `catalog/*.json` files.
+Both Rust and the Python bindings use these files for offline discovery.
+For OpenAI, `catalog/models.json` also determines which request options the
+endpoint accepts. A wire case names the facts it relies on and the replay
+fails when the catalogue disagrees.
 
 - `python_config_forms.json` holds the JSON forms of Python's `OpenAIConfig`:
   what it dumps of a table of keyword arguments, the inputs it refuses, the
@@ -266,19 +266,17 @@ fails when the catalogue of the crate says otherwise.
   provider does instead. Both are asserted: a named case that differs
   otherwise than its entry states fails as one that does otherwise.
 
-`roomkit-providers-anthropic` has the same three, written the same way,
+`roomkit-providers-anthropic` has the same two fixtures, written the same way,
 the second with RoomKit's `anthropic` extra:
 
 ```sh
 make python-anthropic-config
 make python-anthropic-messages-cases
-make python-anthropic-catalogue
 ```
 
-What is said above of the OpenAI fixtures holds for them:
-`python_config_forms.json`, `python_messages_cases.json` with its cases in
-`scripts/anthropic_messages_cases.py`, and `catalog/models.json`. What the
-two capture scripts share is written once, in `scripts/wire_capture.py`:
+The fixtures are `python_config_forms.json` and `python_messages_cases.json`.
+The latter uses cases in `scripts/anthropic_messages_cases.py`. Both OpenAI
+and Anthropic use the helpers in `scripts/wire_capture.py`:
 what a case is, how the fake answers, how an exchange, an outcome and a
 failure are written, and how the fixture is put together. A script adds what
 its provider and its SDK decide:
@@ -499,7 +497,7 @@ In Rust, in this order:
   cases, and `scripts/generate_<vendor>_<api>_cases.py`, which runs them
   on `scripts/wire_capture.py` and writes the crate's fixture
   ([JSON forms](#json-forms)). With them, the scripts of its configuration's
-  forms and of its catalogue, and a `make` target for each. A case that pins
+  forms and their `make` targets. A case that pins
   a behaviour of Python that is not settled is marked `questioned`, and
   every one of them is decided before the provider is reviewed: followed, or
   named in the replay with its reason.

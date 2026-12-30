@@ -429,6 +429,20 @@ for stereo mixing, sample rates, backpressure and shutdown.
 
 ## Chat model discovery
 
+Call the class method for an offline snapshot. It needs no account, API key
+or network access. Each call returns a fresh list. The image clients have
+the same method.
+
+```python
+from roomkit_providers.image.openai import OpenAIImage
+from roomkit_providers.llm.openai import OpenAI
+from roomkit_providers.llm.polargrid import PolarGrid
+
+chat_ids = [model.id for model in OpenAI.available_models()]
+image_ids = [model.id for model in OpenAIImage.available_models()]
+edges = PolarGrid.available_regions()
+```
+
 Use `await provider.list_models()` to populate a model picker for the current
 account. It keeps the server's model order and fills missing details from
 the local catalogue by exact ID. A positive live context limit or an explicit

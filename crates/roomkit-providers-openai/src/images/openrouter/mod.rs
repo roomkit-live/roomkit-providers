@@ -50,9 +50,7 @@ const RETRY: Rule = Rule {
     past_it: Past::Final,
 };
 
-/// The catalogue of OpenRouter's image models, Python's
-/// (`catalog/openrouter_images.json`, written by
-/// `scripts/generate_openai_catalogue.py`).
+/// OpenRouter's image models, shared with Python.
 static CATALOGUE: LazyLock<Vec<ImageCatalogEntry>> = LazyLock::new(|| {
     let written: Value =
         serde_json::from_str(include_str!("../../../catalog/openrouter_images.json"))
