@@ -75,6 +75,8 @@ neutts = ["neutts>=2,<3"]
 qwen-tts = ["qwen-tts>=0.1"]
 vui = ["vui-tts>=1.2.3,<1.3; python_full_version < '3.13'"]
 sherpa-onnx = ["sherpa-onnx-core==2.0.4"]
+# The macOS wheel is still 0.3.44.
+vosk = ["vosk>=0.3.44,<0.4"]
 sherpa-pipeline = ["sherpa-onnx==2.0.4", "sherpa-onnx-core==2.0.4; platform_machine != 'armv7l'"]
 aicoustics = ["aic-sdk>=4,<5"]
 rnnoise = ["pyrnnoise>=0.4.3", "av!=19.1.0"]

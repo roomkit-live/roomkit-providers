@@ -8653,6 +8653,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-vosk"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "bytes",
+ "futures-util",
+ "hound",
+ "libloading",
+ "roomkit",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "roomkit-providers-webhook"
 version = "0.1.0-alpha.1"
 dependencies = [

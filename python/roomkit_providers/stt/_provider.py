@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Awaitable
+from collections.abc import AsyncIterator, Awaitable, Iterable
 from contextlib import suppress
 from pathlib import Path
 from time import perf_counter
@@ -15,6 +15,7 @@ from roomkit.models import AudioContent
 from roomkit.voice import AudioChunk, AudioFrame, SpeakerSegment, STTProvider, TranscriptionResult
 
 from .. import _native, _process
+from .._speech_runtime import bundled as _bundled
 from .._speech_runtime import library as _library
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, LocalConfig
@@ -339,6 +340,20 @@ class StreamingProvider[C: Config](Provider[C]):
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
+
+
+class PhraseProvider[C: Config](StreamingProvider[C]):
+    """An in-process recognizer that can listen for a list of phrases alone."""
+
+    def __init__(
+        self, model_dir: str | Path, *, phrases: Iterable[str] = (), min_confidence: float = 0.0
+    ) -> None:
+        if isinstance(phrases, str):
+            raise TypeError("expected a list of phrases")
+        config = self._config(
+            model_dir=str(model_dir), phrases=list(phrases), min_confidence=min_confidence
+        )
+        self._configure_stream(config, _bundled(config._vendor))
 
 
 class LocalStreamingProvider[C: LocalConfig](StreamingProvider[C]):

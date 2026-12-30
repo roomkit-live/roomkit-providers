@@ -33,6 +33,14 @@ User-visible changes in the Python package and Rust workspace.
   reasoning in `max_tokens`, so `QwenConfig` sets no bound by default for
   Qwen 4 models. Earlier models keep 1024.
 
+### Speech recognition limited to a list of phrases
+
+- `VoskSttProvider` in Rust and `VoskSTTProvider` in Python run
+  [Vosk](crates/roomkit-providers-vosk/README.md) on CPU, with an application's own
+  copy of the library and a small model. Give `phrases` to hear fixed commands and
+  short answers, and nothing else, or leave them out for free speech. Python needs
+  `roomkit-providers[vosk]`.
+
 ## 0.33.0 — 2026-12-31
 
 - Import `TeamsMember`, `ConversationReferenceStore` and

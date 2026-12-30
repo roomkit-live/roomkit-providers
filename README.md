@@ -80,7 +80,7 @@ channels and agents.
 | --- | --- |
 | **[Language models][llm]** | Anthropic, Azure OpenAI, Bedrock, Cerebras, DeepSeek, Gemini, Kimi, LiteLLM, Meta, MiniMax, Mistral, OpenAI, OpenRouter, PolarGrid, Qwen, Vercel, Vertex AI, xAI |
 | **[Models on your machine][llm]** | llama.cpp, Muse Inference, Ollama, Uzu, vLLM |
-| **[Speech recognition][stt]** | Azure, Deepgram, Gemini, Gradium, Inworld, Meta, Qwen, Rime, Voxtral, and locally MLX Audio, Parakeet, sherpa-onnx, TinyASR, transcribe.cpp |
+| **[Speech recognition][stt]** | Azure, Deepgram, Gemini, Gradium, Inworld, Meta, Qwen, Rime, Voxtral, and locally MLX Audio, Parakeet, sherpa-onnx, TinyASR, transcribe.cpp, Vosk |
 | **[Speech synthesis][tts]** | Azure, ElevenLabs, Fish Audio, Fluxions, Gemini, Gradium, Grok, Qwen, Rime, Voxtral, and locally NeuTTS, Phonon, Pocket TTS, Qwen3-TTS, sherpa-onnx, Vui, ZONOS3 |
 | **[Realtime voice][realtime]** | Amazon Nova Sonic, Anam, Deepgram, ElevenLabs, Fish Audio, Gemini Live, GPT-Live, Grok, Meta, OpenAI Realtime, PersonaPlex, Qwen Audio Live, Rime Prism, Soniox |
 | **[Images and vision][images]** | Apple Vision, Azure, Gemini, Meta, OpenAI, OpenRouter, xAI |

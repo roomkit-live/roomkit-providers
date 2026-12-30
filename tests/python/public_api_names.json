@@ -541,6 +541,9 @@
   "roomkit_providers.stt.transcribe_cpp": [
     "TranscribeCppSTTProvider"
   ],
+  "roomkit_providers.stt.vosk": [
+    "VoskSTTProvider"
+  ],
   "roomkit_providers.stt.voxtral": [
     "VoxtralSTTConfig",
     "VoxtralSTTProvider",

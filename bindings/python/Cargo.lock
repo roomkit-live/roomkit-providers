@@ -6878,6 +6878,7 @@ dependencies = [
  "roomkit-providers-twilio",
  "roomkit-providers-uzu",
  "roomkit-providers-voicemeup",
+ "roomkit-providers-vosk",
  "roomkit-providers-webhook",
  "roomkit-providers-whatsapp-personal",
  "roomkit-providers-zonos",
@@ -7188,6 +7189,20 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "roomkit-providers-vosk"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "bytes",
+ "futures-util",
+ "libloading",
+ "roomkit",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]

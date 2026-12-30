@@ -1990,6 +1990,11 @@ covers device selection, Vulkan builds and WAV transcription.
 languages on CPU. The [TinyASR guide](../crates/roomkit-providers-tinyasr/README.md#speech-recognition)
 covers the weights and the spoken languages.
 
+`VoskSTTProvider` from `roomkit_providers.stt.vosk` streams speech on CPU and can
+listen for a list of phrases alone, for fixed commands and short answers. Install
+`roomkit-providers[vosk]`, which brings the library. The [Vosk guide](../crates/roomkit-providers-vosk/README.md)
+covers the model, the phrases and how the two recognizers compare.
+
 The optional `parakeet` build exposes `roomkit_providers.stt.parakeet.ParakeetMultitalkerSTTProvider`. Give it the Multitalker TDT model directory and the Sortformer ONNX path. A voice channel with a local VAD submits each completed passage and publishes the words attributed to each speaker. Independent bindings have their own speaker labels. See the [provider guide](../crates/roomkit-providers-nemotron/README.md#python) for installation and a channel example.
 
 ## Remote speech synthesis

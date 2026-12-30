@@ -31,3 +31,16 @@ def library(vendor: str, version: str, provider: str) -> str:
     if not path.is_file():
         raise ImportError(f"The installed {name} runtime is missing {filename}")
     return str(path.resolve())
+
+
+def bundled(vendor: str) -> str:
+    """The C library inside the distribution that has the vendor's name."""
+    suffix = {"win32": "dll", "darwin": "dyld"}.get(sys.platform, "so")
+    try:
+        package = distribution(vendor)
+    except PackageNotFoundError:
+        raise ImportError(f"Install roomkit-providers[{vendor}] to use {vendor}") from None
+    path = Path(package.locate_file(f"{vendor}/lib{vendor}.{suffix}"))
+    if not path.is_file():
+        raise ImportError(f"The installed {vendor} package is missing {path.name}")
+    return str(path.resolve())

@@ -2382,6 +2382,23 @@
     "transcribe": ["async def", "audio", "*", "language=None"],
     "warmup": ["async def"]
   },
+  "roomkit_providers.stt.vosk.VoskSTTProvider": {
+    "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
+    "__init__": ["def", "model_dir", "*", "phrases=()", "min_confidence=0.0"],
+    "close": ["async def"],
+    "keeps_stream_across_turns": ["property"],
+    "name": ["property"],
+    "open_diarization_session": ["def"],
+    "supports_batch_previews": ["property"],
+    "supports_diarization": ["property"],
+    "supports_language_override": ["property"],
+    "supports_segmented_diarization": ["property"],
+    "supports_speech_end": ["property"],
+    "supports_streaming": ["property"],
+    "transcribe": ["async def", "audio", "*", "language=None"],
+    "transcribe_stream": ["async gen def", "audio_stream", "*", "language=None"],
+    "warmup": ["async def"]
+  },
   "roomkit_providers.stt.voxtral.VoxtralSTTConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "api_key", "model='voxtral-mini-transcribe-3-1'", "realtime_model='voxtral-mini-transcribe-realtime-3-1'", "language=None", "languages=<factory>", "context_bias=<factory>", "streaming_delay_ms=480", "turn_detection=<factory>", "final_wait_ms=None", "diarize=False", "speaker_references=<factory>", "diarized_pause_ms=1500", "base_url='https://api.mistral.ai'", "realtime_url=None", "timeout=60.0", "connect_timeout=5.0", "handshake_timeout_s=10.0", "final_timeout_s=10.0"],

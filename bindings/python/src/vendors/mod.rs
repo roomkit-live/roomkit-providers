@@ -120,6 +120,7 @@ mod vercel;
 mod vertex;
 mod vllm;
 mod voicemeup_sms;
+mod vosk_stt;
 mod voxtral_stt;
 mod voxtral_tts;
 mod webhook_http;
@@ -233,6 +234,7 @@ pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
     super::stt::SttEntry::of::<parakeet_stt::Parakeet>(),
     super::stt::SttEntry::of::<tinyasr_stt::TinyAsr>(),
     super::stt::SttEntry::of::<transcribe_cpp_stt::TranscribeCpp>(),
+    super::stt::SttEntry::of::<vosk_stt::Vosk>(),
 ];
 
 /// Speech synthesizers registered by the Python binding.

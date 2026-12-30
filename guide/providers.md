@@ -97,6 +97,7 @@ These recognize speech on your own machines:
 | [sherpa-onnx](python.md#sherpa-onnx-speech-recognition), extra `sherpa-onnx` | `stt.sherpa_onnx.SherpaOnnxSTTProvider` | [`sherpa-onnx`](../crates/roomkit-providers-sherpa-onnx/README.md) |
 | TinyASR | `stt.tinyasr.TinyAsrSTTProvider` | [`tinyasr`](../crates/roomkit-providers-tinyasr/README.md) |
 | transcribe.cpp | `stt.transcribe_cpp.TranscribeCppSTTProvider` | [`transcribe-cpp`](../crates/roomkit-providers-transcribe-cpp/README.md) |
+| Vosk, for a list of phrases, extra `vosk` | `stt.vosk.VoskSTTProvider` | [`vosk`](../crates/roomkit-providers-vosk/README.md) |
 
 ## Speech synthesis
 

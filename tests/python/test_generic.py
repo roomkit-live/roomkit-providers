@@ -277,6 +277,7 @@ SPECIALIZED_PROVIDERS = {
     "TimelineProvider": "tts",
     "EmbeddedProvider": "stt",
     "PackProvider": "stt",
+    "PhraseProvider": "stt",
     "StreamingProvider": "stt",
     "RecordingProvider": "stt",
     "LocalStreamingProvider": "stt",
