@@ -15,7 +15,7 @@ Model download
 --------------
 Download the CPU model once, while online (pinned, SHA-256 checked)::
 
-    python -m roomkit.local_models download smart-turn-v3.2-cpu
+    python -m roomkit_providers.local_models download smart-turn-v3.2-cpu
 
 and build the config by its name:
 ``SmartTurnConfig.from_local_model("smart-turn-v3.2-cpu")``. Or fetch a file
@@ -67,8 +67,9 @@ import threading
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from roomkit.local_models import SMART_TURN, FromLocalModel
 from roomkit.voice.pipeline.turn import TurnContext, TurnDecision, TurnDetector
+
+from roomkit_providers.local_models import SMART_TURN, FromLocalModel
 
 __all__ = ["SmartTurnConfig", "SmartTurnDetector"]
 
@@ -87,7 +88,7 @@ class SmartTurnConfig(FromLocalModel):
     Attributes:
         model_path: Local path to the ONNX model file. For the downloaded
             local model, ``SmartTurnConfig.from_local_model("smart-turn-v3.2-cpu")``
-            fills it in (``python -m roomkit.local_models download smart-turn-v3.2-cpu``).
+            fills it in (``python -m roomkit_providers.local_models download smart-turn-v3.2-cpu``).
         threshold: Completion probability above which the turn is considered done.
         num_threads: Number of CPU threads for the ONNX runtime session.
         provider: ONNX execution provider (``"cpu"`` or ``"cuda"``).

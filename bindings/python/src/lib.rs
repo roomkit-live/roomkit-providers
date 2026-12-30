@@ -33,6 +33,7 @@ mod http;
 mod http_vendor;
 mod image;
 mod image_vendor;
+mod local_models;
 mod media;
 mod messenger;
 mod messenger_vendor;
@@ -84,6 +85,7 @@ mod whatsapp_personal;
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     runtime::install(module)?;
+    local_models::install(module)?;
     module.add_class::<agc::GainController>()?;
     module.add_class::<wake::Detector>()?;
     module.add_class::<duplex::DuplexCpp>()?;

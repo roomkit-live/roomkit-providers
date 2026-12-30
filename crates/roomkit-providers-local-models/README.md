@@ -1,6 +1,9 @@
 # roomkit-providers-local-models
 
-Download the models the local speech providers run once, while online, then use them with no network. The catalogue holds the models of RoomKit's Python (`roomkit.local_models`): recognizers and synthesizers of sherpa-onnx, voice activity detection, noise suppression and Smart Turn. It adds the models only the Rust providers run, such as [Nearfield](../roomkit-providers-nearfield/README.md) and [TinyASR](../roomkit-providers-tinyasr/README.md). Each file is pinned to its URL and SHA-256.
+Download model files once, then run speech recognition, synthesis and audio
+processing offline. The Python package `roomkit_providers.local_models`
+and the Rust CLI share this catalogue, the installer and the cache. Each file
+has a pinned HTTPS URL and SHA-256 digest.
 
 ## From a terminal
 
@@ -10,6 +13,17 @@ cargo run --release --locked -p roomkit-providers-local-models -- download ten-v
 ```
 
 `path NAME` prints the directory of a downloaded model. `list --kind sherpa-onnx-stt` keeps one kind of model.
+
+Python uses the same names and subcommands.
+
+```sh
+python -m roomkit_providers.local_models list --kind tinyasr
+python -m roomkit_providers.local_models download ten-vad
+python -m roomkit_providers.local_models path ten-vad
+```
+
+See [local models in Python](../../guide/python.md#local-model-files) for
+configuration and custom downloads.
 
 ## From a program
 
@@ -29,4 +43,9 @@ Models live in `$ROOMKIT_MODELS_DIR`, else in `$XDG_CACHE_HOME/roomkit/models`, 
 
 The weights belong to their authors, under their own terms. Some are for noncommercial use, such as the Kroko exports. Read a model's terms before you use or distribute it.
 
-`make python-local-models-catalogue` rewrites `catalog/models.json` from RoomKit's Python. The models only Rust runs are in `catalog/native.json`, kept by hand.
+Maintain the shared entries in `catalog/models.json` and additional engines
+such as [Nearfield](../roomkit-providers-nearfield/README.md) and
+[TinyASR](../roomkit-providers-tinyasr/README.md) in `catalog/native.json`.
+Both files ship in the binding. Run `cargo test -p roomkit-providers-local-models`
+and the [Python cache tests](../../tests/python/pipeline/test_local_models.py)
+after updating a pin. A cache entry stays valid until its file digests change.

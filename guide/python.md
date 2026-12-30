@@ -220,6 +220,41 @@ Pass an echo canceller with `aec=` to use the played audio as a reference.
 An application that starts a shared source also stops it after its last
 subscriber leaves. Closing a session only detaches its own subscription.
 
+## Local model files
+
+Use `roomkit_providers.local_models` wherever you previously imported
+`roomkit.local_models`. The Python command and the Rust
+[`roomkit-local-models` command](../crates/roomkit-providers-local-models/README.md)
+share one catalogue and reuse completed downloads. Keep your existing
+`ROOMKIT_MODELS_DIR`. When unset, the default is `$XDG_CACHE_HOME/roomkit/models`
+or `~/.cache/roomkit/models`.
+
+```sh
+python -m roomkit_providers.local_models list --kind sherpa-onnx-vad
+python -m roomkit_providers.local_models download ten-vad
+python -m roomkit_providers.local_models path ten-vad
+```
+
+Only the download step needs a network connection. The Rust installer checks
+each file against its pinned SHA-256 before publishing the cache entry.
+`list` marks completed downloads with `*` and changed file pins with `!`.
+Repeat `download` to update an outdated entry.
+
+```python
+from roomkit_providers.local_models import is_downloaded
+from roomkit_providers.pipeline.vad.sherpa_onnx import SherpaOnnxVADConfig
+
+if is_downloaded("ten-vad"):
+    settings = SherpaOnnxVADConfig.from_local_model("ten-vad")
+```
+
+A missing or outdated entry raises `ModelNotDownloadedError` when the
+configuration is built. The exception includes the setup command. The
+blocking `download_local_model` helper also accepts a custom `LocalModel`
+with its own pins. Python handles custom downloads, including ZIP and XZ
+archives. A custom entry with a catalogue name and different pins uses
+the caller's pins.
+
 ## Audio pipeline
 
 Install the extras for the stages you run. The optional adapters use their
@@ -227,8 +262,8 @@ Python or system libraries. WebRTC AGC2 runs in Rust through Sonora and
 requires no extra. For example, combine adaptive gain with TEN-VAD.
 
 ```bash
-python -m pip install "roomkit-providers[sherpa-pipeline]>=0.15.0"
-python -m roomkit.local_models download ten-vad
+python -m pip install "roomkit-providers[sherpa-pipeline]"
+python -m roomkit_providers.local_models download ten-vad
 ```
 
 ```python
@@ -271,7 +306,7 @@ An unmatched voice returns `speaker_id=None`.
 
 For a French wake phrase, install the
 [noncommercial Kroko model](../crates/roomkit-providers-sherpa-onnx/README.md#wake-phrases)
-with `python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06`.
+with `python -m roomkit_providers.local_models download zipformer-fr-kroko-2025-08-06`.
 Pass `SherpaOnnxWakeWordDetector.kroko_fr(["hey nova"])` to the SDK's
 `WakeWordListener`. The detector accepts mono or stereo PCM16. Call
 `reset(stream)` before changing the input rate of a stream.
@@ -1595,7 +1630,7 @@ and download one model before going offline.
 
 ```sh
 python -m pip install 'roomkit-providers[sherpa-onnx]'
-python -m roomkit.local_models download zipformer-en-kroko-2025-08-06
+python -m roomkit_providers.local_models download zipformer-en-kroko-2025-08-06
 ```
 
 ```python

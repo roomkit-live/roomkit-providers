@@ -6559,6 +6559,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-local-models"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "bzip2 0.6.1",
+ "flate2",
+ "reqwest 0.13.5",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "roomkit-providers-messenger"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -6828,6 +6846,7 @@ dependencies = [
  "roomkit-providers-inworld",
  "roomkit-providers-jev",
  "roomkit-providers-llamacpp",
+ "roomkit-providers-local-models",
  "roomkit-providers-messenger",
  "roomkit-providers-meta",
  "roomkit-providers-mistral",

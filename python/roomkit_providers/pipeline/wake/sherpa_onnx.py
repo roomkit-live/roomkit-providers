@@ -10,8 +10,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Self
 
-from roomkit.local_models import SHERPA_ONNX_STT, local_model_config
 from roomkit.voice import WakeWordDetection, WakeWordDetector
+
+from roomkit_providers.local_models import SHERPA_ONNX_STT, local_model_config
 
 from ._matching import Match, Phrase, find, join_words, parse_phrase
 
@@ -75,7 +76,7 @@ class SherpaOnnxWakeWordDetector(WakeWordDetector):
             phrases: Each in two words or more, preferably.
             config: The sensitivity.
             directory: Where the model's files are. By default, the model
-                ``python -m roomkit.local_models download
+                ``python -m roomkit_providers.local_models download
                 zipformer-fr-kroko-2025-08-06`` installed. Its weights are for
                 noncommercial use.
 

@@ -1,5 +1,6 @@
 {
   "elevenlabs.py": "agent_media.rs",
+  "local_models/_model.py": "local_models.rs",
   "pipeline/wake/tinyasr.py": "wake.rs",
   "realtime/duplex_cpp.py": "duplex.rs",
   "realtime/fish_atd.py": "fish_atd.rs",

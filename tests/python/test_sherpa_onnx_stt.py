@@ -7,10 +7,10 @@ from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 from unittest.mock import patch
 
-from roomkit.local_models import SHERPA_ONNX_STT
 from roomkit.providers.ai import ProviderError
 from roomkit.voice import AudioChunk
 from roomkit_providers import _speech_runtime
+from roomkit_providers.local_models import SHERPA_ONNX_STT
 from roomkit_providers.stt.sherpa_onnx import SherpaOnnxSTTConfig, SherpaOnnxSTTProvider
 
 

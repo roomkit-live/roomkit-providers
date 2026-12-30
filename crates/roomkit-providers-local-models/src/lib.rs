@@ -1,6 +1,6 @@
 //! Local model files: download them once while online, then run with no network.
 //!
-//! These are the models of `roomkit.local_models` in `RoomKit`'s Python, each file
+//! Rust and `roomkit_providers.local_models` use the same catalogue, each file
 //! pinned to its URL and SHA-256. Both languages share one directory:
 //! `$ROOMKIT_MODELS_DIR`, else `$XDG_CACHE_HOME/roomkit/models`, else
 //! `~/.cache/roomkit/models`.
@@ -14,7 +14,7 @@ mod install;
 
 pub use install::download_local_model;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{
     collections::BTreeMap,
@@ -64,7 +64,7 @@ pub enum LocalModelError {
 }
 
 /// One file of a local model, pinned to its content.
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(try_from = "PinnedFile")]
 pub struct ModelFile {
     url: String,
@@ -97,11 +97,11 @@ impl ModelFile {
         };
         let hex = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
         if !file.url.starts_with("https://") {
-            let message = format!("a model file is downloaded over https only: {}", file.url);
+            let message = String::from("a model file is downloaded over https only");
             return Err(LocalModelError::Invalid(message));
         }
         if matches!(file.name(), "" | "." | "..") || file.name().contains('\\') {
-            let message = format!("the URL names no file: {}", file.url);
+            let message = String::from("the URL names no file");
             return Err(LocalModelError::Invalid(message));
         }
         if file.sha256.len() != 64 || !file.sha256.bytes().all(hex) {
@@ -135,7 +135,7 @@ impl ModelFile {
 }
 
 /// A model that is downloaded once, then runs with no network.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct LocalModel {
     /// The name the model is downloaded and configured by.
     pub name: String,
@@ -179,9 +179,8 @@ struct Catalogue {
 static LOCAL_MODELS: LazyLock<Result<Vec<LocalModel>, String>> = LazyLock::new(|| {
     let mut models = Vec::new();
     for catalogue in [
-        // Generated from RoomKit's Python.
         include_str!("../catalog/models.json"),
-        // Models only the Rust providers run, kept by hand.
+        // Additional engines can use the same cache from either language.
         include_str!("../catalog/native.json"),
     ] {
         let catalogue: Catalogue = serde_json::from_str(catalogue)

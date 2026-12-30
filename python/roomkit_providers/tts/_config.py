@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Any, Self
 
-from roomkit.local_models import FromLocalModel
+from roomkit_providers.local_models import FromLocalModel
 
 from ..llm._config import Config
 

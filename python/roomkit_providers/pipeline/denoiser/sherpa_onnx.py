@@ -32,10 +32,10 @@ import threading
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from roomkit.local_models import SHERPA_ONNX_DENOISER, FromLocalModel
 from roomkit.voice import AudioFrame
 from roomkit.voice.pipeline.denoiser import DenoiserProvider
 
+from roomkit_providers.local_models import SHERPA_ONNX_DENOISER, FromLocalModel
 from roomkit_providers.pipeline.denoiser._onnx_metadata import read_onnx_metadata
 
 if TYPE_CHECKING:

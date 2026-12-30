@@ -107,8 +107,10 @@ async fn fetch(
     sha256: &str,
     dest: &Path,
 ) -> Result<(), LocalModelError> {
-    tracing::info!(url, "downloading a model file");
-    let step = format!("cannot download {url}");
+    // Custom sources can have signatures on the initial URL too.
+    let name = dest.file_name().unwrap_or_default().to_string_lossy();
+    tracing::info!(%name, "downloading a model file");
+    let step = format!("cannot download {name}");
     // The error of a redirect would name the storage's signed URL.
     let unfetched = |error: reqwest::Error| failed(&step, &error.without_url());
     let unwritten = |error: std::io::Error| failed(&step, &error);
@@ -127,7 +129,7 @@ async fn fetch(
         return Ok(());
     }
     Err(LocalModelError::Download(format!(
-        "{url}: SHA-256 {actual} does not match the pinned {sha256}; refusing to install it"
+        "{name}: SHA-256 {actual} does not match the pinned {sha256}; refusing to install it"
     )))
 }
 

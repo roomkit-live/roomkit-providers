@@ -13,9 +13,9 @@ from collections import deque
 from dataclasses import dataclass, field, fields, replace
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from roomkit.local_models import SHERPA_ONNX_VAD, FromLocalModel
 from roomkit.voice.pipeline.vad import VADEvent, VADEventType, VADProvider
 
+from roomkit_providers.local_models import SHERPA_ONNX_VAD, FromLocalModel
 from roomkit_providers.pipeline._pcm import pcm16_energy
 
 if TYPE_CHECKING:

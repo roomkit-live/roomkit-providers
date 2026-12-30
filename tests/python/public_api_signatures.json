@@ -1007,6 +1007,40 @@
     "start": ["def"],
     "stop": ["def"]
   },
+  "roomkit_providers.local_models.FromLocalModel": {
+    "from_local_model": ["classmethod", "name", "*", "models_dir=None", "**overrides"]
+  },
+  "roomkit_providers.local_models.LocalModel": {
+    "__init__": ["def", "name", "kind", "description", "size_mb", "files", "paths", "settings=<factory>", "voices=()"]
+  },
+  "roomkit_providers.local_models.ModelDownloadError": {},
+  "roomkit_providers.local_models.ModelFile": {
+    "__init__": ["def", "url", "sha256"],
+    "is_archive": ["property"],
+    "name": ["property"]
+  },
+  "roomkit_providers.local_models.ModelNotDownloadedError": {},
+  "roomkit_providers.local_models.default_models_dir": {
+    "__call__": ["def"]
+  },
+  "roomkit_providers.local_models.download_local_model": {
+    "__call__": ["def", "model", "models_dir=None"]
+  },
+  "roomkit_providers.local_models.find_local_model": {
+    "__call__": ["def", "name", "*", "kind=None"]
+  },
+  "roomkit_providers.local_models.is_downloaded": {
+    "__call__": ["def", "model", "models_dir=None"]
+  },
+  "roomkit_providers.local_models.list_local_models": {
+    "__call__": ["def", "kind=None"]
+  },
+  "roomkit_providers.local_models.local_model_config": {
+    "__call__": ["def", "name", "*", "kind", "models_dir=None"]
+  },
+  "roomkit_providers.local_models.local_model_dir": {
+    "__call__": ["def", "model", "models_dir=None"]
+  },
   "roomkit_providers.media.VideoGenerationProvider": {
     "create": ["async def", "request"],
     "download": ["async def", "id"],
@@ -1109,8 +1143,9 @@
     "reset": ["def", "stream"]
   },
   "roomkit_providers.pipeline.denoiser.SherpaOnnxDenoiserConfig": {
-    "__bases__": ["bases", "roomkit.local_models._config.FromLocalModel"],
-    "__init__": ["def", "model=''", "num_threads=1", "provider='cpu'", "context_frames=3", "silence_threshold=0.005", "model_type='gtcrn'"]
+    "__bases__": ["bases", "roomkit_providers.local_models.FromLocalModel"],
+    "__init__": ["def", "model=''", "num_threads=1", "provider='cpu'", "context_frames=3", "silence_threshold=0.005", "model_type='gtcrn'"],
+    "from_local_model": ["classmethod", "name", "*", "models_dir=None", "**overrides"]
   },
   "roomkit_providers.pipeline.denoiser.SherpaOnnxDenoiserProvider": {
     "__bases__": ["bases", "roomkit.voice.pipeline.denoiser.base.DenoiserProvider"],
@@ -1146,8 +1181,9 @@
     "reset": ["def", "stream"]
   },
   "roomkit_providers.pipeline.turn.SmartTurnConfig": {
-    "__bases__": ["bases", "roomkit.local_models._config.FromLocalModel"],
-    "__init__": ["def", "model_path", "threshold=0.5", "num_threads=1", "provider='cpu'", "fallback_on_no_audio=True", "max_consecutive_failures=3"]
+    "__bases__": ["bases", "roomkit_providers.local_models.FromLocalModel"],
+    "__init__": ["def", "model_path", "threshold=0.5", "num_threads=1", "provider='cpu'", "fallback_on_no_audio=True", "max_consecutive_failures=3"],
+    "from_local_model": ["classmethod", "name", "*", "models_dir=None", "**overrides"]
   },
   "roomkit_providers.pipeline.turn.SmartTurnDetector": {
     "__bases__": ["bases", "roomkit.voice.pipeline.turn.base.TurnDetector"],
@@ -1158,8 +1194,9 @@
     "warmup": ["def"]
   },
   "roomkit_providers.pipeline.vad.SherpaOnnxVADConfig": {
-    "__bases__": ["bases", "roomkit.local_models._config.FromLocalModel"],
-    "__init__": ["def", "model=''", "model_type='ten'", "threshold=0.35", "silence_threshold_ms=500", "min_speech_duration_ms=250", "speech_pad_ms=1000", "max_speech_duration=20.0", "energy_silence_rms=20.0", "sherpa_min_silence_duration=0.05", "sherpa_min_speech_duration=0.1", "sample_rate=16000", "num_threads=1", "provider='cpu'"]
+    "__bases__": ["bases", "roomkit_providers.local_models.FromLocalModel"],
+    "__init__": ["def", "model=''", "model_type='ten'", "threshold=0.35", "silence_threshold_ms=500", "min_speech_duration_ms=250", "speech_pad_ms=1000", "max_speech_duration=20.0", "energy_silence_rms=20.0", "sherpa_min_silence_duration=0.05", "sherpa_min_speech_duration=0.1", "sample_rate=16000", "num_threads=1", "provider='cpu'"],
+    "from_local_model": ["classmethod", "name", "*", "models_dir=None", "**overrides"]
   },
   "roomkit_providers.pipeline.vad.SherpaOnnxVADProvider": {
     "__bases__": ["bases", "roomkit.voice.pipeline.vad.base.VADProvider"],
@@ -2246,8 +2283,9 @@
     "warmup": ["async def"]
   },
   "roomkit_providers.stt.sherpa_onnx.SherpaOnnxSTTConfig": {
-    "__bases__": ["bases", "pydantic.main.BaseModel", "roomkit.local_models._config.FromLocalModel"],
+    "__bases__": ["bases", "pydantic.main.BaseModel", "roomkit_providers.local_models.FromLocalModel"],
     "__init__": ["def", "*", "mode='transducer'", "tokens=''", "encoder=''", "decoder=''", "joiner=''", "model_type=''", "conv_frontend=''", "tokenizer=''", "language='en'", "stream_language=''", "task='transcribe'", "sample_rate=16000", "num_threads=2", "provider='cpu'", "enable_endpoint_detection=True", "rule1_min_trailing_silence=2.4", "rule2_min_trailing_silence=1.2", "rule3_min_utterance_length=20.0", "tail_padding_s=0.66"],
+    "from_local_model": ["classmethod", "name", "*", "models_dir=None", "**overrides"],
     "model_post_init": ["def", "context", "/"],
     "supported_languages": ["classmethod"]
   },
@@ -2766,7 +2804,7 @@
     "warmup": ["async def"]
   },
   "roomkit_providers.tts.sherpa_onnx.SherpaOnnxTTSConfig": {
-    "__bases__": ["bases", "pydantic.main.BaseModel", "roomkit.local_models._config.FromLocalModel"],
+    "__bases__": ["bases", "pydantic.main.BaseModel", "roomkit_providers.local_models.FromLocalModel"],
     "__init__": ["def", "*", "model=''", "tokens=''", "data_dir=''", "lexicon=''", "speaker_id=0", "speed=1.0", "sample_rate=22050", "num_threads=2", "provider='cpu'", "model_type='vits'", "voices=''", "lang=''", "voice_names=()"],
     "from_local_model": ["classmethod", "name", "*", "voice=None", "models_dir=None", "**overrides"],
     "model_post_init": ["def", "context", "/"],

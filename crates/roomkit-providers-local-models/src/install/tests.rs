@@ -48,8 +48,13 @@ async fn a_file_is_kept_only_if_it_is_the_pinned_one() {
     );
 
     let (http, url) = serving("404 Not Found", Vec::new()).await;
-    let missing = fetch(&http, &url, &sha256(b""), &dest).await.unwrap_err();
+    let signed = format!("{url}?ticket=private-value");
+    let missing = fetch(&http, &signed, &sha256(b""), &dest)
+        .await
+        .unwrap_err();
     assert!(missing.to_string().contains("404"), "{missing}");
+    assert!(missing.to_string().contains("model.onnx"));
+    assert!(!missing.to_string().contains("private-value"));
 }
 
 #[tokio::test]

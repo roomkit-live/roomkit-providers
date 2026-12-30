@@ -6,8 +6,8 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from roomkit.local_models import ModelNotDownloadedError
 from roomkit.voice import AudioFrame
+from roomkit_providers.local_models import ModelNotDownloadedError
 from roomkit_providers.pipeline.wake import SherpaOnnxWakeWordConfig, SherpaOnnxWakeWordDetector
 from roomkit_providers.pipeline.wake.sherpa_onnx import _spellings
 

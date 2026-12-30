@@ -4,6 +4,14 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+### Shared local models
+
+- Python's [local model helpers](guide/python.md#local-model-files) and CLI
+  now live in `roomkit_providers.local_models`. The catalogue and installer
+  come from Rust. Sherpa-ONNX, Smart Turn and wake phrase configurations
+  resolve cached files without importing the SDK's old registry. Existing
+  downloads, named voices and custom Python model archives continue to work.
+
 ### Wake phrases for commercial use
 
 - `TinyAsrWakeWordDetector` waits for French phrases chosen at run time, in Rust
