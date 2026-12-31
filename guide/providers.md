@@ -180,22 +180,32 @@ crate find and download the weights: see [local model files](python.md#local-mod
 
 ## Voice and conference transports
 
+Choose the call transport independently of the speech model. The SIP extra
+includes RTP. Use standalone RTP when a gateway already handles signaling.
+The Rust Twilio and Buzz crates handle messaging.
+
 | Transport | Python | Rust crate |
 | --- | --- | --- |
 | [Microphone and speakers](python.md#local-microphone-and-speakers), extra `local-audio` | `local_audio.LocalAudioBackend` | [`local-audio`](../crates/roomkit-providers-local-audio/README.md) |
-| [Browser calls](python.md#browser-calls), extra `fastrtc` | `voice.FastRTCVoiceBackend` | [`webrtc`](../crates/roomkit-providers-webrtc/README.md) |
+| [WebRTC calls](python.md#browser-calls), extra `fastrtc` | `voice.FastRTCVoiceBackend`, `voice.FastRTCVideoBackend`, `voice.FastRTCRealtimeTransport` | [`webrtc`](../crates/roomkit-providers-webrtc/README.md) |
 | [WebSocket audio](python.md#voice-transports), extra `websocket` | `voice.WebSocketRealtimeTransport` | [`websocket`](../crates/roomkit-providers-websocket/README.md) |
-| [SIP and RTP calls](python.md#voice-transports), extras `sip` and `rtp` | `voice.SIPVoiceBackend`, `voice.RTPVoiceBackend` | Python only |
+| [SIP calls](python.md#check-a-sip-call-locally), extra `sip` | `voice.SIPVoiceBackend`, `voice.SIPVideoBackend`, `voice.SIPRealtimeTransport` | Python only |
+| [Standalone RTP](python.md#voice-transports), extra `rtp` | `voice.RTPVoiceBackend`, `voice.RTPVideoBackend` | Python only |
 | [Twilio Media Streams](python.md#voice-transports) | `voice.TwilioWebSocketBackend` | Python only |
 | [WebTransport](python.md#voice-transports), extra `webtransport` | `voice.WebTransportBackend` | Python only |
+| [Buzz huddles](python.md#voice-transports), extra `buzz` | `voice.BuzzHuddleBackend` | Python only |
 | [LiveKit conferences](python.md#conferences-and-event-sources), extra `livekit` | `conference.LiveKitConferenceBackend` | [`livekit`](../crates/roomkit-providers-livekit/README.md) |
 
 ## Video
 
+The Rust WebRTC backend receives [screen shares from a browser](../crates/roomkit-providers-webrtc/README.md#screen-sharing).
+Local screen capture reads the host's display.
+
 | Task | Python | Rust crate |
 | --- | --- | --- |
-| [Webcam and screen capture](python.md#continuous-video-capture) | `video.LocalVideoBackend`, `video.ScreenCaptureBackend` | [`local-video`](../crates/roomkit-providers-local-video/README.md) |
-| [Video from a browser](python.md#browser-video) | `video.WebSocketVideoBackend` | [`webrtc`](../crates/roomkit-providers-webrtc/README.md#video) |
+| [Webcam](python.md#continuous-video-capture), extra `local-video` | `video.LocalVideoBackend` | [`local-video`](../crates/roomkit-providers-local-video/README.md) |
+| [Local screen capture](python.md#continuous-video-capture), extra `screen-capture` | `video.ScreenCaptureBackend` | Python only |
+| [WebSocket video](python.md#browser-video), extra `websocket-video` | `video.WebSocketVideoBackend` | Python only |
 | [Codecs and recording](python.md#video-codecs-and-recording) | `video.PyAVMediaRecorder`, `video.OpenCVVideoRecorder` | [`ffmpeg`](../crates/roomkit-providers-ffmpeg/README.md) |
 | [Overlays and subtitles](python.md#video-filters-and-subtitles) | `video.TextOverlayRenderer`, `video.subtitle_overlay` | [`overlay`](../crates/roomkit-providers-overlay/README.md) |
 | [Object detection](python.md#video-filters-and-subtitles) | `video.YOLODetectorFilter` | [`object-detection`](../crates/roomkit-providers-object-detection/README.md) |
