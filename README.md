@@ -845,15 +845,6 @@ The generic HTTP webhook provider (`WebhookHttp`): a room's message posted as JS
 | `scripts/generate_python_outside_text.py` | Writes what RoomKit's Python `fence` and `identifier` make of a table of texts and names, which the contract's tests compare with |
 | `scripts/unicode_notice.py` | The notice of the Unicode License V3, which the scripts that read Python's Unicode data write as their crate's `LICENSE-UNICODE` |
 
-## Try a local interruptible voice conversation
-
-The experimental [French voice agent](poc/duplex-kv/README.md) combines Cohere Transcribe 2,
-a local GGUF model through duplex.cpp, and Phonon. It keeps listening while
-speaking and trims an interrupted answer to the last confirmed word. The provider uses
-`DuplexTurn` and `DuplexPlayback` from the SDK when available. A compatibility
-module supports older SDKs back to RoomKit 0.123. The guide describes the macOS setup, the optional word aligner, and the two
-replays that run without opening real audio devices.
-
 ## Try a Fish Audio Realtime voice conversation
 
 Set `FISH_API_KEY` on the server and run the browser example with `realtime-1-mini`.
