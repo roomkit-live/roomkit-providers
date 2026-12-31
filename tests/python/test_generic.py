@@ -160,6 +160,8 @@ SHARED_MODULES = {
     "python/roomkit_providers/telegram/_provider.py",
     "python/roomkit_providers/teams/__init__.py",
     "python/roomkit_providers/teams/_config.py",
+    "python/roomkit_providers/teams/_conversation_store.py",
+    "python/roomkit_providers/teams/_models.py",
     "python/roomkit_providers/teams/_provider.py",
     "python/roomkit_providers/http/__init__.py",
     "python/roomkit_providers/http/_config.py",

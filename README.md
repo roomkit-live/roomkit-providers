@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.32.0
+python -m pip install roomkit-providers==0.33.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -229,7 +229,10 @@ The Teams provider (RFC Appendix A.6) is in Rust and in Python:
 `BotFrameworkTeamsProvider`, without botbuilder, beside the readers of an
 activity (`parse_teams_webhook`, `parse_teams_activity`, `is_bot_added`,
 `parse_teams_reactions`). The bot's token is roomkit-auth's Microsoft Entra
-identity; the conversation store stays RoomKit's, in Python. It edits and
+identity. Import `TeamsMember`, `ConversationReferenceStore` and
+`InMemoryConversationReferenceStore` from `roomkit_providers.teams`.
+The bot keeps references in memory by default. Pass an application store
+with `conversation_store=` to retain them across restarts. The bot edits and
 deletes an activity it sent by the id Teams gave it (`updateActivity`,
 `deleteActivity`), so a Teams channel on it declares edits and deletes. In
 Rust, `BotFrameworkTeams` is the core's `TeamsProvider`, the provider of its

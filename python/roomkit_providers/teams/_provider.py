@@ -1,7 +1,7 @@
 """A RoomKit Teams provider over any Teams provider of the contract (RFC
 Appendix A.6), and the makers of a vendor's readers of an activity.
 
-The provider keeps the conversations it can send to in RoomKit's
+The provider keeps the conversations it can send to in a
 ``ConversationReferenceStore``, here in Python: the host's own, or an
 in-memory one. What reaches the vendor is the native provider's, asked
 without a store: the reference of an activity, a send to a reference, a
@@ -28,11 +28,6 @@ from roomkit.models import (
     RoomEvent,
     TextContent,
 )
-from roomkit.providers.teams import (
-    ConversationReferenceStore,
-    InMemoryConversationReferenceStore,
-    TeamsMember,
-)
 from roomkit.providers.teams import TeamsProvider as RoomKitTeamsProvider
 from roomkit.telemetry import NoopTelemetryProvider
 
@@ -41,6 +36,8 @@ from .._delivery_event import delivery_event
 from .._event_text import extract_event_text
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
+from ._conversation_store import ConversationReferenceStore, InMemoryConversationReferenceStore
+from ._models import TeamsMember
 
 
 class Provider[C: BaseModel](RoomKitTeamsProvider):
@@ -90,7 +87,9 @@ class Provider[C: BaseModel](RoomKitTeamsProvider):
         self._name = native.name
         self._changes_by_provider_message_id = native.changes_by_provider_message_id
         self._conversation_store: ConversationReferenceStore | None = (
-            conversation_store or InMemoryConversationReferenceStore()
+            conversation_store
+            if conversation_store is not None
+            else InMemoryConversationReferenceStore()
         )
 
     @property

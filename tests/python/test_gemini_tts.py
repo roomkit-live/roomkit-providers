@@ -4,16 +4,17 @@ import base64
 import io
 import json
 import struct
+import sys
 import tempfile
 import unittest
 import wave
 from pathlib import Path
+from unittest.mock import patch
 
 import test_remote_tts
+from roomkit import DialogueTurn, VoiceConsentError
 from roomkit.models import AudioContent
 from roomkit.providers.ai import ProviderError
-from roomkit.voice.tts.library import VoiceConsentError
-from roomkit.voice.voices import DialogueTurn
 from roomkit_providers.tts.gemini import GEMINI_TTS_MODELS, GeminiTTSConfig, GeminiTTSProvider
 from roomkit_providers.tts.gemini_library import (
     CONSENT_STATEMENTS,
@@ -232,7 +233,11 @@ class Gemini(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(payload["store"])
         for kind in ("source_audio", "consent_audio"):
             self.assertEqual(payload["voice"]["replicated"][kind]["data"], encoded(wav()))
-        with self.assertRaises(VoiceConsentError):
+        # The SDK may provide the public exception without the old implementation module.
+        with (
+            patch.dict(sys.modules, {"roomkit.voice.tts.library": None}),
+            self.assertRaises(VoiceConsentError),
+        ):
             await library.replicate_voice(wav(), wav())
         with self.assertRaises(ProviderError) as err:
             await library.replicate_voice(wav(), wav())

@@ -11,9 +11,13 @@ from typing import Any
 
 from email_replay import _event
 from fake_endpoint import Fake, Whole
-from roomkit.providers.teams import InMemoryConversationReferenceStore
 from roomkit.providers.teams import TeamsConfig as RoomKitTeamsConfig
 from roomkit_providers import _native
+from roomkit_providers.teams import (
+    ConversationReferenceStore,
+    InMemoryConversationReferenceStore,
+    TeamsMember,
+)
 from roomkit_providers.teams.botframework import BotFrameworkTeams, TeamsConfig, parse_teams_webhook
 from sms_replay import secrets_of
 
@@ -55,6 +59,10 @@ class RecordingStore(InMemoryConversationReferenceStore):
         super().__init__()
         self.asked: list[tuple[str, str]] = []
 
+    def __bool__(self) -> bool:
+        # An empty host store can be false until the first activity arrives.
+        return bool(self.asked)
+
     async def save(self, conversation_id: str, reference: dict[str, Any]) -> None:
         self.asked.append(("save", conversation_id))
         await super().save(conversation_id, reference)
@@ -62,6 +70,53 @@ class RecordingStore(InMemoryConversationReferenceStore):
     async def get(self, conversation_id: str) -> dict[str, Any] | None:
         self.asked.append(("get", conversation_id))
         return await super().get(conversation_id)
+
+
+class ConversationStoreTests(unittest.IsolatedAsyncioTestCase):
+    async def test_another_sender_cannot_inherit_the_previous_email(self) -> None:
+        store = InMemoryConversationReferenceStore()
+        await store.save_with_user_info("group", {}, aad_id="one", email="one@example.org")
+        await store.save_with_user_info("group", {}, aad_id="one")
+        self.assertEqual(await store.get_email_by_sender("group", "one"), "one@example.org")
+
+        await store.save_with_user_info("group", {}, aad_id="two")
+        self.assertIsNone(await store.get_email_by_sender("group", "two"))
+        self.assertIsNone(await store.get_by_email("one@example.org"))
+        await store.save_with_user_info("group", {}, aad_id="two", email="two@example.org")
+        self.assertEqual(await store.get_email_by_sender("group", "two"), "two@example.org")
+
+    async def test_default_store_keeps_a_sender_and_updates_the_reference(self) -> None:
+        provider = BotFrameworkTeams(configured())
+        self.addAsyncCleanup(provider.close)
+        store = provider.conversation_store
+        self.assertIsInstance(store, ConversationReferenceStore)
+        self.assertIsInstance(store, InMemoryConversationReferenceStore)
+        self.assertEqual(await store.list_all(), {})
+        self.assertIsNone(await store.get("missing"))
+        await store.save_with_user_info("chat", {"id": "a"}, aad_id="sender")
+        await store.save_with_user_info("chat", {"id": "b"}, email="a@example.org")
+        self.assertIsNone(await store.get_email_by_sender("chat", "someone-else"))
+        self.assertEqual(await store.get_email_by_sender("chat", "sender"), "a@example.org")
+        self.assertEqual(
+            await store.get_by_email("a@example.org"),
+            {"conversation_id": "chat", "reference": {"id": "b"}},
+        )
+        await store.save("second", {"id": "c"})
+        await store.save("second", {"id": "d"})
+        snapshot = await store.list_all()
+        self.assertEqual(snapshot, {"chat": {"id": "b"}, "second": {"id": "d"}})
+        snapshot.clear()
+        self.assertEqual(await store.get("second"), {"id": "d"})
+        await store.delete("chat")
+        await store.delete("chat")
+        self.assertIsNone(await store.get("chat"))
+        self.assertIsNone(await store.get_by_email("a@example.org"))
+        self.assertIsNone(await store.get_email_by_sender("chat", "sender"))
+
+    def test_member_accepts_an_anonymous_meeting_guest(self) -> None:
+        member = TeamsMember("guest", None, "Guest", None, None, "guest")
+        self.assertIsNone(member.aad_object_id)
+        self.assertEqual(member.teams_user_id, "guest")
 
 
 class TheHostsStoreTests(unittest.IsolatedAsyncioTestCase):

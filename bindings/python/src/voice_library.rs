@@ -31,9 +31,7 @@ fn translate(error: ChannelError) -> Failure {
                 roomkit_ai::ProviderErrorOptions::default(),
             ),
             |py, e| {
-                let class = py
-                    .import("roomkit.voice.tts.library")?
-                    .getattr("VoiceConsentError")?;
+                let class = py.import("roomkit")?.getattr("VoiceConsentError")?;
                 Ok(PyErr::from_value(class.call1((e.to_string(),))?))
             },
         );

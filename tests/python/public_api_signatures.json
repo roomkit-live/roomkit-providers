@@ -2390,6 +2390,29 @@
     "__init__": ["def", "*", "start_threshold=0.5", "eager_end_threshold=0.5", "end_threshold=0.33", "min_silence_ms=500", "end_timeout_ms=3000"],
     "aggressive": ["classmethod"]
   },
+  "roomkit_providers.teams.ConversationReferenceStore": {
+    "delete": ["async def", "conversation_id"],
+    "get": ["async def", "conversation_id"],
+    "get_by_email": ["async def", "email"],
+    "get_email_by_sender": ["async def", "conversation_id", "aad_id"],
+    "list_all": ["async def"],
+    "save": ["async def", "conversation_id", "reference"],
+    "save_with_user_info": ["async def", "conversation_id", "reference", "*", "aad_id=None", "email=None", "conversation_type='personal'"]
+  },
+  "roomkit_providers.teams.InMemoryConversationReferenceStore": {
+    "__bases__": ["bases", "roomkit_providers.teams.ConversationReferenceStore"],
+    "__init__": ["def"],
+    "delete": ["async def", "conversation_id"],
+    "get": ["async def", "conversation_id"],
+    "get_by_email": ["async def", "email"],
+    "get_email_by_sender": ["async def", "conversation_id", "aad_id"],
+    "list_all": ["async def"],
+    "save": ["async def", "conversation_id", "reference"],
+    "save_with_user_info": ["async def", "conversation_id", "reference", "*", "aad_id=None", "email=None", "conversation_type='personal'"]
+  },
+  "roomkit_providers.teams.TeamsMember": {
+    "__init__": ["def", "teams_user_id", "aad_object_id", "name", "email", "user_principal_name", "role"]
+  },
   "roomkit_providers.teams.botframework.BotFrameworkTeams": {
     "__bases__": ["bases", "roomkit.providers.teams.base.TeamsProvider"],
     "__init__": ["def", "config", "*", "conversation_store=None"],

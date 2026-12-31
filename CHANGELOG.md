@@ -2,6 +2,16 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## 0.33.0 — 2026-12-31
+
+- Import `TeamsMember`, `ConversationReferenceStore` and
+  `InMemoryConversationReferenceStore` from `roomkit_providers.teams`.
+  An empty application store now receives the first conversation too.
+- The Python and Rust Teams stores clear the cached email when the sender's
+  directory ID changes in a conversation.
+- Gemini raises the public `roomkit.VoiceConsentError` for rejected consent
+  recordings even when the SDK's internal module layout changes.
+
 ## 0.32.0 — 2026-12-30
 
 ### Python messaging and configuration

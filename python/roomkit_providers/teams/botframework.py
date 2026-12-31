@@ -8,8 +8,8 @@
 
 ``BotFrameworkTeams`` is a RoomKit ``TeamsProvider``: it takes the place of
 RoomKit's own ``BotFrameworkTeamsProvider``, without botbuilder. It keeps the
-conversations it can send to in its ``conversation_store``, RoomKit's
-``ConversationReferenceStore``, the host's own or an in-memory one; the
+conversations it can send to in its ``conversation_store``, a
+``roomkit_providers.teams.ConversationReferenceStore``, the host's own or an in-memory one; the
 bot's token and the connector are the native provider's.
 ``parse_teams_webhook``, ``parse_teams_activity``, ``is_bot_added`` and
 ``parse_teams_reactions`` read an activity as RoomKit's functions of the

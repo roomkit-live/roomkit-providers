@@ -56,9 +56,8 @@ pub trait ConversationReferenceStore: Send + Sync {
     /// one's identity.
     fn save<'a>(&'a self, conversation_id: &'a str, reference: Reference) -> StoreFuture<'a, ()>;
 
-    /// Keeps `reference` with the sender's identity. Saving the same
-    /// conversation again keeps its reference and merges the identity: an
-    /// id or an email not given never overwrites one kept.
+    /// Keeps `reference` and merges identity fields for the same sender.
+    /// When the directory id changes, discard the previous sender's email.
     fn save_with_user_info<'a>(
         &'a self,
         conversation_id: &'a str,
@@ -149,8 +148,15 @@ impl ConversationReferenceStore for InMemoryConversationReferenceStore {
             .identities
             .entry(conversation_id.to_owned())
             .or_default();
-        if options.aad_id.is_some() {
-            known.aad_id = options.aad_id;
+        if let Some(id) = options.aad_id {
+            if known
+                .aad_id
+                .as_ref()
+                .is_some_and(|previous| *previous != id)
+            {
+                known.email = None;
+            }
+            known.aad_id = Some(id);
         }
         if options.email.is_some() {
             known.email = options.email;
@@ -247,6 +253,26 @@ mod tests {
         store.delete("b").await.unwrap();
         assert!(store.get("b").await.unwrap().is_none());
         assert_eq!(store.get("a").await.unwrap(), Some(reference("a")));
+    }
+
+    #[tokio::test]
+    async fn another_sender_cannot_inherit_the_previous_email() {
+        let store = InMemoryConversationReferenceStore::new();
+        let save = |id, email| {
+            store.save_with_user_info("group", reference("group"), identity(Some(id), email))
+        };
+        save("one", Some("one@example.org")).await.unwrap();
+        save("one", None).await.unwrap();
+        let first = store.get_email_by_sender("group", "one").await.unwrap();
+        assert_eq!(first.as_deref(), Some("one@example.org"));
+
+        save("two", None).await.unwrap();
+        let second = store.get_email_by_sender("group", "two").await.unwrap();
+        assert_eq!(second, None);
+        assert_eq!(store.get_by_email("one@example.org").await.unwrap(), None);
+        save("two", Some("two@example.org")).await.unwrap();
+        let resolved = store.get_email_by_sender("group", "two").await.unwrap();
+        assert_eq!(resolved.as_deref(), Some("two@example.org"));
     }
 
     // A follow-up activity that lacks the email keeps the one known; an

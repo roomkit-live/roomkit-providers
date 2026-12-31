@@ -8,4 +8,7 @@ activity, as RoomKit's functions of the same names read one.
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from ._conversation_store import ConversationReferenceStore, InMemoryConversationReferenceStore
+from ._models import TeamsMember
+
+__all__ = ["ConversationReferenceStore", "InMemoryConversationReferenceStore", "TeamsMember"]

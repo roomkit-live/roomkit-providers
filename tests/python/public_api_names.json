@@ -542,6 +542,11 @@
     "VoxtralSTTProvider",
     "VoxtralTurnDetection"
   ],
+  "roomkit_providers.teams": [
+    "ConversationReferenceStore",
+    "InMemoryConversationReferenceStore",
+    "TeamsMember"
+  ],
   "roomkit_providers.teams.botframework": [
     "BotFrameworkTeams",
     "TeamsConfig",
