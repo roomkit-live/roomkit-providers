@@ -22,6 +22,7 @@ Usage::
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import AsyncIterator, Callable
 from typing import Any
@@ -34,11 +35,11 @@ from roomkit.video import (
     VideoSession,
     VideoSessionState,
 )
-from roomkit.voice import VoiceSession, VoiceSessionState
+from roomkit.voice import VoiceSession
 
 from roomkit_providers.voice._annexb import nal_units
 from roomkit_providers.voice._sip import SIPVoiceBackend
-from roomkit_providers.voice._sip_types import SIPSessionState as _SIPSessionState
+from roomkit_providers.voice._sip_calling import _CallSetup
 from roomkit_providers.voice._sip_types import is_usable_rtp_address
 
 logger = logging.getLogger("roomkit.video.sip")
@@ -139,98 +140,45 @@ class SIPVideoBackend(SIPVoiceBackend, AudioVideoBackend):
     # INVITE handling
     # -------------------------------------------------------------------------
 
-    async def _handle_invite(self, call: Any) -> None:
-        """Dispatch: A/V for video offers, parent for audio-only.
-
-        Both branches authorize the INVITE themselves — the A/V branch does
-        not inherit the parent's challenge, so it runs its own.
-        """
-        if call.sdp_offer is not None and call.sdp_offer.video is not None:
-            await self._handle_av_invite(call)
-        else:
-            await super()._handle_invite(call)
-
-    async def _handle_av_invite(self, call: Any) -> None:
-        """Handle an incoming SIP INVITE with audio + video."""
-        # Detect re-INVITE for existing call
-        if call.call_id in self._call_to_session:
-            self._handle_reinvite(call)
+    async def _setup_inbound_call(self, call: Any, session_id: str) -> None:
+        """The voice backend has authorized the INVITE and reserved the session ID."""
+        if call.sdp_offer is None or call.sdp_offer.video is None:
+            await super()._setup_inbound_call(call, session_id)
+            return
+        if len(self._available_ports) < 2:
+            call.reject(503, "Service Unavailable")
             return
 
-        # Same gate as the audio-only path: without it, adding an ``m=video``
-        # line to the offer would skip digest auth and the invite filter.
-        if not await self._authorize_invite(call):
-            return
+        async with self._call_setup(call) as setup:
+            setup.session_id = session_id
+            bind_ip = self._resolve_local_ip(call.source_addr)
+            audio = self._negotiate_inbound_audio(call, setup.rtp_port, bind_ip)
+            if audio is None:
+                return
+            setup.media = audio
+            video = self._negotiate_video(call, session_id, bind_ip, audio.sdp_answer)
+            call.ringing()
+            call.accept(audio.sdp_answer)
+            setup.answered = True
+            try:
+                await audio.start()
+                if video is not None:
+                    await video.start()
+            except Exception:
+                logger.exception("RTP startup failed for A/V call %s", call.call_id)
+                return
+            if self._closing:
+                raise asyncio.CancelledError("SIP backend closed during RTP startup")
 
-        session_id = self._claim_session_id(call)
-        if session_id is None:
-            return
+            self._publish_av_call(call, session_id, setup.rtp_port, audio, video)
+            setup.committed = True
+
+    def _negotiate_video(self, call: Any, session_id: str, bind_ip: str, answer: Any) -> Any:
+        port = self._allocate_rtp_port()
         try:
-            await self._setup_av_call(call, session_id)
-        finally:
-            self._reserved_session_ids.discard(session_id)
-
-    async def _setup_av_call(self, call: Any, session_id: str) -> None:
-        """Negotiate audio + video, answer the INVITE, and register the session."""
-        if call.sdp_offer is None:
-            call.reject(488, "Not Acceptable Here")
-            return
-
-        audio_rtp_port = self._allocate_rtp_port()
-        video_rtp_port = self._allocate_rtp_port()
-        bind_ip = self._resolve_local_ip(call.source_addr)
-        sdp_ip = self._advertised_ip or bind_ip
-
-        # Log what the remote is offering for video
-        video_offer = call.sdp_offer.video
-        if video_offer is not None:
-            codecs_str = ", ".join(
-                f"{c.encoding_name}/{c.clock_rate} (pt={c.payload_type})"
-                for c in getattr(video_offer, "codecs", [])
-            )
-            logger.info(
-                "Video offer from %s: port=%s, codecs=[%s]",
-                call.source_addr,
-                getattr(video_offer, "port", "?"),
-                codecs_str,
-            )
-
-        if (
-            not self._transport_addr_resolved
-            and self._transport is not None
-            and self._transport.local_addr[0] in ("0.0.0.0", "")  # nosec B104
-        ):
-            self._transport.local_addr = (sdp_ip, self._transport.local_addr[1])
-            self._transport_addr_resolved = True
-
-        # Audio negotiation via CallSession
-        try:
-            call_session = self._rtp_bridge.CallSession(
+            video = self._video_bridge.VideoCallSession(
                 local_ip=bind_ip,
-                rtp_port=audio_rtp_port,
-                offer=call.sdp_offer,
-                advertised_ip=self._advertised_ip,
-                supported_codecs=self._supported_codecs,
-                dtmf_payload_type=self._dtmf_payload_type,
-                session_name=self._server_name,
-                jitter_capacity=32,
-                jitter_prefetch=0,
-                skip_audio_gaps=True,
-                symmetric_rtp=self._symmetric_rtp,
-            )
-        except Exception:
-            logger.exception("Audio SDP negotiation failed: call_id=%s", call.call_id)
-            self._release_rtp_port(audio_rtp_port)
-            self._release_rtp_port(video_rtp_port)
-            call.reject(488, "Not Acceptable Here")
-            return
-
-        # Video negotiation via VideoCallSession
-        video_call_session = None
-        try:
-            video_call_session = self._video_bridge.VideoCallSession(
-                local_ip=bind_ip,
-                rtp_port=video_rtp_port,
+                rtp_port=port,
                 offer=call.sdp_offer,
                 advertised_ip=self._advertised_ip,
                 supported_video_codecs=self._supported_video_codecs,
@@ -238,141 +186,48 @@ class SIPVideoBackend(SIPVoiceBackend, AudioVideoBackend):
                 symmetric_rtp=self._symmetric_rtp,
             )
         except Exception:
+            self._release_rtp_port(port)
             logger.warning("Video negotiation failed, audio-only: call_id=%s", call.call_id)
-            self._release_rtp_port(video_rtp_port)
-            video_rtp_port = None
+            return None
 
-        # Build combined SDP answer (mutates audio answer in place,
-        # matching negotiate_av_sdp() behavior)
-        combined = call_session.sdp_answer
+        # Register ownership before accepting the call or awaiting media startup.
+        self._video_rtp_ports[session_id] = port
+        self._video_call_sessions[session_id] = video
+        if video.sdp_answer.video is not None:
+            _place_video_media(answer, video.sdp_answer.video)
+        return video
+
+    async def _rollback_call_setup(self, setup: _CallSetup) -> None:
+        # Close the socket before the parent's cleanup returns its port to the pool.
+        try:
+            if setup.session_id is not None:
+                video = self._video_call_sessions.pop(setup.session_id, None)
+                if video is not None:
+                    with contextlib.suppress(Exception):
+                        await video.close()
+        finally:
+            await super()._rollback_call_setup(setup)
+
+    def _publish_av_call(
+        self,
+        call: Any,
+        session_id: str,
+        audio_rtp_port: int,
+        call_session: Any,
+        video_call_session: Any,
+    ) -> None:
+        state = self._register_inbound_audio(call, session_id, audio_rtp_port, call_session)
+        session = state.session
+        session.metadata["has_video"] = video_call_session is not None
         if video_call_session is not None:
-            video_media = video_call_session.sdp_answer.video
-            if video_media is not None:
-                _place_video_media(combined, video_media)
-            logger.info(
-                "Video negotiated: pt=%d, remote=%s, local=%s:%d",
-                video_call_session.chosen_payload_type,
-                video_call_session.remote_addr,
-                sdp_ip,
-                video_rtp_port,
-            )
-
-        # Accept and start sessions
-        call.ringing()
-        call.accept(combined)
-        await call_session.start()
-        if video_call_session is not None:
-            await video_call_session.start()
-            logger.info(
-                "Video RTP session started: listening on %s:%d for remote %s",
-                sdp_ip,
-                video_rtp_port,
-                video_call_session.remote_addr,
-            )
-
-        # Codec info
-        codec_rate = call_session.codec_sample_rate
-        clock_rate = call_session.clock_rate
-
-        # Routing metadata
-        room_id = call.room_id or call.call_id
-        participant_id = call.session_id or call.caller
-        from_addr = call.invite.from_addr
-
-        session = VoiceSession(
-            id=session_id,
-            room_id=room_id,
-            participant_id=participant_id,
-            channel_id="voice",
-            state=VoiceSessionState.ACTIVE,
-            metadata={
-                "backend": "sip",
-                "call_id": call.call_id,
-                "caller": call.caller,
-                "callee": call.callee,
-                "caller_display_name": from_addr.display_name if from_addr else None,
-                "caller_user": from_addr.uri.user if from_addr else None,
-                "room_id": room_id,
-                "x_headers": call.x_headers,
-                "input_sample_rate": codec_rate,
-                "output_sample_rate": codec_rate,
-                "codec_sample_rate": codec_rate,
-                "has_video": video_call_session is not None,
-            },
-        )
-
-        # Store audio state (parent's structure)
-        state = _SIPSessionState(
-            session=session,
-            call_session=call_session,
-            incoming_call=call,
-            codec_rate=codec_rate,
-            clock_rate=clock_rate,
-            rtp_port=audio_rtp_port,
-        )
-        self._session_states[session.id] = state
-        self._call_to_session[call.call_id] = session.id
-
-        # Wire audio/DTMF callbacks
-        call_session.on_audio = self._make_audio_handler(session)
-        call_session.on_dtmf = self._make_dtmf_handler(session)
-
-        # Store video state
-        if video_call_session is not None:
-            self._video_call_sessions[session.id] = video_call_session
-            self._combined_answers[session.id] = combined
-            self._video_rtp_ports[session.id] = video_rtp_port  # ty: ignore[invalid-assignment]
-            self._frame_sequences[session.id] = 0
-
-            # Determine negotiated video codec name from SDP answer
-            video_codec = "h264"
-            video_answer = video_call_session.sdp_answer.video
-            if video_answer is not None:
-                for c in getattr(video_answer, "codecs", []):
-                    if c.payload_type == video_call_session.chosen_payload_type:
-                        video_codec = c.encoding_name.lower()
-                        break
-
-            video_session = VideoSession(
-                id=session.id,
-                room_id=room_id,
-                participant_id=participant_id,
-                channel_id="voice",
-                state=VideoSessionState.ACTIVE,
-                metadata={
-                    "backend": "sip-av",
-                    "call_id": call.call_id,
-                    "video_codec": video_codec,
-                },
-            )
-            self._video._add(video_session)
-            video_call_session.on_frame = self._make_video_handler(
-                session.id,
-                video_codec,
-            )
-
-        # Handle deferred re-INVITEs
-        pending_call = (
-            self._pending_reinvite_calls.pop(session.id, None) or state.pending_reinvite_call
-        )
-        state.pending_reinvite_call = None
-        if pending_call is not None:
-            pending_call.accept(combined)
-            pending_sdp = getattr(pending_call, "sdp_offer", None) or state.pending_reinvite_sdp
-            if pending_sdp is not None:
-                rtp_addr = pending_sdp.rtp_address
-                if (
-                    rtp_addr is not None
-                    and rtp_addr != call_session.remote_addr
-                    and is_usable_rtp_address(rtp_addr)
-                ):
-                    call_session.update_remote(rtp_addr)
-            state.pending_reinvite_sdp = None
+            self._combined_answers[session.id] = call_session.sdp_answer
+            self._attach_inbound_video(session, video_call_session)
+        self._apply_pending_reinvite(state)
 
         logger.info(
             "SIP A/V call accepted: session=%s, room=%s, video=%s",
             session.id,
-            room_id,
+            session.room_id,
             video_call_session is not None,
         )
 
@@ -381,7 +236,38 @@ class SIPVideoBackend(SIPVoiceBackend, AudioVideoBackend):
         for cb in self._session_ready_callbacks:
             cb(session)
         # The video path is live with the audio: both RTP sessions started.
-        self._video._ready(session.id)
+        if video_call_session is not None:
+            self._video._ready(session.id)
+
+    def _attach_inbound_video(self, session: VoiceSession, video_call_session: Any) -> None:
+        self._frame_sequences[session.id] = 0
+
+        # Determine negotiated video codec name from SDP answer
+        video_codec = "h264"
+        video_answer = video_call_session.sdp_answer.video
+        if video_answer is not None:
+            for c in getattr(video_answer, "codecs", []):
+                if c.payload_type == video_call_session.chosen_payload_type:
+                    video_codec = c.encoding_name.lower()
+                    break
+
+        video_session = VideoSession(
+            id=session.id,
+            room_id=session.room_id,
+            participant_id=session.participant_id,
+            channel_id="voice",
+            state=VideoSessionState.ACTIVE,
+            metadata={
+                "backend": "sip-av",
+                "call_id": session.metadata["call_id"],
+                "video_codec": video_codec,
+            },
+        )
+        self._video._add(video_session)
+        video_call_session.on_frame = self._make_video_handler(
+            session.id,
+            video_codec,
+        )
 
     # -------------------------------------------------------------------------
     # re-INVITE override

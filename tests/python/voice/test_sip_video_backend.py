@@ -153,6 +153,80 @@ def backend(mock_aiosipua, mock_rtp_bridge, mock_video_bridge):
         )
 
 
+class TestCallSetup:
+    async def test_no_port_refuses_audio(self, backend, audio_only_offer):
+        backend._available_ports.clear()
+        call = _FakeCall(sdp_offer=audio_only_offer)
+        await backend._handle_invite(call)
+        assert call._rejected == (503, "Service Unavailable")
+        assert not backend._reserved_session_ids
+
+    async def test_not_enough_ports_keeps_the_last_port_for_audio(
+        self, backend, av_offer, audio_only_offer
+    ):
+        backend._available_ports = {10000}
+        call = _FakeCall(sdp_offer=av_offer)
+        await backend._handle_invite(call)
+
+        assert call._rejected == (503, "Service Unavailable")
+        assert backend._available_ports == {10000}
+        assert not backend._allocated_ports
+        assert not backend._reserved_session_ids
+
+        audio_call = _FakeCall(sdp_offer=audio_only_offer)
+        await backend._handle_invite(audio_call)
+        assert backend.get_session("session-1") is not None
+        await backend.close()
+        assert backend._available_ports == {10000}
+
+    async def test_video_uses_configured_audio_playout(self, backend, av_offer, mock_rtp_bridge):
+        backend._jitter_capacity = 64
+        backend._playout = True
+        await backend._handle_invite(_FakeCall(sdp_offer=av_offer))
+        options = mock_rtp_bridge.CallSession.call_args.kwargs
+        assert options["jitter_capacity"] == 64
+        assert options["playout"] is True
+        await backend.close()
+
+    @pytest.mark.parametrize("failure", ["audio", "video", "cancel"])
+    async def test_failed_media_start_releases_both_legs(
+        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer, failure
+    ):
+        audio = mock_rtp_bridge.CallSession.return_value
+        video = mock_video_bridge.VideoCallSession.return_value
+        backend._uac = MagicMock()
+        ready = MagicMock()
+        backend.on_session_ready(ready)
+        call = _FakeCall(sdp_offer=av_offer)
+        original_ports = backend._available_ports.copy()
+        if failure == "cancel":
+            video.start.side_effect = asyncio.CancelledError()
+            with pytest.raises(asyncio.CancelledError):
+                await backend._handle_invite(call)
+        else:
+            media = audio if failure == "audio" else video
+            media.start.side_effect = OSError("cannot bind")
+            await backend._handle_invite(call)
+
+        ready.assert_not_called()
+        backend._uac.send_bye.assert_called_once_with(call.dialog, call.source_addr)
+        audio.close.assert_awaited_once()
+        video.close.assert_awaited_once()
+        assert not backend._allocated_ports
+        assert backend._available_ports == original_ports
+        assert not backend._reserved_session_ids
+        assert not backend._video_call_sessions
+        assert not backend._video_rtp_ports
+        assert not backend.list_sessions("room-1")
+
+    async def test_stopped_backend_does_not_publish_call(self, backend, av_offer):
+        backend._closing = True
+        call = _FakeCall(sdp_offer=av_offer)
+        await backend._handle_invite(call)
+        assert call._rejected == (503, "Service Unavailable")
+        assert not backend._allocated_ports
+
+
 class TestSIPVideoBackendInbound:
     async def test_av_invite_creates_both_sessions(
         self, backend, mock_rtp_bridge, mock_video_bridge, av_offer

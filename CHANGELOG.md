@@ -4,6 +4,14 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+### SIP and RTP calls
+
+- SIP audio and video calls now share admission and audio settings. Calls
+  without enough RTP ports receive 503. A failed or cancelled media startup
+  releases both ports and ends an already answered call.
+- Each DTMF key press now has its own timestamp per call. An RTP peer can
+  receive a sequence such as `11#` even before the first audio packet.
+
 ### Qwen Audio 4
 
 - **Qwen Audio Live now runs `qwen-audio-4-live` by default.** Set

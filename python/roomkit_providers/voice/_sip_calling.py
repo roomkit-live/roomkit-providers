@@ -378,54 +378,141 @@ class SIPCallingMixin:
         self._reserved_session_ids.add(session_id)
         return session_id
 
+    def _negotiate_inbound_audio(self, call: Any, rtp_port: int, bind_ip: str) -> Any:
+        """Apply the same audio options to voice-only and combined calls."""
+        sdp_ip = self._advertised_ip or bind_ip
+
+        # Resolve transport address once so SIP Contact headers use a
+        # routable IP instead of 0.0.0.0.  Without this, the remote
+        # party (PBX) cannot route BYE back to us and sessions linger.
+        if (
+            not self._transport_addr_resolved
+            and self._transport is not None
+            and self._transport.local_addr[0] in ("0.0.0.0", "")  # nosec B104
+        ):
+            self._transport.local_addr = (sdp_ip, self._transport.local_addr[1])
+            self._transport_addr_resolved = True
+
+        try:
+            return self._rtp_bridge.CallSession(
+                local_ip=bind_ip,
+                rtp_port=rtp_port,
+                offer=call.sdp_offer,
+                advertised_ip=self._advertised_ip,
+                supported_codecs=self._supported_codecs,
+                dtmf_payload_type=self._dtmf_payload_type,
+                session_name=self._server_name,
+                jitter_capacity=self._jitter_capacity,
+                jitter_prefetch=self._jitter_prefetch,
+                skip_audio_gaps=self._skip_audio_gaps,
+                plc=self._plc,
+                cn=self._cn,
+                cn_payload_type=self._cn_payload_type,
+                playout=self._playout,
+                playout_max_delay_ms=self._playout_max_delay_ms,
+                duplicate_tx=self._duplicate_tx,
+                symmetric_rtp=self._symmetric_rtp,
+            )
+        except Exception:
+            logger.exception("SDP negotiation failed for call %s", call.call_id)
+            call.reject(488, "Not Acceptable Here")
+            return None
+
+    def _register_inbound_audio(
+        self, call: Any, session_id: str, rtp_port: int, call_session: Any
+    ) -> SIPSessionState:
+        # Store per-session codec info for sample rate awareness
+        codec_rate = call_session.codec_sample_rate  # 16000 for G.722, 8000 for G.711
+        clock_rate = call_session.clock_rate  # 8000 for both (G.722 RFC 3551 quirk)
+
+        # Extract routing metadata from X-headers
+        room_id = call.room_id or call.call_id
+        participant_id = call.session_id or call.caller
+
+        # Extract display name and user from SIP From header
+        from_addr = call.invite.from_addr
+        caller_display_name = from_addr.display_name if from_addr else None
+        caller_user = from_addr.uri.user if from_addr else None
+
+        session = VoiceSession(
+            id=session_id,
+            room_id=room_id,
+            participant_id=participant_id,
+            channel_id="voice",
+            state=VoiceSessionState.ACTIVE,
+            metadata={
+                "backend": "sip",
+                "call_id": call.call_id,
+                "caller": call.caller,
+                "callee": call.callee,
+                "caller_display_name": caller_display_name,
+                "caller_user": caller_user,
+                "room_id": room_id,
+                "x_headers": call.x_headers,
+                "input_sample_rate": codec_rate,
+                "output_sample_rate": codec_rate,
+                "codec_sample_rate": codec_rate,
+            },
+        )
+
+        # Store consolidated session state
+        state = SIPSessionState(
+            session=session,
+            call_session=call_session,
+            incoming_call=call,
+            codec_rate=codec_rate,
+            clock_rate=clock_rate,
+            rtp_port=rtp_port,
+        )
+        self._session_states[session.id] = state
+        self._call_to_session[call.call_id] = session.id
+
+        # Wire audio callback (after state is stored so handlers can access it)
+        call_session.on_audio = self._make_audio_handler(session)
+        call_session.on_dtmf = self._make_dtmf_handler(session)
+        return state
+
+    def _apply_pending_reinvite(self, state: SIPSessionState) -> None:
+        """Apply an offer queued during startup against the negotiated answer."""
+        session_id = state.session.id
+        pending = self._pending_reinvite_calls.pop(session_id, None) or state.pending_reinvite_call
+        state.pending_reinvite_call = None
+        if pending is None:
+            return
+        media = state.call_session
+        pending.accept(media.sdp_answer)
+        offer = getattr(pending, "sdp_offer", None)
+        if offer is None:
+            offer = state.pending_reinvite_sdp
+        state.pending_reinvite_sdp = None
+        if offer is None or offer.rtp_address in (None, media.remote_addr):
+            return
+        if is_usable_rtp_address(offer.rtp_address):
+            media.update_remote(offer.rtp_address)
+        else:
+            logger.warning(
+                "Queued re-INVITE proposed unusable RTP target %s (session=%s) — ignored",
+                offer.rtp_address,
+                session_id,
+            )
+
     async def _setup_inbound_call(self, call: Any, session_id: str) -> None:
         """Negotiate media, answer the INVITE, and register the session."""
         if call.sdp_offer is None:
             call.reject(488, "Not Acceptable Here")
             return
 
+        if not self._available_ports:
+            call.reject(503, "Service Unavailable")
+            return
+
         async with self._call_setup(call) as setup:
             rtp_port = setup.rtp_port
             setup.session_id = session_id
             bind_ip = self._resolve_local_ip(call.source_addr)
-            sdp_ip = self._advertised_ip or bind_ip
-
-            # Resolve transport address once so SIP Contact headers use a
-            # routable IP instead of 0.0.0.0.  Without this, the remote
-            # party (PBX) cannot route BYE back to us and sessions linger.
-            if (
-                not self._transport_addr_resolved
-                and self._transport is not None
-                and self._transport.local_addr[0] in ("0.0.0.0", "")  # nosec B104
-            ):
-                self._transport.local_addr = (sdp_ip, self._transport.local_addr[1])
-                self._transport_addr_resolved = True
-
-            try:
-                call_session = self._rtp_bridge.CallSession(
-                    local_ip=bind_ip,
-                    rtp_port=rtp_port,
-                    offer=call.sdp_offer,
-                    advertised_ip=self._advertised_ip,
-                    supported_codecs=self._supported_codecs,
-                    dtmf_payload_type=self._dtmf_payload_type,
-                    session_name=self._server_name,
-                    jitter_capacity=self._jitter_capacity,
-                    jitter_prefetch=self._jitter_prefetch,
-                    skip_audio_gaps=self._skip_audio_gaps,
-                    plc=self._plc,
-                    cn=self._cn,
-                    cn_payload_type=self._cn_payload_type,
-                    playout=self._playout,
-                    playout_max_delay_ms=self._playout_max_delay_ms,
-                    duplicate_tx=self._duplicate_tx,
-                    symmetric_rtp=self._symmetric_rtp,
-                )
-            except Exception:
-                logger.exception("SDP negotiation failed for call %s", call.call_id)
-                call.reject(488, "Not Acceptable Here")
+            call_session = self._negotiate_inbound_audio(call, rtp_port, bind_ip)
+            if call_session is None:
                 return
-
             setup.media = call_session
             call.ringing()
             call.accept(call_session.sdp_answer)
@@ -442,84 +529,12 @@ class SIPCallingMixin:
             if self._closing:
                 raise asyncio.CancelledError("SIP backend closed during RTP startup")
 
-            # Store per-session codec info for sample rate awareness
-            codec_rate = call_session.codec_sample_rate  # 16000 for G.722, 8000 for G.711
-            clock_rate = call_session.clock_rate  # 8000 for both (G.722 RFC 3551 quirk)
-
-            # Extract routing metadata from X-headers
-            room_id = call.room_id or call.call_id
-            participant_id = call.session_id or call.caller
-
-            # Extract display name and user from SIP From header
-            from_addr = call.invite.from_addr
-            caller_display_name = from_addr.display_name if from_addr else None
-            caller_user = from_addr.uri.user if from_addr else None
-
-            session = VoiceSession(
-                id=session_id,
-                room_id=room_id,
-                participant_id=participant_id,
-                channel_id="voice",
-                state=VoiceSessionState.ACTIVE,
-                metadata={
-                    "backend": "sip",
-                    "call_id": call.call_id,
-                    "caller": call.caller,
-                    "callee": call.callee,
-                    "caller_display_name": caller_display_name,
-                    "caller_user": caller_user,
-                    "room_id": room_id,
-                    "x_headers": call.x_headers,
-                    "input_sample_rate": codec_rate,
-                    "output_sample_rate": codec_rate,
-                    "codec_sample_rate": codec_rate,
-                },
-            )
-
-            # Store consolidated session state
-            state = SIPSessionState(
-                session=session,
-                call_session=call_session,
-                incoming_call=call,
-                codec_rate=codec_rate,
-                clock_rate=clock_rate,
-                rtp_port=rtp_port,
-            )
-            self._session_states[session.id] = state
-            self._call_to_session[call.call_id] = session.id
-
-            # Wire audio callback (after state is stored so handlers can access it)
-            call_session.on_audio = self._make_audio_handler(session)
-            call_session.on_dtmf = self._make_dtmf_handler(session)
-
-            # Apply any re-INVITE that arrived before session state was ready
-            _pending_call = (
-                self._pending_reinvite_calls.pop(session.id, None) or state.pending_reinvite_call
-            )
-            state.pending_reinvite_call = None
-            if _pending_call is not None:
-                _pending_call.accept(call_session.sdp_answer)
-                _pending_sdp = getattr(_pending_call, "sdp_offer", None)
-                if _pending_sdp is None:
-                    _pending_sdp = state.pending_reinvite_sdp
-                if _pending_sdp is not None:
-                    rtp_addr = _pending_sdp.rtp_address
-                    if rtp_addr is not None and rtp_addr != call_session.remote_addr:
-                        if is_usable_rtp_address(rtp_addr):
-                            call_session.update_remote(rtp_addr)
-                        else:
-                            # A re-INVITE parked before the session existed still
-                            # gets its address checked — this path applies it at
-                            # the moment media starts, so an unchecked one would
-                            # redirect the call from its first packet.
-                            logger.warning(
-                                "Queued re-INVITE proposed unusable RTP target %s "
-                                "(session=%s) — ignored",
-                                rtp_addr,
-                                session.id,
-                            )
-                state.pending_reinvite_sdp = None
-
+            state = self._register_inbound_audio(call, session_id, rtp_port, call_session)
+            self._apply_pending_reinvite(state)
+            session = state.session
+            room_id = session.room_id
+            codec_rate = state.codec_rate
+            clock_rate = state.clock_rate
             logger.info(
                 "SIP call accepted: session=%s, room=%s, call_id=%s",
                 session.id,
