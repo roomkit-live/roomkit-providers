@@ -20,7 +20,7 @@ CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
 levels and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.30.0
+python -m pip install roomkit-providers
 ```
 
 To build from source, run these commands from the repository root.
@@ -1559,7 +1559,7 @@ is `Anthropic`. What is Anthropic's own:
 
 ## Decision classifiers
 
-The wheel includes the [decision providers](../README.md#decision-classifiers).
+The wheel includes the [decision providers](classifiers.md).
 Use RoomKit's own `YesNoQuestion`, `ChoiceQuestion` and `ScoreQuestion` in one
 call to `classify(state, questions)`. Read the probability, selected label or
 expected level with `answers.yes(name)`, `answers.choice(name)` and
@@ -1573,7 +1573,7 @@ For NVIDIA Nemotron 3.5 Decision, choose where the conversation is processed.
   sends a batch to the NVIDIA API or to a compatible server you run.
 
 Use `async with` to release the model or the HTTP client after the last batch.
-The [decision example](../README.md#test-a-classifier) checks all three question
+The [decision example](classifiers.md#test-a-classifier) checks all three question
 types independently of speech recognition or a chat model.
 
 ## Fish Audio Realtime
@@ -2105,6 +2105,7 @@ drawn = await images.generate_with_options("an origami fox", n=2, on_progress=to
 | Module | Provider | In place of RoomKit's |
 | --- | --- | --- |
 | `roomkit_providers.image.openai` | `OpenAIImage`, `OpenAIImageConfig` | `OpenAIImageProvider` |
+| `roomkit_providers.image.azure` | `AzureImage`, `AzureImageConfig` | `AzureImageProvider` |
 | `roomkit_providers.image.gemini` | `GeminiImage`, `GeminiImageConfig` | `GeminiImageProvider` |
 | `roomkit_providers.image.openrouter` | `OpenRouterImage`, `OpenRouterImageConfig` | `OpenRouterImageProvider` |
 | `roomkit_providers.image.xai` | `XAIImage`, `XAIImageConfig` | `XAIImageProvider` |
@@ -2129,6 +2130,25 @@ drawn = await images.generate_with_options("an origami fox", n=2, on_progress=to
   every attempt and the images kept, once a request was made; a
   `ProviderError` otherwise. A paid generation is never tried again on its
   own.
+
+## Vision providers
+
+`OpenAIVision` and `GeminiVision` implement RoomKit’s single-frame vision
+contract. Call `await vision.analyze_frame(frame, prompt="Read the sign")`
+and close the session with `await vision.close()`. Both bindings encode raw RGB24
+and BGR24 frames as JPEG in Rust and support structured descriptions.
+Decode video packets into pixel frames before requesting a description.
+
+```python
+from roomkit_providers.vision.openai import OpenAIVision, OpenAIVisionConfig
+
+vision = OpenAIVision(OpenAIVisionConfig(base_url=local_url, model=local_model))
+```
+
+To supply your own HTTP policy, use `transport=` with a trusted
+`httpx2.AsyncBaseTransport` in Python or `with_transport` in Rust. The
+transport sees credentials and media. Parallel generation requests share
+the transport for the lifetime of the provider.
 
 ## Email providers
 
@@ -2353,6 +2373,11 @@ if provider.verify_signature(body, request.headers["X-Telegram-Bot-Api-Secret-To
   never from the host's `mime.types`.
 - **`verify_signature`** raises `ValueError` without a secret, until
   `set_webhook` registers one, as RoomKit's does.
+- **Edits and deletes** reach a message the bot sent, by the id Telegram gave
+  it (`editMessageText`, `deleteMessage`, `deleteMessages`): a Telegram
+  channel on it declares both.
+- **The other readers** are `parse_telegram_message`, `parse_telegram_update`,
+  `parse_telegram_callback` and `entity_text`, in the same module.
 - **`TelegramMessageParts`**, **`TelegramUpdate`** and **`TelegramCallback`**
   are in `roomkit_providers.telegram`.
 
@@ -2395,7 +2420,14 @@ if await asyncio.to_thread(provider.verify_signature, body, authorization):
   roster (`get_member`, `list_members`) as RoomKit's.
 - **The conversation store** is RoomKit's `ConversationReferenceStore`: the
   one given as `conversation_store`, the host's own, or an in-memory one.
-  The provider reads and writes it in Python.
+  The provider reads and writes it in Python. Import `TeamsMember`,
+  `ConversationReferenceStore` and `InMemoryConversationReferenceStore` from
+  `roomkit_providers.teams`. The in-memory store forgets its references when
+  the process ends.
+- **Edits and deletes** reach an activity the bot sent, by the id Teams gave
+  it (`updateActivity`, `deleteActivity`): a Teams channel on it declares both.
+- **An activity is read** by `parse_teams_webhook`, `parse_teams_activity`,
+  `parse_teams_reactions` and `is_bot_added`.
 - **The bot's token** is asked of Microsoft Entra as MSAL asks it, a client
   secret or a certificate; a refusal says Entra's error and description in
   botbuilder's words. A request waits 120 seconds at most, where MSAL
@@ -2523,6 +2555,8 @@ await kit.attach_source("discord", gateway)
   reads it too. It and its author, channel and guild are equal by their
   id, and hashed by it, as discord.py's; a direct message's channel has the
   name `""`, where discord.py's `DMChannel` has no `name`.
+- **`default_message_parser`**, in the same module, builds a parser for one
+  channel, as RoomKit's function of the same name does.
 - **The readers hold a name as text**: `parse_discord_message` reads any
   object that carries discord.py's attributes as RoomKit's does, but a name
   (the author's, the channel's) or a later attachment's URL that is no text
@@ -2588,6 +2622,21 @@ kit.register_channel(BuzzChannel("buzz", provider=Buzz(relay)))
 await BuzzAgent(kit, [relay]).run()
 ```
 
+To run an application until its relay ends, use the native `BuzzAgent` with
+`BuzzAgentStopCause`, from `roomkit_providers.buzz.agent`. Pass the relay
+to the agent before attaching it. The runner attaches each source, handles
+owner shutdown and closes the kit when it exits.
+
+```python
+from roomkit_providers.buzz.agent import BuzzAgent
+from roomkit_providers.buzz.relay import Buzz, BuzzRelay
+from roomkit.channels import BuzzChannel
+
+async def run(kit, relay: BuzzRelay):
+    kit.register_channel(BuzzChannel(relay.channel_id, provider=Buzz(relay)))
+    return await BuzzAgent(kit, [relay]).run()
+```
+
 - **What is sent and given is RoomKit's**: the event posted, its NIP-98
   authorization, the same `ProviderResult`, and the same warning of a post
   that failed, logged on RoomKit's `roomkit.providers.buzz`.
@@ -2625,6 +2674,8 @@ await BuzzAgent(kit, [relay]).run()
   are plain to both.
 - **No `client`**: the source holds no buzzkit `BuzzClient`; a host posts
   through `Buzz`.
+- **The other readers** are `parse_buzz_reaction` and
+  `default_message_parser`, in the same module.
 - **No huddle names**: `huddle_announcement_parser` and
   `KIND_HUDDLE_STARTED` are not exported here; they come with the huddle
   work. RoomKit's own are taken as they are: `parser=` RoomKit's

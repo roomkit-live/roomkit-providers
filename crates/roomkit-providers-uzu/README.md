@@ -25,6 +25,36 @@ channel = AIChannel("assistant", provider=provider)
 
 `Uzu.available_models()` offers a short Qwen selection offline. `await provider.list_models()` queries Uzu's catalogue for compatible local chat models without downloading weights. A provider keeps the catalogue it loaded; create another to read a newer one. Set `cache_dir` to choose another storage directory. The first download requires internet access. Cached models can answer offline. On models with switchable reasoning, the default reserves the output budget for the visible answer. Set `enable_thinking=True` on a request to enable reasoning.
 
+### Install a model explicitly
+
+RoomKit downloads the weights on first use and reuses them offline by default.
+To manage installations explicitly, set `download_missing=False`. The example below
+uses the default model and installs only the revision returned by the registry.
+
+```python
+from roomkit_providers.llm.uzu import Uzu, UzuConfig
+
+async def install_default_model():
+    config = UzuConfig(download_missing=False, persist_kv_cache=False)
+    provider = Uzu(config)
+    try:
+        models = await provider.managed_models()
+        model = next(m for m in models if m.id == config.model)
+        if not model.installed:
+            await provider.install_model(model.id, model.revision, progress=print)
+        return await provider.prepare_model()
+    finally:
+        await provider.close()
+```
+
+Progress reports received and total bytes. The total can be zero until the file list
+arrives. Cancel the installation task to pause it and call `install_model` again
+to resume. After closing any sessions using the model, use
+`await provider.remove_model(model.id, model.revision)` on an open provider
+to remove its files. A changed revision requires a fresh catalogue lookup.
+
+### Session reuse
+
 A loaded provider keeps one idle native chat session. A request in the same room
 can reuse its processed tokens when the new transcript extends that session's
 history. Incoming instructions, tools, and visible messages are checked before

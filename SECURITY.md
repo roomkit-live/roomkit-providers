@@ -3,7 +3,7 @@
 ## Supported versions
 
 RoomKit Providers is in early development. Security fixes land on the `main`
-branch; there are no releases or maintained release branches yet.
+branch and ship in the next release. Older releases are not maintained.
 
 ## Reporting a vulnerability
 

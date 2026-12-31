@@ -99,5 +99,5 @@ async fn cancel(text: &str) -> Result<f64, roomkit::ChannelError> {
 }
 ```
 
-See the [classifier table](../../README.md#decision-classifiers) for Jev,
+See the [classifier table](../../guide/classifiers.md) for Jev,
 Gemini, OpenAI, llama.cpp and local MLX.

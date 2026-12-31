@@ -496,7 +496,7 @@ In Rust, in this order:
   any Rust is written: `scripts/<vendor>_<api>_cases.py`, the table of
   cases, and `scripts/generate_<vendor>_<api>_cases.py`, which runs them
   on `scripts/wire_capture.py` and writes the crate's fixture
-  ([JSON forms](#json-forms)). With them, the scripts of its configuration's
+  ([how fixtures are written](#fixtures-written-by-roomkits-python)). With them, the scripts of its configuration's
   forms and their `make` targets. A case that pins
   a behaviour of Python that is not settled is marked `questioned`, and
   every one of them is decided before the provider is reviewed: followed, or

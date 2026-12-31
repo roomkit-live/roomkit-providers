@@ -148,7 +148,7 @@ export STT_BACKEND=vulkan STT_LANGUAGE=en STT_TRANSCRIPT_MODE=clean
 cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio,transcribe-vulkan --example voice_channel -- --check-stt-model
 ```
 
-Use the same settings for the [headset example](../../README.md#talk-to-a-local-lfm3-model-with-deepgram-and-elevenlabs).
+Use the same settings for the [headset example](../../guide/voice-examples.md#the-voice-channel-example).
 Local energy VAD is selected automatically.
 
 On Windows, run the same example from a Developer PowerShell with the
