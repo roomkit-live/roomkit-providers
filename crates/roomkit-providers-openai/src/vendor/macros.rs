@@ -280,9 +280,6 @@ macro_rules! vendor_config_form {
             fn base_url() -> String {
                 defaults().base_url
             }
-            fn max_tokens() -> Option<u32> {
-                defaults().max_tokens
-            }
             fn timeout() -> Duration {
                 defaults().timeout
             }
@@ -312,8 +309,9 @@ macro_rules! vendor_config_form {
                 // Left out, the vendor's model; `null` is refused.
                 #[serde(default, deserialize_with = "present")]
                 model: Option<String>,
-                #[serde(default = "max_tokens")]
-                max_tokens: Option<u32>,
+                // Left out, the configuration's default for the model; `null`, `None`.
+                #[serde(default, deserialize_with = "present")]
+                max_tokens: Option<Option<u32>>,
                 #[serde(default = "timeout", deserialize_with = "seconds")]
                 timeout: Duration,
                 #[serde(default = "connect_timeout", deserialize_with = "seconds")]
@@ -387,8 +385,10 @@ macro_rules! vendor_config_form {
                     Ok(Self {
                         api_key: form.api_key,
                         base_url: form.base_url,
+                        max_tokens: form
+                            .max_tokens
+                            .unwrap_or_else(|| $config::new("", model.as_str()).max_tokens),
                         model,
-                        max_tokens: form.max_tokens,
                         timeout: form.timeout,
                         connect_timeout: form.connect_timeout,
                         max_retries: form.max_retries,

@@ -4806,6 +4806,30 @@
    "expected": {
     "models": [
      {
+      "id": "qwen4-max",
+      "display_name": "Qwen4 Max",
+      "context_window": 1000000,
+      "supports_vision": true,
+      "deprecated": false,
+      "capabilities": [
+       "tools",
+       "thinking"
+      ],
+      "pricing": {
+       "input_per_million": 1.5,
+       "output_per_million": 4.5,
+       "cache_read_per_million": 0.075,
+       "cache_write_per_million": null,
+       "image_input_per_million": null,
+       "image_output_per_million": null,
+       "long_context_threshold_tokens": null,
+       "long_context_input_multiplier": 1.0,
+       "long_context_output_multiplier": 1.0,
+       "currency": "USD",
+       "verified": "2026-12-31"
+      }
+     },
+     {
       "id": "qwen3.7-max",
       "display_name": "Qwen3.7 Max",
       "context_window": 1000000,
@@ -5857,6 +5881,30 @@
    "exchanges": [],
    "expected": {
     "models": [
+     {
+      "id": "qwen4-max",
+      "display_name": "Qwen4 Max",
+      "context_window": 1000000,
+      "supports_vision": true,
+      "deprecated": false,
+      "capabilities": [
+       "tools",
+       "thinking"
+      ],
+      "pricing": {
+       "input_per_million": 1.5,
+       "output_per_million": 4.5,
+       "cache_read_per_million": 0.075,
+       "cache_write_per_million": null,
+       "image_input_per_million": null,
+       "image_output_per_million": null,
+       "long_context_threshold_tokens": null,
+       "long_context_input_multiplier": 1.0,
+       "long_context_output_multiplier": 1.0,
+       "currency": "USD",
+       "verified": "2026-12-31"
+      }
+     },
      {
       "id": "qwen3.7-max",
       "display_name": "Qwen3.7 Max",

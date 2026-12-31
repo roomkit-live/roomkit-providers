@@ -77,12 +77,17 @@ async fn handshake(
                     id = Some(remote.to_owned());
                 }
                 if kind == Some("session.updated") {
+                    let granted = ["/session/idle_timeout_s", "/session/wake_policy"]
+                        .iter()
+                        .all(|path| event.pointer(path).is_some_and(|v| !v.is_null()));
+                    if config.idle_timeout_s.is_some() && !granted {
+                        tracing::warn!("Qwen Live did not enable standby");
+                    }
                     return Ok(id);
                 }
             }
             Some("session.usage.updated") => {
-                if let Some(seconds) = event.pointer("/usage/seconds").filter(|n| n.is_number()) {
-                    let usage = usage_update(session, "live_seconds", seconds.clone());
+                if let Some(usage) = session_usage(session, &event) {
                     IN_CALLBACK.scope((), callbacks.fire(session, usage)).await;
                 }
             }
@@ -134,6 +139,7 @@ pub(super) struct Wire {
     turns: Turns,
     responding: Arc<AtomicBool>,
     tools: bool,
+    by_call: bool,
     reported: BTreeSet<(&'static str, String)>,
     open: BTreeSet<String>,
     delegations: BTreeSet<String>,
@@ -145,10 +151,11 @@ impl Wire {
     pub(super) fn new(config: &QwenLiveConfig, setup: &Value, responding: Arc<AtomicBool>) -> Self {
         Self {
             secrets: Secrets::of([config.api_key.clone()]),
-            model: config.backend_model.clone(),
+            model: config.backend_model.clone().unwrap_or_default(),
             turns: Turns::new(config.turn_gap),
             responding,
             tools: setup.pointer("/session/tools").is_some_and(Value::is_array),
+            by_call: !config.legacy(),
             reported: BTreeSet::new(),
             open: BTreeSet::new(),
             delegations: BTreeSet::new(),
@@ -165,7 +172,9 @@ impl Wire {
             return None;
         }
         let id = item["call_id"].as_str().unwrap_or_default();
-        let key = if let Some(item_id) = item["id"].as_str().filter(|id| !id.is_empty()) {
+        let key = if self.by_call && !id.is_empty() {
+            ("call", id)
+        } else if let Some(item_id) = item["id"].as_str().filter(|id| !id.is_empty()) {
             ("item", item_id)
         } else if !done {
             return None;
@@ -188,7 +197,9 @@ impl Wire {
         let event = &outer["event"];
         let response = &event["response"];
         match event["type"].as_str()? {
-            "delegation.completed" => {
+            // A response ends one inference round. The task may take several.
+            "task.updated" if event["task_status"] != "completed" => None,
+            "task.updated" | "delegation.completed" => {
                 self.delegations
                     .remove(outer["delegation_id"].as_str().unwrap_or_default());
                 None
@@ -197,7 +208,7 @@ impl Wire {
                 let mut usage = response["usage"].as_object()?.clone();
                 let model = response["model"].as_str().unwrap_or(&self.model);
                 usage.insert("model".into(), json!(model));
-                Some(usage_update(s, "backend", usage.into()))
+                Some(usage_update(s, [("backend", usage.into())]))
             }
             kind @ ("response.failed" | "response.incomplete") => {
                 let detail = response
@@ -244,11 +255,12 @@ impl Wire {
             Some("session.event") if self.tools => events.extend(self.tool(v)),
             Some("response.event") => events.extend(self.backend(s, v)),
             Some("session.usage.updated" | "session.closed") => {
-                if let Some(seconds) = v.pointer("/usage/seconds").filter(|n| n.is_number()) {
-                    events.push(usage_update(s, "live_seconds", seconds.clone()));
-                }
+                events.extend(session_usage(s, v));
                 self.closed = v["type"] == "session.closed";
             }
+            // The microphone keeps streaming on standby: only speech wakes it.
+            Some("session.paused") => tracing::debug!("Qwen Live is on standby"),
+            Some("session.resumed") => tracing::debug!("Qwen Live resumed"),
             Some("error") => events.push(Event::Error(
                 self.secrets.clean(
                     v.pointer("/error/code")
@@ -268,11 +280,29 @@ impl Wire {
         Ok(events)
     }
 }
-fn usage_update(s: &VoiceSession, key: &str, value: Value) -> Event {
+fn usage_update(
+    s: &VoiceSession,
+    updates: impl IntoIterator<Item = (&'static str, Value)>,
+) -> Event {
     let mut usage = s.last_usage();
-    usage.insert(key.into(), value);
+    usage.extend(updates.into_iter().map(|(key, v)| (key.to_owned(), v)));
     s.set_last_usage(usage.clone());
     Event::Usage(usage)
+}
+
+/// The session's running totals: each report replaces the one before.
+fn session_usage(s: &VoiceSession, event: &Value) -> Option<Event> {
+    let mut updates = [
+        ("/usage/seconds", "live_seconds"),
+        ("/usage/active_seconds", "active_seconds"),
+        ("/usage/paused_seconds", "paused_seconds"),
+        ("/context_window/usage_ratio", "context_usage_ratio"),
+    ]
+    .into_iter()
+    .filter_map(|(path, key)| Some((key, event.pointer(path).filter(|n| n.is_number())?.clone())))
+    .peekable();
+    updates.peek()?;
+    Some(usage_update(s, updates))
 }
 
 impl Protocol for Wire {

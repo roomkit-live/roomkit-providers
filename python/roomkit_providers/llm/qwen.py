@@ -22,7 +22,12 @@ from ._provider import HttpProvider
 __all__ = ["Qwen", "QwenConfig"]
 
 
-class QwenConfig(Config, vendor="qwen", stands_for="roomkit.providers.qwen.QwenConfig"):
+class QwenConfig(
+    Config,
+    vendor="qwen",
+    stands_for="roomkit.providers.qwen.QwenConfig",
+    decided=("max_tokens",),
+):
     """What a Qwen provider is configured with: RoomKit's ``QwenConfig``,
     an ``OpenAIConfig`` with Qwen's defaults.
 
@@ -35,7 +40,9 @@ class QwenConfig(Config, vendor="qwen", stands_for="roomkit.providers.qwen.QwenC
         model: The model to ask. Required, so that an upgrade never changes
             a caller's model.
         max_tokens: The most tokens an answer may hold; ``None`` sends no
-            bound.
+            bound. From Qwen 4 on it holds the reasoning too, and those
+            models reason by default: a small bound cuts the answer short,
+            so left out it is ``None`` for them.
         timeout: The time, in seconds, an answer may take: for a stream,
             the wait between two reads of it.
         connect_timeout: The time, in seconds, a connection may take.

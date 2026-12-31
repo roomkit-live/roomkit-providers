@@ -1664,7 +1664,7 @@
   },
   "roomkit_providers.realtime.qwen.QwenLiveConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "region='ap-southeast-1'", "base_url=None", "backend_model='qwen4-max'", "backend_instructions=None", "frontend_tools=False", "turn_gap_s=0.8"],
+    "__init__": ["def", "*", "api_key", "region='ap-southeast-1'", "base_url=None", "model='qwen-audio-4-live'", "backend_model='qwen4-max'", "backend_instructions=None", "delegation_policy=None", "frontend_tools=False", "idle_timeout_s=None", "wake_threshold=0.5", "turn_gap_s=0.8"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.realtime.qwen.QwenLiveProvider": {
@@ -2288,6 +2288,29 @@
     "transcribe": ["async def", "audio", "*", "language=None"],
     "warmup": ["async def"]
   },
+  "roomkit_providers.stt.qwen_audio.QwenAudioSTTConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "region='ap-southeast-1'", "base_url=None", "model='qwen-audio-4-asr'", "streaming_model='qwen-audio-4-asr-streaming'", "language_hints=<factory>", "vocabulary=<factory>", "context=None", "near_field=False", "max_sentence_silence_ms=800", "interim_results=True", "speech_noise_threshold=None", "remove_disfluencies=False", "diarize=False", "timeout_s=60.0", "connect_timeout_s=10.0"],
+    "model_post_init": ["def", "context", "/"],
+    "supported_languages": ["classmethod"]
+  },
+  "roomkit_providers.stt.qwen_audio.QwenAudioSTTProvider": {
+    "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "keeps_stream_across_turns": ["property"],
+    "name": ["property"],
+    "open_diarization_session": ["def"],
+    "supports_batch_previews": ["property"],
+    "supports_diarization": ["property"],
+    "supports_language_override": ["property"],
+    "supports_segmented_diarization": ["property"],
+    "supports_speech_end": ["property"],
+    "supports_streaming": ["property"],
+    "transcribe": ["async def", "audio", "*", "language=None"],
+    "transcribe_stream": ["async gen def", "audio_stream", "*", "language=None"],
+    "warmup": ["async def"]
+  },
   "roomkit_providers.stt.rime.RimeSTTConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "api_key", "language='en'", "mode='written'", "context_terms=<factory>", "websocket_url='wss://stt.api.rime.ai/ws'", "timeout_s=120.0", "connect_timeout_s=10.0", "final_timeout_s=10.0"],
@@ -2829,6 +2852,44 @@
   },
   "roomkit_providers.tts.qwen3.VoiceCloneConfig": {
     "__init__": ["def", "ref_audio", "ref_text"]
+  },
+  "roomkit_providers.tts.qwen_audio.QwenAudioTTSConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "region='ap-southeast-1'", "base_url=None", "model='qwen-audio-4-tts'", "voice='longanhuan_v4'", "language=None", "instructions=None", "sample_rate=24000", "speed=1.0", "pitch=1.0", "volume=50", "speech_mode='prosody'", "smart_normalization=True", "timeout_s=30.0", "connect_timeout_s=10.0"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.tts.qwen_audio.QwenAudioTTSProvider": {
+    "__bases__": ["bases", "roomkit.voice.tts.base.TTSProvider"],
+    "__init__": ["def", "config=None"],
+    "available_voices": ["classmethod"],
+    "close": ["async def"],
+    "context_level": ["property"],
+    "default_voice": ["property"],
+    "list_voices": ["async def", "*", "language=None", "gender=None", "query=None"],
+    "max_dialogue_speakers": ["property"],
+    "name": ["property"],
+    "release_context": ["def", "context_id"],
+    "supports_dialogue_streaming": ["property"],
+    "supports_sentence_synthesis": ["property"],
+    "supports_streaming_input": ["property"],
+    "synthesize": ["async def", "text", "*", "voice=None"],
+    "synthesize_dialogue": ["async def", "turns", "voices"],
+    "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],
+    "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
+    "warmup": ["async def"]
+  },
+  "roomkit_providers.tts.qwen_audio_library.QwenVoiceLibrary": {
+    "__bases__": ["bases", "roomkit.voice.tts.library.VoiceLibrary"],
+    "__init__": ["def", "config"],
+    "delete_voice": ["async def", "voice_id"],
+    "get_voice": ["async def", "voice_id"],
+    "replicate_voice": ["async def", "sample", "consent", "*", "store=True", "name=None"],
+    "supports_replication": ["property"]
+  },
+  "roomkit_providers.tts.qwen_audio_library.QwenVoiceLibraryConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "region='ap-southeast-1'", "base_url=None", "target_model='qwen-audio-4-tts'", "consent_established=False", "ready_timeout_s=30.0", "timeout_s=60.0", "connect_timeout_s=10.0"],
+    "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.tts.rime.RimeTTSConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],

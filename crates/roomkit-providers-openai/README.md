@@ -21,6 +21,9 @@ The OpenAI model provider of RoomKit Providers.
   Grok Realtime. `live::QwenLiveProvider` accepts `QwenLiveConfig` for duplex
   Qwen Audio Live. Use 16 kHz input and 24 kHz output with server VAD for Qwen.
   Set `frontend_tools` to allow application tools alongside hosted reasoning.
+  The model defaults to `qwen-audio-4-live`. Set `backend_model` to `None` to
+  leave every answer to the voice model, `idle_timeout_s` to put a silent
+  session on standby, or `model` to `qwen-audio-3.1-live` for the earlier model.
 - With the optional `live` feature, `live::OpenAILiveProvider` implements
   `RealtimeVoiceProvider` over WebSocket. For OpenAI-hosted reasoning, use
   `OpenAiLiveConfig::hosted(api_key, HostedReasoning::new(model))`. The live

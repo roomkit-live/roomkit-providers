@@ -4,5 +4,6 @@
   "pipeline/wake/tinyasr.py": "wake.rs",
   "realtime/duplex_cpp.py": "duplex.rs",
   "realtime/fish_atd.py": "fish_atd.rs",
-  "tts/gemini_library.py": "voice_library.rs"
+  "tts/gemini_library.py": "voice_library.rs",
+  "tts/qwen_audio_library.py": "voice_library.rs"
 }

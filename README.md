@@ -65,6 +65,7 @@ use `roomkit_providers.realtime.deepgram` or `roomkit_providers.realtime.elevenl
 
 For [Grok Realtime and Qwen Audio Live](guide/python.md#grok-realtime-and-qwen-audio-live),
 use `roomkit_providers.realtime.xai` or `roomkit_providers.realtime.qwen`.
+Qwen Audio Live runs `qwen-audio-4-live` by default.
 
 For [OpenAI Realtime and GPT-Live](guide/python.md#openai-realtime-and-gpt-live),
 use `roomkit_providers.realtime.openai` for turn-taking or
@@ -395,6 +396,10 @@ for OpenCV and import the adapters from `roomkit_providers.video`.
 
 [Rime STT](crates/roomkit-providers-rime/README.md) accepts a language hint or
 detects the language for each utterance. See the [Python example](guide/python.md#rime-speech-recognition).
+
+[Qwen Audio](crates/roomkit-providers-qwen/README.md) recognizes live speech and
+recordings, speaks incremental text and clones voices on QwenCloud. See the
+[Python example](guide/python.md#qwen-audio-speech).
 
 For hosted [Voxtral speech recognition](guide/python.md#voxtral-speech-recognition),
 import `VoxtralSTTConfig` and `VoxtralSTTProvider` from
@@ -777,6 +782,7 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-bedrock`](crates/roomkit-providers-bedrock/README.md) | Amazon Nova 2.5 Sonic speech-to-speech conversations on Bedrock Runtime |
 | [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Hosted and local Muse chat, image editing, video jobs, media understanding, SAM 3.1, speaker diarization and realtime voice |
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Voice Agent (`DeepgramAgentProvider`) and speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
+| [`crates/roomkit-providers-qwen`](crates/roomkit-providers-qwen/README.md) | Qwen Audio 4 recognition of live speech and recordings, streaming synthesis and voice cloning on QwenCloud |
 | [`crates/roomkit-providers-inworld`](crates/roomkit-providers-inworld/README.md) | Inworld STT 1.5 for recorded clips and continuous streams |
 | [`crates/roomkit-providers-soniox`](crates/roomkit-providers-soniox/README.md) | Omnio interactions with speech, typed messages, application state and functions |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs Agents (`ElevenLabsRealtimeProvider`) and speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |

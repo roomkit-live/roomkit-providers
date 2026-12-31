@@ -1033,6 +1033,18 @@ uses server VAD, mono PCM16 at 16 kHz in and 24 kHz out. Its frontend can
 call RoomKit tools when enabled. Qwen handles hosted reasoning. Use
 `turn_gap_s` to adjust the quiet period for each speaker (default 0.8 s).
 
+From 0.34, `QwenLiveConfig.model` defaults to `qwen-audio-4-live`. Set it to
+`qwen-audio-3.1-live` for the earlier model. With version 4:
+
+- `backend_model=None` leaves every answer to the voice model.
+- A system prompt replaces the service's own, so the provider adds the
+  service's delegation policy after yours. Write your own in
+  `delegation_policy`, or pass an empty text to add nothing.
+- `idle_timeout_s` puts a session on standby after 5 to 60 seconds of
+  silence. Standby is billed at half the rate. Speech wakes it.
+- `provider_config={"history": [...]}` gives a new session the latest
+  messages of an earlier conversation.
+
 ## Gemini Live voice
 
 Use the same provider for both models. Set `GEMINI_API_KEY` on the server.
@@ -1813,6 +1825,46 @@ result. Catch `roomkit_providers.stt.STTError` for service errors and inspect
 `error_type`, `retryable` and the optional `request_id`. Close the recognizer
 with `await stt.close()` when finished.
 
+## Qwen Audio speech
+
+[Qwen Audio](../crates/roomkit-providers-qwen/README.md) covers recognition,
+synthesis and voice cloning on QwenCloud, from version 0.34. A key belongs to
+one region: Singapore by default, or `region="cn-beijing"`.
+
+```python
+import os
+from roomkit_providers.stt.qwen_audio import QwenAudioSTTConfig, QwenAudioSTTProvider
+from roomkit_providers.tts.qwen_audio import QwenAudioTTSConfig, QwenAudioTTSProvider
+
+key = os.environ["DASHSCOPE_API_KEY"]
+stt = QwenAudioSTTProvider(QwenAudioSTTConfig(api_key=key, language_hints=["fr"]))
+tts = QwenAudioTTSProvider(QwenAudioTTSConfig(api_key=key, language="fr"))
+```
+
+`stt` follows a microphone turn after turn and marks the end of each
+sentence. In French and other languages without interim text, only complete
+sentences arrive. It also transcribes recordings of up to five minutes,
+inline or at an HTTPS address, and names their speakers with `diarize=True`.
+
+`tts` starts to speak before the text is complete. Choose a voice among
+`QwenAudioTTSProvider.available_voices()`, describe a style in
+`instructions` and set `smart_normalization=False` for an earlier first sound.
+
+To clone a voice, the person must have agreed to it. The service does not
+verify that, so cloning is refused until you declare it:
+
+```python
+from pathlib import Path
+from roomkit_providers.tts.qwen_audio_library import QwenVoiceLibrary, QwenVoiceLibraryConfig
+
+library = QwenVoiceLibrary(QwenVoiceLibraryConfig(api_key=key, consent_established=True))
+made = await library.replicate_voice(Path("anna.wav"), Path("consent.wav"), name="anna")
+clip = await tts.synthesize("Bonjour.", voice=made.voice.id)
+```
+
+A voice works with its `target_model` only. Set it to `qwen-audio-4-live`
+for a voice of Qwen Audio Live.
+
 ## Voxtral speech recognition
 
 The Rust client sends audio to Mistral. Use one recognizer for
@@ -1934,6 +1986,8 @@ module and pass settings by name.
 | Gemini voice management and consent statements | `roomkit_providers.tts.gemini_library` |
 | Gradium | `roomkit_providers.tts.gradium` |
 | Grok | `roomkit_providers.tts.grok` |
+| Qwen Audio | `roomkit_providers.tts.qwen_audio` |
+| Qwen Audio voice cloning | `roomkit_providers.tts.qwen_audio_library` |
 | Rime | `roomkit_providers.tts.rime` |
 | Voxtral | `roomkit_providers.tts.voxtral` |
 

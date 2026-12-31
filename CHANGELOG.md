@@ -2,6 +2,29 @@
 
 User-visible changes in the Python package and Rust workspace.
 
+## Unreleased
+
+### Qwen Audio 4
+
+- **Qwen Audio Live now runs `qwen-audio-4-live` by default.** Set
+  `QwenLiveConfig.model` to `qwen-audio-3.1-live` to keep the earlier model.
+  `model_name` returns the voice model that is configured.
+- With version 4, set `backend_model` to `None` to do without hosted
+  reasoning, `idle_timeout_s` for a standby billed at half the rate, and
+  `delegation_policy` to say when the voice model asks for help. In Rust,
+  `QwenLiveConfig.backend_model` is now an `Option<String>`.
+- Recognize live speech and recordings with `QwenAudioSTTProvider`, in
+  `roomkit_providers.stt.qwen_audio` or the new crate
+  `roomkit-providers-qwen`. Recordings can name their speakers.
+- Speak incremental text with `QwenAudioTTSProvider`, in
+  `roomkit_providers.tts.qwen_audio`, in 33 voices or a cloned one.
+- Clone a voice for Qwen Audio with `QwenVoiceLibrary`, in
+  `roomkit_providers.tts.qwen_audio_library`. The service does not verify
+  consent, so `consent_established` must be set first.
+- `Qwen.available_models()` lists `qwen4-max`. This model counts its
+  reasoning in `max_tokens`, so `QwenConfig` sets no bound by default for
+  Qwen 4 models. Earlier models keep 1024.
+
 ## 0.33.0 — 2026-12-31
 
 - Import `TeamsMember`, `ConversationReferenceStore` and

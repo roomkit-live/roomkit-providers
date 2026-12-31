@@ -94,6 +94,8 @@ mod phonon_tts;
 mod pocket_tts;
 mod polargrid;
 mod qwen;
+mod qwen_audio_stt;
+mod qwen_audio_tts;
 mod qwen_realtime;
 mod relay_buzz;
 mod rime_realtime;
@@ -223,6 +225,7 @@ pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
     super::stt::SttEntry::of::<deepgram_stt::Deepgram>(),
     super::stt::SttEntry::of::<gradium_stt::Gradium>(),
     super::stt::SttEntry::of::<rime_stt::Rime>(),
+    super::stt::SttEntry::of::<qwen_audio_stt::QwenAudio>(),
     super::stt::SttEntry::of::<voxtral_stt::Voxtral>(),
     super::stt::SttEntry::of::<sherpa_onnx_stt::SherpaOnnx>(),
     super::stt::SttEntry::of::<inworld_stt::Inworld>(),
@@ -239,6 +242,7 @@ pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] = &[
     super::tts::TtsEntry::of::<fluxions_tts::Fluxions>(),
     super::tts::TtsEntry::of::<voxtral_tts::Voxtral>(),
     super::tts::TtsEntry::of::<rime_tts::Rime>(),
+    super::tts::TtsEntry::of::<qwen_audio_tts::QwenAudio>(),
     super::tts::TtsEntry::of::<grok_tts::Grok>(),
     super::tts::TtsEntry::of::<pocket_tts::Pocket>(),
     super::tts::TtsEntry::of::<sherpa_onnx_tts::Sherpa>(),

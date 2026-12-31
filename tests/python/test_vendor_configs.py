@@ -205,6 +205,17 @@ class VendorConfigTests(unittest.TestCase):
             with self.subTest(config.__name__):
                 self.assertEqual(config(api_key=KEY).model, roomkit(api_key=KEY).model)
 
+    def test_a_qwen_model_that_bounds_its_reasoning_has_no_default_bound(self) -> None:
+        for model, stated, bound in (
+            ("qwen4-max", {}, None),
+            ("qwen4-max", {"max_tokens": 1024}, 1024),
+            ("qwen3.7-max", {}, 1024),
+            ("qwen3.7-max", {"max_tokens": None}, None),
+        ):
+            with self.subTest(model=model, stated=stated):
+                config = QwenConfig(api_key=KEY, model=model, **stated)
+                self.assertEqual(config.max_tokens, bound)
+
     def test_meta_refuses_a_key_no_header_can_carry_without_saying_it(self) -> None:
         key = "sk-secret\u2026"
         for config in (MetaConfig, RoomKitMetaConfig):

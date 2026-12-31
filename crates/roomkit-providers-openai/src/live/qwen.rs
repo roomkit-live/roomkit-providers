@@ -1,4 +1,5 @@
 //! Qwen Audio Live speaks a duplex session protocol with hosted reasoning.
+mod config;
 mod wire;
 use super::{
     Result,
@@ -6,122 +7,37 @@ use super::{
     lock, unsent,
 };
 use bytes::Bytes;
+pub use config::QwenLiveConfig;
 use roomkit::{
     model::Metadata,
     voice::{VoiceFuture, VoiceInfo, VoiceSession},
 };
-use roomkit_providers_client::realtime::{Sessions, websocket_url};
+use roomkit_providers_client::realtime::Sessions;
 use roomkit_realtime::{
     ConnectOptions, InjectTextOptions, InjectionStatus, RealtimeVoiceProvider,
     VoiceInjectionResult, placed_intent,
 };
-use serde_json::{Value, json};
-use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::Duration,
+use serde_json::json;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
 };
 use wire::{Action, Wire};
 
-const FRONTEND: &str = "qwen-audio-4.0-realtime-preview";
-
-/// Regional `QwenCloud` duplex session and its hosted reasoning model.
-#[derive(Clone)]
-pub struct QwenLiveConfig {
-    api_key: String,
-    /// One of ap-southeast-1 or cn-beijing.
-    pub region: String,
-    /// Optional complete WebSocket address, for a gateway or test peer.
-    pub base_url: Option<String>,
-    /// Hosted model which performs reasoning.
-    pub backend_model: String,
-    /// Instructions for the hosted model.
-    pub backend_instructions: Option<String>,
-    /// Allow the voice model to call application tools.
-    pub frontend_tools: bool,
-    /// Quiet period that completes each speaker's transcript.
-    pub turn_gap: Duration,
-}
-impl QwenLiveConfig {
-    /// Use the Singapore endpoint, Qwen4 Max and no application tools.
-    pub fn new(api_key: impl Into<String>) -> Self {
-        Self {
-            api_key: api_key.into(),
-            region: "ap-southeast-1".into(),
-            base_url: None,
-            backend_model: "qwen4-max".into(),
-            backend_instructions: None,
-            frontend_tools: false,
-            turn_gap: Duration::from_millis(800),
-        }
-    }
-    fn url(&self) -> Result<reqwest::Url> {
-        if !matches!(self.region.as_str(), "ap-southeast-1" | "cn-beijing") {
-            return Err("Unsupported Qwen Audio Live region".into());
-        }
-        if self.api_key.trim().is_empty()
-            || self.backend_model.trim().is_empty()
-            || self.turn_gap.is_zero()
-            || tokio::time::Instant::now()
-                .checked_add(self.turn_gap)
-                .is_none()
-        {
-            return Err(
-                "Qwen Live requires credentials, a hosted model and a positive turn gap".into(),
-            );
-        }
-        // The routing alias on the endpoint differs from the frontend in session.update.
-        let endpoint = format!(
-            "wss://{}.maas.qwencloudapi.com/api-ws/v1/live?model=qwen-audio-3.1-live",
-            self.region
-        );
-        websocket_url(self.base_url.as_deref().unwrap_or(&endpoint), "Qwen Live")
-    }
-    fn setup(&self, options: &ConnectOptions) -> Result<Value> {
-        if options.input_sample_rate != 16000
-            || options.output_sample_rate != 24000
-            || !options.server_vad
-        {
-            return Err("Qwen Live requires 16 kHz input, 24 kHz output and server VAD".into());
-        }
-        if options.temperature.is_some()
-            || options
-                .provider_config
-                .as_ref()
-                .is_some_and(|c| !c.is_empty())
-        {
-            return Err("Unsupported Qwen Live session settings".into());
-        }
-        let mut backend = Metadata::new();
-        backend.insert("model".into(), json!(self.backend_model));
-        if let Some(prompt) = &self.backend_instructions {
-            backend.insert("instructions".into(), json!(prompt));
-        }
-        let mut session = Metadata::new();
-        session.insert("model".into(), json!(FRONTEND));
-        session.insert("turn_detection".into(), json!({"type":"duplex"}));
-        session.insert("modalities".into(), json!(["text", "audio"]));
-        session.insert(
-            "delegation".into(),
-            json!({"type":"responses","responses":backend}),
-        );
-        if let Some(tools) = options.tools.as_deref().filter(|t| !t.is_empty()) {
-            if !self.frontend_tools {
-                return Err("Qwen Live requires frontend_tools for application tools".into());
-            }
-            session.insert("tools".into(), json!(super::format_tools(tools)));
-        }
-        if let Some(prompt) = &options.system_prompt {
-            session.insert("instructions".into(), json!(prompt));
-        }
-        if let Some(voice) = &options.voice {
-            session.insert("voice".into(), json!(voice));
-        }
-        Ok(json!({"type":"session.update","session":session,"event_id":"0"}))
-    }
-}
+const VOICES: [(&str, &str); 12] = [
+    ("zhixia", "Friendly, candid, natural and humorous"),
+    ("yunshu", "Calm, intelligent, rational and clear"),
+    ("xiaoman", "Bright, enthusiastic, open and sincere"),
+    ("wanfeng", "Gentle, considerate, patient and thorough"),
+    ("qingyou", "Fresh, straightforward, logical and clear"),
+    ("poxiao", "Positive, decisive, crisp and efficient"),
+    ("maiya", "Curious, playful, humorous and witty"),
+    ("wulong", "Sophisticated, humorous, relaxed and composed"),
+    ("xuesong", "Calm, confident, warm and inclusive"),
+    ("tinglan", "Good at listening, empathetic and attentive"),
+    ("xiyu", "Insightful yet simple, responds naturally"),
+    ("nanchuan", "Relatable to daily life, expressive and clear"),
+];
 
 /// Full-duplex speech with independent input and output transcripts.
 pub struct QwenLiveProvider {
@@ -133,9 +49,10 @@ impl QwenLiveProvider {
     /// Configure the provider without starting a conversation.
     ///
     /// # Errors
-    /// Refuses invalid credentials, region, model, turn gap or URL.
+    /// Refuses invalid credentials, region, turn gap or URL, and settings the
+    /// selected model does not have.
     pub fn new(config: QwenLiveConfig) -> Result<Self> {
-        config.url()?;
+        config.check()?;
         Ok(Self {
             config: Arc::new(config),
             sessions: Sessions::default(),
@@ -148,7 +65,7 @@ impl RealtimeVoiceProvider for QwenLiveProvider {
         "QwenLive"
     }
     fn model_name(&self) -> &str {
-        FRONTEND
+        &self.config.model
     }
     fn full_duplex(&self) -> bool {
         true
@@ -160,17 +77,25 @@ impl RealtimeVoiceProvider for QwenLiveProvider {
         false
     }
     fn available_models() -> Vec<roomkit_ai::ModelInfo> {
-        vec![roomkit_ai::ModelInfo {
-            display_name: Some("Qwen Audio 4.0 Realtime Preview".into()),
-            ..roomkit_ai::ModelInfo::new(FRONTEND)
-        }]
-    }
-    fn available_voices() -> Vec<VoiceInfo> {
         [
-            "yunshu", "xiaoman", "wanfeng", "qingyou", "poxiao", "maiya", "wulong", "xuesong",
+            (config::LIVE_4, "Qwen Audio 4 Live"),
+            (config::LIVE_3_1, "Qwen Audio 3.1 Live"),
         ]
-        .map(VoiceInfo::new)
+        .map(|(id, name)| roomkit_ai::ModelInfo {
+            display_name: Some(name.into()),
+            ..roomkit_ai::ModelInfo::new(id)
+        })
         .to_vec()
+    }
+    /// The built-in voices of `qwen-audio-4-live`, whose default is `zhixia`.
+    /// `qwen-audio-3.1-live` has all but the last three.
+    fn available_voices() -> Vec<VoiceInfo> {
+        VOICES
+            .map(|(id, style)| VoiceInfo {
+                description: Some(style.into()),
+                ..VoiceInfo::new(id)
+            })
+            .to_vec()
     }
     fn is_responding(&self, id: &str) -> bool {
         self.sessions
@@ -270,12 +195,6 @@ impl RealtimeVoiceProvider for QwenLiveProvider {
         })
     }
     callbacks::register_callbacks!();
-}
-
-impl std::fmt::Debug for QwenLiveConfig {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("QwenLiveConfig").finish_non_exhaustive()
-    }
 }
 
 impl std::fmt::Debug for QwenLiveProvider {

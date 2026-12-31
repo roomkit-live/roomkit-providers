@@ -24,7 +24,9 @@ pub struct QwenConfig {
     pub base_url: String,
     /// The model asked.
     pub model: String,
-    /// The token bound; `None` sends none.
+    /// The token bound; `None` sends none. From Qwen 4 on it holds the
+    /// reasoning too, and those models reason by default: a small bound cuts
+    /// the answer short, so [`QwenConfig::new`] sets none for them.
     pub max_tokens: Option<u32>,
     /// The longest wait between two reads of an answer.
     pub timeout: Duration,
@@ -83,11 +85,12 @@ impl QwenConfig {
     /// The configuration calling Qwen's own endpoint with `api_key` for
     /// `model`, with Python's defaults.
     pub fn new(api_key: impl Into<String>, model: impl Into<String>) -> Self {
+        let model = model.into();
         Self {
             api_key: api_key.into(),
             base_url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1".to_owned(),
-            model: model.into(),
-            max_tokens: Some(1024),
+            max_tokens: (!bounds_reasoning(&model)).then_some(1024),
+            model,
             timeout: Duration::from_secs(30),
             connect_timeout: Duration::from_secs(5),
             max_retries: 0,
@@ -116,6 +119,14 @@ impl QwenConfig {
     pub(crate) fn into_openai(self) -> crate::OpenAiConfig {
         into_openai!(self)
     }
+}
+
+/// Whether the service counts the reasoning of `model` in its token bound, as
+/// it does from `qwen4-max` on.
+fn bounds_reasoning(model: &str) -> bool {
+    let version = model.strip_prefix("qwen").unwrap_or_default();
+    let major = version.split(|c: char| !c.is_ascii_digit()).next();
+    major.and_then(|major| major.parse::<u32>().ok()) >= Some(4)
 }
 
 impl fmt::Debug for QwenConfig {
@@ -147,3 +158,31 @@ vendor_provider!(
     Qwen,
     QwenConfig
 );
+
+#[cfg(test)]
+mod tests {
+    use super::QwenConfig;
+
+    #[test]
+    fn a_model_that_bounds_its_reasoning_has_no_default_bound() {
+        let bound = |model: &str| {
+            let read = serde_json::json!({"api_key": "", "model": model});
+            let read: QwenConfig = serde_json::from_value(read).unwrap();
+            let built = QwenConfig::new("", model).max_tokens;
+            assert_eq!(read.max_tokens, built, "{model}");
+            built
+        };
+        for model in ["qwen4-max", "qwen4-35b-a3b", "qwen4.1-flash", "qwen10-max"] {
+            assert_eq!(bound(model), None, "{model}");
+        }
+        for model in ["qwen3.7-max", "qwen-plus", "vendor/qwen4-max", ""] {
+            assert_eq!(bound(model), Some(1024), "{model}");
+        }
+        let stated = r#"{"api_key": "", "model": "qwen4-max", "max_tokens": 1024}"#;
+        let stated: QwenConfig = serde_json::from_str(stated).unwrap();
+        assert_eq!(stated.max_tokens, Some(1024));
+        let lifted = r#"{"api_key": "", "model": "qwen3.7-max", "max_tokens": null}"#;
+        let lifted: QwenConfig = serde_json::from_str(lifted).unwrap();
+        assert_eq!(lifted.max_tokens, None);
+    }
+}

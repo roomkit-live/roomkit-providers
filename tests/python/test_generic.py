@@ -62,6 +62,7 @@ TESTS = Path(__file__).resolve().parent
 # What every provider shares, file by file. A file joins the list when the
 # shared part gains one: a provider adds none, and changes none.
 SHARED_MODULES = {
+    "python/roomkit_providers/tts/_library.py",
     "python/roomkit_providers/local_models/_registry.py",
     "python/roomkit_providers/conference/_config.py",
     "python/roomkit_providers/sources/_http.py",
@@ -997,7 +998,7 @@ class GenericTests(unittest.TestCase):
                 if binding.name == "voice_library.rs":
                     self.assertEqual(
                         [[ast.unparse(base) for base in node.bases] for node in classes],
-                        [["Config"], ["VoiceLibrary"]],
+                        [["Config"], ["Library"]],
                     )
                     self.assertEqual(kind_of(classes[0]), "configuration")
                     self.assertFalse(classes[1].keywords)

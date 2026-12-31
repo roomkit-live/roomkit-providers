@@ -261,7 +261,7 @@ impl OpenAiLiveConfig<LiveReasoning> {
         Ok(())
     }
 }
-fn history_item(entry: &Value) -> Option<Value> {
+pub(super) fn history_item(entry: &Value) -> Option<Value> {
     let role = match entry["role"].as_str()? {
         "system" | "developer" => "developer",
         "user" => "user",

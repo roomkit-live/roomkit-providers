@@ -41,6 +41,7 @@ roomkit-providers-deepgram = { path = "../../crates/roomkit-providers-deepgram" 
 roomkit-providers-azure = { path = "../../crates/roomkit-providers-azure" }
 roomkit-providers-fluxions = { path = "../../crates/roomkit-providers-fluxions" }
 roomkit-providers-grok = { path = "../../crates/roomkit-providers-grok" }
+roomkit-providers-qwen = { path = "../../crates/roomkit-providers-qwen" }
 roomkit-providers-rime = { path = "../../crates/roomkit-providers-rime" }
 roomkit-providers-personaplex = { path = "../../crates/roomkit-providers-personaplex" }
 roomkit-providers-gradium = { path = "../../crates/roomkit-providers-gradium" }

@@ -18,6 +18,13 @@ revised partials, final results, service failures and microphone errors.
 utterance. Use a local VAD for live input. The loopback tests cover detection,
 revised hypotheses, microphone failures and cancellation.
 
+## Upcoming Qwen Audio 4 support
+
+[Qwen Audio](../crates/roomkit-providers-qwen/README.md) adds recognition,
+synthesis and voice cloning. Qwen Audio Live moves to version 4. The loopback
+tests cover turns, pauses in the text, reused connections, refusals and the
+review of a cloned voice.
+
 ## Coverage
 
 | Service | What an application can use | Availability in 0.3.0 |

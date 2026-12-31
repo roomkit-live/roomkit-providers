@@ -54,6 +54,62 @@ class DuplexTests(IsolatedAsyncioTestCase):
             QwenLiveConfig(api_key=KEY, turn_gap_s=0)
         with self.assertRaises(ValueError):
             QwenLiveConfig(api_key=KEY, region="invalid")
+        for bad in (
+            dict(idle_timeout_s=4),
+            dict(idle_timeout_s=61),
+            dict(wake_threshold=1.1),
+            dict(backend_model=" "),
+            dict(model="qwen-audio-3.1-live", backend_model=None),
+            dict(model="qwen-audio-3.1-live", idle_timeout_s=30),
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                QwenLiveConfig(api_key=KEY, **bad)
+        self.assertEqual(
+            [model.id for model in QwenLiveProvider.available_models()],
+            ["qwen-audio-4-live", "qwen-audio-3.1-live"],
+        )
+
+    async def test_qwen_4_is_the_default_and_keeps_the_service_policy(self):
+        options = {
+            "system_prompt": "You are a receptionist.",
+            "provider_config": {
+                "history": [
+                    {"role": "user", "content": "My name is Ada."},
+                    {"role": "assistant", "content": "Hello Ada."},
+                ]
+            },
+        }
+        async with conversation(
+            QwenLiveProvider, QwenLiveConfig, idle_timeout_s=30, options=options
+        ) as (api, _, ws, setup):
+            self.assertEqual(api.model_name, "qwen-audio-4-live")
+            self.assertEqual(ws.request.path, "/voice")
+            self.assertNotIn("model", setup)
+            self.assertNotIn("turn_detection", setup)
+            self.assertEqual(setup["idle_timeout_s"], 30)
+            self.assertEqual(setup["wake_policy"], {"type": "speech", "vad_threshold": 0.5})
+            self.assertEqual(setup["delegation"]["type"], "responses")
+            prompt, policy = setup["instructions"].split("\n\n", 1)
+            self.assertEqual(prompt, "You are a receptionist.")
+            self.assertIn("delegate", policy.lower())
+            self.assertEqual([turn["role"] for turn in setup["input"]], ["user", "assistant"])
+
+    async def test_qwen_4_answers_alone_without_a_backend(self):
+        async with conversation(
+            QwenLiveProvider, QwenLiveConfig, backend_model=None, delegation_policy=""
+        ) as (_, _, _, setup):
+            self.assertEqual(setup["delegation"], {"type": "none"})
+
+    async def test_qwen_3_1_keeps_its_own_session(self):
+        async with conversation(QwenLiveProvider, QwenLiveConfig, model="qwen-audio-3.1-live") as (
+            api,
+            _,
+            _,
+            setup,
+        ):
+            self.assertEqual(api.model_name, "qwen-audio-3.1-live")
+            self.assertEqual(setup["model"], "qwen-audio-4.0-realtime-preview")
+            self.assertEqual(setup["turn_detection"]["type"], "duplex")
 
     async def test_grok_search_and_last_caption(self):
         options = {"tools": [{"type": "x_search"}]}
