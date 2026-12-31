@@ -245,7 +245,7 @@ class TestRTPVoiceBackend:
         session = await backend.connect("room-1", "user-1", "voice-1")
         caplog.set_level(logging.DEBUG, logger="roomkit")
         backend.send_dtmf(session, "#", 200)
-        mock_rtp_session.send_dtmf.assert_called_once_with("#", 200)
+        mock_rtp_session.send_dtmf.assert_called_once_with("#", 200, timestamp=0)
         assert caplog.records
         assert not [r.getMessage() for r in caplog.records if "#" in r.getMessage()]
 
@@ -254,7 +254,20 @@ class TestRTPVoiceBackend:
     ) -> None:
         session = await backend.connect("room-1", "user-1", "voice-1")
         backend.send_dtmf(session, "#")
-        mock_rtp_session.send_dtmf.assert_called_once_with("#", 160)
+        mock_rtp_session.send_dtmf.assert_called_once_with("#", 160, timestamp=0)
+
+    async def test_dtmf_clock_per_call(
+        self, backend: RTPVoiceBackend, mock_rtp_session: MagicMock
+    ) -> None:
+        first = await backend.connect("room", "one", "voice")
+        second = await backend.connect("room", "two", "voice")
+        backend.send_dtmf(first, "1", 200)
+        backend.send_dtmf(second, "1")
+        backend.send_dtmf(first, "1")
+        backend.send_dtmf(second, "#")
+        calls = mock_rtp_session.send_dtmf.call_args_list
+        assert [call.kwargs["timestamp"] for call in calls] == [0, 0, 2000, 1680]
+        await backend.close()
 
     async def test_send_dtmf_no_session(
         self, backend: RTPVoiceBackend, mock_rtp_session: MagicMock

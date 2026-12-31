@@ -120,6 +120,7 @@ class RTPVoiceBackend(VoiceBackend):
         # Session tracking
         self._sessions: dict[str, VoiceSession] = {}
         self._rtp_sessions: dict[str, Any] = {}  # str -> aiortp.RTPSession
+        self._dtmf_timestamps: dict[str, int] = {}
 
         # Playback tracking for interruption support
         self._playing_sessions: set[str] = set()
@@ -221,6 +222,7 @@ class RTPVoiceBackend(VoiceBackend):
         # Cancel any ongoing playback
         await self.cancel_audio(session)
 
+        self._dtmf_timestamps.pop(session.id, None)
         rtp_session = self._rtp_sessions.pop(session.id, None)
         if rtp_session is not None:
             await rtp_session.close()
@@ -283,7 +285,13 @@ class RTPVoiceBackend(VoiceBackend):
         if rtp_session is None:
             logger.warning("send_dtmf: no RTP session for %s", session.id)
             return
-        rtp_session.send_dtmf(digit, duration_ms)
+        # aiortp defaults to timestamp zero. Receivers treat every packet with
+        # that timestamp as part of one key press, including retransmissions.
+        # Use the same 50 ms inter-digit gap as the SIP backend.
+        timestamp = self._dtmf_timestamps.get(session.id, 0)
+        rtp_session.send_dtmf(digit, duration_ms, timestamp=timestamp)
+        ticks = (duration_ms + 50) * self._clock_rate // 1000
+        self._dtmf_timestamps[session.id] = (timestamp + ticks) & 0xFFFFFFFF
         # Never the digit: it may be a PIN or a card number (RFC §17.6).
         logger.info("DTMF sent: duration=%dms, session=%s", duration_ms, session.id)
 
