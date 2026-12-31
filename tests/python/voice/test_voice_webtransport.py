@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import struct
+import sys
 from unittest.mock import MagicMock
 
+import pytest
 from roomkit.voice.audio_frame import AudioFrame
 from roomkit.voice.base import AudioChunk, VoiceCapability, VoiceSession, VoiceSessionState
 from roomkit_providers.voice._webtransport import (
@@ -467,16 +469,11 @@ class TestClientLifecycle:
 
 
 class TestServerLifecycle:
-    async def test_start_requires_aioquic(self) -> None:
-        """start() should raise ImportError when aioquic is not available."""
+    async def test_start_requires_aioquic(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setitem(sys.modules, "aioquic.asyncio", None)
         backend = WebTransportBackend(allow_anonymous=True)
-        # We don't install aioquic in test env, so this should fail gracefully
-        try:
+        with pytest.raises(ImportError, match="requires aioquic"):
             await backend.start()
-            # If aioquic IS installed, just close the server
-            await backend.close()
-        except ImportError:
-            pass  # Expected when aioquic is not installed
 
     async def test_close_without_start(self) -> None:
         """close() should be safe to call even if never started."""

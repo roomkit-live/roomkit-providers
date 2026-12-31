@@ -10,13 +10,6 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
-# Ensure a fake aiosipua module exists so tests can patch build_sdp
-if "aiosipua" not in sys.modules:
-    _fake_aiosipua = types.ModuleType("aiosipua")
-    _fake_aiosipua.build_sdp = lambda **kwargs: None  # type: ignore[attr-defined]
-    sys.modules["aiosipua"] = _fake_aiosipua
-
 from roomkit.voice.base import VoiceSessionState
 from roomkit_providers.voice._sip import (
     PT_G722,
@@ -25,6 +18,15 @@ from roomkit_providers.voice._sip import (
     SIPVoiceBackend,
 )
 from wire_bounds import expire, opened_with_cut
+
+
+@pytest.fixture(autouse=True)
+def sip_module(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the fake SIP implementation local to these unit tests."""
+    module = types.ModuleType("aiosipua")
+    module.build_sdp = MagicMock()  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "aiosipua", module)
+
 
 # ---------------------------------------------------------------------------
 # Fakes

@@ -12,22 +12,9 @@ exercised only indirectly through the BYE / disconnect paths:
 from __future__ import annotations
 
 import sys
-import types
-from typing import Any
 from unittest.mock import MagicMock
 
-# Provide a minimal aiosipua stub so the SIP modules can be imported in
-# the unit-test environment. ``parse_uri`` is patched per-test where the
-# in-dialog destination tests need real parsing behaviour.
-if "aiosipua" not in sys.modules:
-    _fake = types.ModuleType("aiosipua")
-    _fake.build_sdp = lambda **kwargs: None  # type: ignore[attr-defined]
-    # ``parse_uri`` is imported unconditionally at the top of
-    # ``_resolve_in_dialog_destination``, so a default stub is needed
-    # even for tests that exercise the no-remote-target fallback.
-    _fake.parse_uri = lambda _s: MagicMock(host="", port=None)  # type: ignore[attr-defined]
-    sys.modules["aiosipua"] = _fake
-
+import pytest
 from roomkit_providers.voice._sip_audio import SIPAudioMixin, _format_q850_reason
 from roomkit_providers.voice._sip_types import parse_bye_reason
 
@@ -140,98 +127,41 @@ class _Mixin(SIPAudioMixin):
 class TestResolveInDialogDestination:
     """Picks Contact URI over L3 source — central to the BYE-routing fix."""
 
-    _default_parse_uri = staticmethod(lambda _s: MagicMock(host="", port=None))
+    @pytest.fixture
+    def parse_uri(self, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+        module = MagicMock()
+        monkeypatch.setitem(sys.modules, "aiosipua", module)
+        return module.parse_uri
 
-    def _patch_parse_uri(self, host: str | None, port: int | None) -> Any:
-        """Install a fake ``aiosipua.parse_uri`` returning *(host, port)*."""
-        import aiosipua
+    @pytest.mark.parametrize(
+        ("target", "host", "port", "expected"),
+        [
+            ("<sip:carrier@203.0.113.5:5061>", "203.0.113.5", 5061, ("203.0.113.5", 5061)),
+            ("<sip:carrier@203.0.113.5>", "203.0.113.5", None, ("203.0.113.5", 5060)),
+            ("", "", None, ("10.0.0.1", 5060)),
+            ("<sip:>", "", 5060, ("10.0.0.1", 5060)),
+        ],
+        ids=["contact", "default-port", "no-target", "no-host"],
+    )
+    def test_contact_or_source(
+        self,
+        parse_uri: MagicMock,
+        target: str,
+        host: str,
+        port: int | None,
+        expected: tuple[str, int],
+    ) -> None:
+        parse_uri.return_value = MagicMock(host=host, port=port)
+        call = MagicMock(source_addr=("10.0.0.1", 5060))
+        call.dialog.remote_target = target
+        assert _Mixin()._resolve_in_dialog_destination(call) == expected
+        if target:
+            parse_uri.assert_called_once_with(target)
+        else:
+            parse_uri.assert_not_called()
 
-        original = getattr(aiosipua, "parse_uri", None)
-        result = MagicMock()
-        result.host = host
-        result.port = port
-        aiosipua.parse_uri = lambda _s: result  # type: ignore[attr-defined]
-        return original
-
-    def _restore_parse_uri(self, original: Any) -> None:
-        # Restore the previous ``parse_uri`` if the test captured one;
-        # otherwise reinstall the module-level default so later tests in
-        # the same process still see a callable. Never ``delattr`` —
-        # subsequent tests import the SIP module unconditionally.
-        import aiosipua
-
-        aiosipua.parse_uri = original or self._default_parse_uri  # type: ignore[attr-defined]
-
-    def test_uses_contact_when_remote_target_set(self) -> None:
-        """Dialog has a Contact URI → BYE goes there, not to source_addr."""
-        original = self._patch_parse_uri("203.0.113.5", 5061)
-        try:
-            mixin = _Mixin()
-            call = MagicMock()
-            call.dialog.remote_target = "<sip:carrier@203.0.113.5:5061>"
-            call.source_addr = ("10.0.0.1", 5060)  # NAT outer — should be ignored
-
-            assert mixin._resolve_in_dialog_destination(call) == ("203.0.113.5", 5061)
-        finally:
-            self._restore_parse_uri(original)
-
-    def test_defaults_port_to_5060_when_uri_omits_it(self) -> None:
-        original = self._patch_parse_uri("203.0.113.5", None)
-        try:
-            mixin = _Mixin()
-            call = MagicMock()
-            call.dialog.remote_target = "<sip:carrier@203.0.113.5>"
-            call.source_addr = ("10.0.0.1", 5060)
-
-            assert mixin._resolve_in_dialog_destination(call) == ("203.0.113.5", 5060)
-        finally:
-            self._restore_parse_uri(original)
-
-    def test_falls_back_to_source_when_no_remote_target(self) -> None:
-        """Dialog without remote target — defensive fallback."""
-        # ``_resolve_in_dialog_destination`` imports ``parse_uri``
-        # unconditionally, so the symbol must exist even when this test
-        # never reaches the parse branch.
-        original = self._patch_parse_uri("", None)
-        try:
-            mixin = _Mixin()
-            call = MagicMock()
-            call.dialog.remote_target = ""  # no Contact recorded
-            call.source_addr = ("10.0.0.1", 5060)
-
-            assert mixin._resolve_in_dialog_destination(call) == ("10.0.0.1", 5060)
-        finally:
-            self._restore_parse_uri(original)
-
-    def test_falls_back_to_source_when_parse_fails(self) -> None:
-        """Malformed Contact URI must not crash — fall back to L3 source."""
-        import aiosipua
-
-        original = getattr(aiosipua, "parse_uri", None)
-
-        def _raise(_s: str) -> Any:
-            raise ValueError("bad uri")
-
-        aiosipua.parse_uri = _raise  # type: ignore[attr-defined]
-        try:
-            mixin = _Mixin()
-            call = MagicMock()
-            call.dialog.remote_target = "<not a uri>"
-            call.source_addr = ("10.0.0.1", 5060)
-
-            assert mixin._resolve_in_dialog_destination(call) == ("10.0.0.1", 5060)
-        finally:
-            self._restore_parse_uri(original)
-
-    def test_falls_back_to_source_when_uri_has_no_host(self) -> None:
-        """Parsed URI with empty host is treated like a parse failure."""
-        original = self._patch_parse_uri("", 5060)
-        try:
-            mixin = _Mixin()
-            call = MagicMock()
-            call.dialog.remote_target = "<sip:>"
-            call.source_addr = ("10.0.0.1", 5060)
-
-            assert mixin._resolve_in_dialog_destination(call) == ("10.0.0.1", 5060)
-        finally:
-            self._restore_parse_uri(original)
+    def test_falls_back_to_source_when_parse_fails(self, parse_uri: MagicMock) -> None:
+        parse_uri.side_effect = ValueError("bad uri")
+        call = MagicMock(source_addr=("10.0.0.1", 5060))
+        call.dialog.remote_target = "<not a uri>"
+        assert _Mixin()._resolve_in_dialog_destination(call) == call.source_addr

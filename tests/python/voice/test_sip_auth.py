@@ -13,13 +13,6 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-
-# Ensure a fake aiosipua module exists so tests can import SIPVoiceBackend
-if "aiosipua" not in sys.modules:
-    _fake_aiosipua = types.ModuleType("aiosipua")
-    _fake_aiosipua.build_sdp = lambda **kwargs: None  # type: ignore[attr-defined]
-    sys.modules["aiosipua"] = _fake_aiosipua
-
 from roomkit_providers.voice._sip import (
     PT_G722,
     PT_PCMA,
@@ -29,6 +22,13 @@ from roomkit_providers.voice._sip import (
 from roomkit_providers.voice._sip_auth import _NONCE_SWEEP_THRESHOLD
 from roomkit_providers.voice._sip_types import compute_digest as _compute_digest
 from roomkit_providers.voice._sip_types import redact_sip_credentials
+
+
+@pytest.fixture(autouse=True)
+def sip_module(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the fake SIP implementation local to these unit tests."""
+    monkeypatch.setitem(sys.modules, "aiosipua", types.ModuleType("aiosipua"))
+
 
 # ---------------------------------------------------------------------------
 # Fakes

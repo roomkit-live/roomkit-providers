@@ -157,6 +157,28 @@ For Twilio, bind the WebSocket accepted by your server. The adapter handles
 The Buzz watcher subscribes through the native Buzz relay. It uses
 `buzzkit` for audio only.
 
+### Check a SIP call locally
+
+`SIPVoiceBackend` handles signaling with `aiosipua` and sends media with
+`aiortp`. Wrap it in `SIPRealtimeTransport` for a realtime voice channel.
+Use `SIPVideoBackend` to receive a call with audio and video. Reserve at
+least two even RTP ports for each such call and leave the adjacent ports
+available for RTCP. For a gateway that negotiates media elsewhere, use
+`RTPVoiceBackend` or `RTPVideoBackend` directly.
+
+From a checkout with the matching Python package installed, run the loopback
+tests without a phone number, microphone, camera or external SIP service.
+
+```sh
+python -m pip install 'roomkit-providers[sip]' pytest pytest-asyncio
+python -I -m pytest -q tests/python/voice/test_sip_loopback.py
+```
+
+The tests check an authenticated call with bidirectional PCMU audio, repeated
+DTMF digits with and without SIP, and an incoming video call carrying a
+synthetic H.264 packet. They verify that a remote hangup removes both tracks.
+The video test checks packet delivery. It does not decode images.
+
 ### Browser calls
 
 Install `python -m pip install "roomkit-providers[fastrtc]>=0.19.0"`. The
