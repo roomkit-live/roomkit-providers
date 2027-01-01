@@ -88,6 +88,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aiortp"
+version = "0.8.0"
+source = "git+https://github.com/anganyAI/aiortp?rev=e1fbfcab24ac07a263bab38abc046b09d9561730#e1fbfcab24ac07a263bab38abc046b09d9561730"
+
+[[package]]
+name = "aiosipua"
+version = "0.7.1"
+source = "git+https://github.com/anganyAI/aiosipua?rev=f5aa85b5a114ef1e63baffa85b6b574ef88c1e3f#f5aa85b5a114ef1e63baffa85b6b574ef88c1e3f"
+
+[[package]]
 name = "aligned"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8382,6 +8392,24 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-tungstenite 0.30.0",
+ "uuid",
+]
+
+[[package]]
+name = "roomkit-providers-rtp"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "aiortp",
+ "aiosipua",
+ "bytes",
+ "futures-util",
+ "md-5",
+ "roomkit",
+ "serde_json",
+ "sha2 0.11.3",
+ "subtle",
+ "tokio",
+ "tracing",
  "uuid",
 ]
 

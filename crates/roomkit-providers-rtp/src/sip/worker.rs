@@ -1,0 +1,215 @@
+use super::{
+    Command, Dial, Events, Server, SipVoiceBackendOptions,
+    media::{self, Media},
+    signaling::{self, Answering, Calling, Endpoint, Retry},
+};
+use crate::RtpVoiceBackend;
+use aiosipua::{
+    dialog::Dialog,
+    signaling::InviteAction,
+    wire::{Message, StartLine},
+};
+use roomkit::{
+    ChannelError,
+    voice::{VoiceBackend, VoiceSession},
+};
+use std::{collections::HashMap, net::SocketAddr, sync::Arc, time::Duration};
+use tokio::{
+    net::UdpSocket,
+    sync::mpsc,
+    time::{self, Instant},
+};
+
+mod history;
+mod incoming;
+mod outgoing;
+mod watchdog;
+
+const ACK_TIMEOUT: Duration = Duration::from_secs(32);
+struct Active {
+    peer: SocketAddr,
+    dialog: Dialog,
+    session: Arc<VoiceSession>,
+    invite: Message,
+    reply: Message,
+    incoming: bool,
+    established: Instant,
+}
+
+struct Worker {
+    endpoint: Endpoint,
+    rtp: Arc<RtpVoiceBackend>,
+    events: Arc<Events>,
+    answering: HashMap<String, Answering>,
+    calling: HashMap<String, Calling>,
+    active: HashMap<String, Active>,
+    registrar: super::registration::Registrar,
+    history: history::History,
+    challenges: super::auth::Challenges,
+}
+
+pub(super) fn start(
+    options: SipVoiceBackendOptions,
+    rtp: Arc<RtpVoiceBackend>,
+    events: Arc<Events>,
+) -> Result<Server, ChannelError> {
+    let socket = std::net::UdpSocket::bind(options.local_sip_addr)?;
+    socket.set_nonblocking(true)?;
+    let address = socket.local_addr()?;
+    let receiver = UdpSocket::from_std(socket.try_clone()?)?;
+    let worker = Worker {
+        endpoint: Endpoint {
+            socket,
+            local: address,
+            options,
+        },
+        rtp,
+        events,
+        answering: HashMap::new(),
+        calling: HashMap::new(),
+        active: HashMap::new(),
+        history: history::History::default(),
+        registrar: super::registration::Registrar::default(),
+        challenges: super::auth::Challenges::default(),
+    };
+    let (commands, rx) = mpsc::channel(32);
+    let task = tokio::spawn(worker.run(receiver, rx));
+    Ok(Server {
+        address,
+        commands,
+        task,
+    })
+}
+
+impl Worker {
+    async fn run(mut self, socket: UdpSocket, mut commands: mpsc::Receiver<Command>) {
+        let mut buffer = vec![0; 65536];
+        let mut timer = time::interval(Duration::from_millis(50));
+        timer.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
+        loop {
+            tokio::select! {
+                command = commands.recv() => match command {
+                    Some(Command::Register(account)) => self.registrar.register(&self.endpoint,*account),
+                    Some(Command::Dial(dial)) => self.dial(*dial),
+                    Some(Command::Hangup(session, result)) => {
+                        drop(result.send(self.hangup(&session).await));
+                    }
+                    Some(Command::Close) | None => break,
+                },
+                received = socket.recv_from(&mut buffer) => match received {
+                    Ok((n, peer)) if peer.ip() == self.endpoint.local.ip() => {
+                        if let Some(msg) = buffer.get(..n).and_then(|b| signaling::parse(b, peer))
+                            && self.message(peer, msg).await.is_err() {
+                            tracing::debug!("Discarding invalid SIP message or failed response");
+                        }
+                    }
+                    Ok(_) => (),
+                    Err(_) => break,
+                },
+                _ = timer.tick() => {
+                    self.expire();
+                    self.expire_media().await;
+                },
+            }
+        }
+        for (_, mut call) in self.active.drain() {
+            drop(self.endpoint.hangup(call.peer, &mut call.dialog));
+        }
+        for (_, out) in self.calling.drain() {
+            self.endpoint.cancel(out, "SIP backend closed");
+        }
+        for (_, mut inc) in self.answering.drain() {
+            drop(self.endpoint.hangup(inc.peer, &mut inc.call.dialog));
+        }
+        drop(self.rtp.close().await);
+        self.registrar.close(&self.endpoint, &socket).await;
+    }
+
+    fn full(&self) -> bool {
+        let max = self.endpoint.options.max_sessions;
+        max > 0 && self.active.len() + self.answering.len() + self.calling.len() >= max
+    }
+
+    fn expire(&mut self) {
+        let now = Instant::now();
+        self.registrar.tick(&self.endpoint, now);
+        self.history.expire(now);
+        self.challenges.expire(now);
+        self.answering.retain(|_, inc| {
+            if now >= inc.retry.deadline {
+                drop(self.endpoint.hangup(inc.peer, &mut inc.call.dialog));
+                return false;
+            }
+            if inc.retry.due(now) {
+                drop(self.endpoint.send(inc.peer, &inc.answer));
+            }
+            true
+        });
+        let expired = self.calling.extract_if(|_, out| {
+            if now >= out.retry.deadline || out.dial.result.is_closed() {
+                return true;
+            }
+            if out.retry.due(now) {
+                drop(self.endpoint.send(out.dial.peer, &out.call.invite));
+            }
+            false
+        });
+        for (_, out) in expired {
+            self.history.cancel(&self.endpoint, out);
+        }
+    }
+
+    async fn message(&mut self, peer: SocketAddr, msg: Message) -> Result<(), ChannelError> {
+        let id = msg.first("call-id").ok_or("missing call ID")?.to_owned();
+        if matches!(msg.start, StartLine::Request { .. })
+            && self.history.replay(&self.endpoint, peer, &msg)?
+        {
+            return Ok(());
+        }
+        match (&msg.start, msg.method()) {
+            (StartLine::Response { .. }, Some("REGISTER")) => {
+                self.registrar.receive(&self.endpoint, peer, &msg);
+                Ok(())
+            }
+            (StartLine::Request { .. }, Some("INVITE")) => self.invite(id, peer, msg),
+            (StartLine::Request { .. }, Some("ACK")) => self.confirm(&id, peer, &msg),
+            (StartLine::Request { .. }, Some("BYE")) => self.bye(&id, peer, &msg).await,
+            (StartLine::Response { status, .. }, Some("INVITE")) => {
+                self.response(&id, peer, &msg, *status).await
+            }
+            _ => Ok(()),
+        }
+    }
+
+    async fn bye(&mut self, id: &str, peer: SocketAddr, msg: &Message) -> Result<(), ChannelError> {
+        let Some(active) = self.active.get_mut(id).filter(|x| x.peer == peer) else {
+            return Ok(());
+        };
+        let status = active.dialog.validate(msg).err().unwrap_or(200);
+        let reply = active.dialog.response(msg, status.into(), "", None);
+        let result = self.endpoint.send(peer, &reply);
+        if status == 200 {
+            let call = self.active.remove(id).ok_or("missing SIP dialog")?;
+            self.history.record(&call, Some((msg.clone(), reply)));
+            self.rtp.disconnect(&call.session).await?;
+            for callback in self.events.disconnected.snapshot() {
+                callback(Arc::clone(&call.session));
+            }
+        }
+        result
+    }
+
+    async fn hangup(&mut self, session: &Arc<VoiceSession>) -> Result<(), ChannelError> {
+        let Some((_, mut active)) = self
+            .active
+            .extract_if(|_, x| Arc::ptr_eq(session, &x.session))
+            .next()
+        else {
+            return Ok(());
+        };
+        self.history.record(&active, None);
+        let result = self.endpoint.hangup(active.peer, &mut active.dialog);
+        self.rtp.disconnect(session).await?;
+        result
+    }
+}

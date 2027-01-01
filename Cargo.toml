@@ -13,6 +13,8 @@ repository = "https://github.com/roomkit-live/roomkit-providers"
 publish = false
 
 [workspace.dependencies]
+aiortp = { git = "https://github.com/anganyAI/aiortp", rev = "e1fbfcab24ac07a263bab38abc046b09d9561730", version = "0.8.0" }
+aiosipua = { git = "https://github.com/anganyAI/aiosipua", rev = "f5aa85b5a114ef1e63baffa85b6b574ef88c1e3f", version = "0.7.1" }
 aws-sdk-bedrockruntime = { version = "1.161.0", default-features = false, features = ["rt-tokio", "default-https-client"] }
 # The in-memory Bedrock test peer reads and writes the signed SDK stream.
 aws-smithy-eventstream = "0.61.6"
@@ -109,8 +111,10 @@ whoami = "2"
 # The advisory lock's key, Python's `hashlib.blake2b(digest_size=8)`, so that
 # processes of both implementations exclude each other.
 blake2 = { version = "0.11", default-features = false }
-# The Postgres store's cross-read fixture digest (tests).
+# Digests for the Postgres cross-read tests and SIP authentication.
 sha2 = { version = "0.11", default-features = false }
+md-5 = { version = "0.11", default-features = false }
+subtle = { version = "2.6", default-features = false }
 # The HTTP client of the providers. No default feature: no system TLS
 # library, no HTTP/2, no proxy from the system's settings and no charset
 # support; a crate enables what it needs.

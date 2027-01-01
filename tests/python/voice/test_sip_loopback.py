@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import secrets
 import socket
 from contextlib import AsyncExitStack, ExitStack
@@ -10,7 +11,13 @@ from contextlib import AsyncExitStack, ExitStack
 import pytest
 from roomkit.video import VideoFrame
 from roomkit.voice import VoiceSession
-from roomkit_providers.voice import PT_PCMU, RTPVoiceBackend, SIPVideoBackend, SIPVoiceBackend
+from roomkit_providers.voice import (
+    PT_PCMA,
+    PT_PCMU,
+    RTPVoiceBackend,
+    SIPVideoBackend,
+    SIPVoiceBackend,
+)
 
 LOCAL = "127.0.0.1"
 
@@ -178,3 +185,84 @@ async def test_inbound_video_shares_the_sip_call() -> None:
         assert (await ended.get()).id == remote.id
         assert peer.get_session(remote.id) is None
         assert peer.video.get_session(remote.id) is None
+
+
+@pytest.mark.skipif(
+    "ROOMKIT_SIP_PEER" not in os.environ, reason="run via the Rust python_interop test"
+)
+@pytest.mark.parametrize("codec", [PT_PCMU, PT_PCMA])
+@pytest.mark.parametrize("incoming", [False, True])
+@pytest.mark.parametrize("authenticated", [False, True])
+async def test_rust_phone(codec: int, incoming: bool, authenticated: bool) -> None:
+    from aiosipua import SipDigestAuth
+
+    password = secrets.token_hex(16) if authenticated else None
+    env = os.environ.copy()
+    env.pop("ROOMKIT_TEST_SIP_PASSWORD", None)
+    if password:
+        env["ROOMKIT_TEST_SIP_PASSWORD"] = password
+    sip, media = udp_ports(1, 2)
+    caller = SIPVoiceBackend(
+        local_sip_addr=(LOCAL, sip),
+        local_rtp_ip=LOCAL,
+        rtp_port_start=media,
+        rtp_port_end=media + 2,
+        supported_codecs=[codec],
+        auth_users={"caller": password} if password else None,
+    )
+    arrivals: asyncio.Queue[VoiceSession] = asyncio.Queue()
+    departures: asyncio.Queue[VoiceSession] = asyncio.Queue()
+    caller.on_call(arrivals.put_nowait)
+    caller.on_call_disconnected(departures.put_nowait)
+    received: asyncio.Queue[tuple[str, bytes, int]] = asyncio.Queue()
+    digits: asyncio.Queue[tuple[str, str, float]] = asyncio.Queue()
+    caller.subscribe_audio_received(lambda s, f: received.put_nowait((s.id, f.data, f.sample_rate)))
+    caller.on_dtmf_received(lambda s, d: digits.put_nowait((s.id, d.digit, d.duration_ms)))
+
+    async with asyncio.timeout(7), AsyncExitStack() as stack:
+        stack.push_async_callback(caller.close)
+        await caller.start()
+        process = await asyncio.create_subprocess_exec(
+            os.environ["ROOMKIT_SIP_PEER"],
+            *([str(sip), str(codec)] if incoming else []),
+            stdout=asyncio.subprocess.PIPE,
+            env=env,
+        )
+        try:
+            assert process.stdout is not None
+            port = int(await process.stdout.readline())
+            call = (
+                await arrivals.get()
+                if incoming
+                else await caller.dial(
+                    to_uri=f"sip:peer@{LOCAL}",
+                    from_uri=f"sip:caller@{LOCAL}",
+                    proxy_addr=(LOCAL, port),
+                    codec=codec,
+                    timeout=3,
+                    auth=SipDigestAuth("caller", password) if password else None,
+                )
+            )
+            await caller.send_audio(call, (1000).to_bytes(2, "little") * 1600)
+            caller.end_of_response(call)
+            for _ in range(6):
+                target, pcm, rate = await received.get()
+                assert target == call.id
+                assert rate == 8000
+                assert len(pcm) == 320
+                assert -2100 <= int.from_bytes(pcm[:2], "little", signed=True) <= -1900
+            for digit in "11#":
+                caller.send_dtmf(call, digit, duration_ms=160)
+                assert await digits.get() == (call.id, digit, 160)
+            if incoming:
+                assert (await departures.get()).id == call.id
+            else:
+                await caller.disconnect(call)
+            assert caller.get_session(call.id) is None
+            assert (await process.wait()) == 0
+            assert int(await process.stdout.readline()) == codec
+            assert digits.empty()
+        finally:
+            if process.returncode is None:
+                process.kill()
+                await process.wait()

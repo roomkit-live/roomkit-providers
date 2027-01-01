@@ -1,0 +1,228 @@
+//! Reserve the advertised ports before signaling and hand the bound pair
+//! to the existing RTP transport without a close/rebind window.
+use super::{Dial, SipVoiceBackendOptions};
+use crate::{
+    media::{Format, Receiver, Transport},
+    transport::Sockets,
+};
+use aiosipua::{
+    call::IncomingCall,
+    headers::Address,
+    sdp::{Audio, Codec, SdpMessage, Session},
+};
+use roomkit::{
+    ChannelError,
+    model::{ChannelId, Metadata, ParticipantId, RoomId},
+    voice::{VoiceSession, VoiceSessionOptions, VoiceSessionState},
+};
+use serde_json::json;
+use std::{
+    net::{IpAddr, SocketAddr},
+    sync::Arc,
+    time::Duration,
+};
+
+fn codec(pt: u8) -> Codec {
+    Codec::new(pt.into(), if pt == 0 { "PCMU" } else { "PCMA" }, 8000)
+}
+
+fn local(options: &SipVoiceBackendOptions) -> Session {
+    Session::new(
+        &options.local_rtp_ip.to_string(),
+        &uuid::Uuid::new_v4().as_fields().0.to_string(),
+    )
+}
+
+pub(super) fn offer(
+    options: &SipVoiceBackendOptions,
+    sockets: &Sockets,
+    pt: u8,
+) -> Result<SdpMessage, ChannelError> {
+    Ok(local(options).audio_offer(
+        sockets.media.local_addr()?.port().into(),
+        &codec(pt),
+        options.dtmf_payload_type.into(),
+        20,
+    ))
+}
+
+fn telephone(sdp: &SdpMessage) -> Option<u8> {
+    let audio = sdp.media("audio")?;
+    let dtmf = audio.codecs.iter().find(|c| {
+        c.encoding_name.eq_ignore_ascii_case("telephone-event")
+            && c.clock_rate == 8000
+            && (96..=127).contains(&c.payload_type)
+            && audio.formats.contains(&c.payload_type.to_string())
+    })?;
+    u8::try_from(dtmf.payload_type).ok()
+}
+
+pub(super) struct Media {
+    pub session: Arc<VoiceSession>,
+    pub transport: Arc<Transport>,
+    pub receiver: Receiver,
+}
+
+impl Media {
+    pub(super) fn incoming(
+        options: &SipVoiceBackendOptions,
+        call: &IncomingCall,
+        peer: SocketAddr,
+        sockets: Sockets,
+    ) -> Result<(Self, SdpMessage), ChannelError> {
+        let offer = call.offer.as_ref().ok_or("no SDP offer")?;
+        let mut audio = Audio::new(sockets.media.local_addr()?.port().into());
+        audio.payloads = options
+            .supported_codecs
+            .iter()
+            .copied()
+            .map(i64::from)
+            .collect();
+        let dtmf = telephone(offer);
+        audio.dtmf = i64::from(dtmf.unwrap_or(0));
+        let agreed = local(options).negotiate(offer, Some(&audio), None)?;
+        let pt = u8::try_from(agreed.audio.ok_or("missing audio offer")?)?;
+        let session = incoming_session(call, pt)?;
+        Ok((
+            Self::open(session, sockets, offer, peer, pt, dtmf)?,
+            agreed.answer,
+        ))
+    }
+
+    pub(super) fn outgoing(
+        options: &SipVoiceBackendOptions,
+        dial: &Dial,
+        id: &str,
+        answer: &SdpMessage,
+        sockets: Sockets,
+    ) -> Result<Self, ChannelError> {
+        let dtmf = telephone(answer).filter(|pt| *pt == options.dtmf_payload_type);
+        let room = match &dial.options.room_id {
+            Some(room) => room.clone(),
+            None => RoomId::new(id)?,
+        };
+        let mut metadata = base(id, &room, dial.options.codec);
+        metadata.insert("direction".into(), json!("outbound"));
+        metadata.insert("caller".into(), json!(dial.from));
+        metadata.insert("callee".into(), json!(dial.to));
+        let session = VoiceSession::new(
+            id.into(),
+            room,
+            ParticipantId::new(&dial.to)?,
+            ChannelId::new(&dial.options.channel_id)?,
+            active(metadata),
+        );
+        Self::open(
+            Arc::new(session),
+            sockets,
+            answer,
+            dial.peer,
+            dial.options.codec,
+            dtmf,
+        )
+    }
+
+    fn open(
+        session: Arc<VoiceSession>,
+        sockets: Sockets,
+        sdp: &SdpMessage,
+        peer: SocketAddr,
+        pt: u8,
+        dtmf: Option<u8>,
+    ) -> Result<Self, ChannelError> {
+        let (host, port) = sdp.rtp_address("audio").ok_or("missing media address")?;
+        let ip = host.parse::<IpAddr>()?;
+        let port = u16::try_from(port)?;
+        // Never send media to a third party named by an unauthenticated peer.
+        if ip != peer.ip() || matches!(port, 0 | u16::MAX) {
+            return Err("invalid SIP media destination".into());
+        }
+        let audio = sdp.media("audio").ok_or("missing audio stream")?;
+        let expected = codec(pt);
+        if !audio.proto.eq_ignore_ascii_case("RTP/AVP")
+            || !audio.formats.contains(&pt.to_string())
+            || !audio.codecs.iter().any(|c| {
+                c.payload_type == i64::from(pt)
+                    && c.encoding_name
+                        .eq_ignore_ascii_case(&expected.encoding_name)
+                    && c.clock_rate == 8000
+                    && c.channels.unwrap_or(1) == 1
+            })
+        {
+            return Err("invalid SIP audio mapping".into());
+        }
+        sockets.connect(SocketAddr::new(ip, port))?;
+        let (transport, receiver) =
+            Transport::open(Format::sip(pt, dtmf)?, sockets, Duration::from_secs(5))?;
+        Ok(Self {
+            session,
+            transport,
+            receiver,
+        })
+    }
+}
+
+pub(super) fn incoming_id(call: &IncomingCall) -> &str {
+    call.invite
+        .first("x-session-id")
+        .filter(|v| !v.is_empty())
+        .unwrap_or(&call.dialog.call_id)
+}
+
+fn base(id: &str, room: &RoomId, pt: u8) -> Metadata {
+    Metadata::from_iter([
+        ("backend".into(), json!("sip")),
+        ("call_id".into(), json!(id)),
+        ("room_id".into(), json!(room)),
+        ("payload_type".into(), json!(pt)),
+        ("input_sample_rate".into(), json!(8000)),
+        ("output_sample_rate".into(), json!(8000)),
+        ("codec_sample_rate".into(), json!(8000)),
+    ])
+}
+
+fn active(metadata: Metadata) -> VoiceSessionOptions {
+    VoiceSessionOptions {
+        metadata,
+        state: VoiceSessionState::Active,
+        ..VoiceSessionOptions::default()
+    }
+}
+
+fn incoming_session(call: &IncomingCall, pt: u8) -> Result<Arc<VoiceSession>, ChannelError> {
+    let id = &call.dialog.call_id;
+    let from = Address::parse(call.invite.first("from").ok_or("missing caller")?);
+    let room = RoomId::new(
+        call.invite
+            .first("x-room-id")
+            .filter(|v| !v.is_empty())
+            .unwrap_or(id),
+    )?;
+    let participant = call
+        .invite
+        .first("x-session-id")
+        .filter(|v| !v.is_empty())
+        .unwrap_or(&call.dialog.remote_uri);
+    let headers: Metadata = call
+        .invite
+        .headers
+        .iter()
+        .filter(|(k, _)| k.get(..2).is_some_and(|v| v.eq_ignore_ascii_case("x-")))
+        .map(|(k, v)| (k.clone(), json!(v)))
+        .collect();
+    let mut metadata = base(id, &room, pt);
+    metadata.extend([
+        ("caller".into(), json!(call.dialog.remote_uri)),
+        ("callee".into(), json!(call.dialog.local_uri)),
+        ("caller_user".into(), json!(from.uri.user)),
+        ("caller_display_name".into(), json!(from.display_name)),
+        ("x_headers".into(), json!(headers)),
+    ]);
+    Ok(Arc::new(VoiceSession::new(
+        incoming_id(call).into(),
+        room,
+        ParticipantId::new(participant)?,
+        ChannelId::new("voice")?,
+        active(metadata),
+    )))
+}

@@ -6,6 +6,12 @@ User-visible changes in the Python package and Rust workspace.
 
 ### SIP and RTP calls
 
+- Rust applications can use `RtpVoiceBackend` for standalone RTP audio with
+  PCMU, PCMA or L16, keypad events, RTCP reports and playback interruption.
+- The optional Rust `sip` feature adds `SipVoiceBackend` for direct G.711
+  calls and local PBX calls between trusted processes on the same loopback
+  address. It supports Digest authentication, automatic registration renewal
+  and best-effort unregistration on close.
 - SIP audio and video calls now share admission and audio settings. Calls
   without enough RTP ports receive 503. A failed or cancelled media startup
   releases both ports and ends an already answered call.

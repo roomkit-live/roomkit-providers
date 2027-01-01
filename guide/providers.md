@@ -190,8 +190,8 @@ The Rust Twilio and Buzz crates handle messaging.
 | [Microphone and speakers](python.md#local-microphone-and-speakers), extra `local-audio` | `local_audio.LocalAudioBackend` | [`local-audio`](../crates/roomkit-providers-local-audio/README.md) |
 | [WebRTC calls](python.md#browser-calls), extra `fastrtc` | `voice.FastRTCVoiceBackend`, `voice.FastRTCVideoBackend`, `voice.FastRTCRealtimeTransport` | [`webrtc`](../crates/roomkit-providers-webrtc/README.md) |
 | [WebSocket audio](python.md#voice-transports), extra `websocket` | `voice.WebSocketRealtimeTransport` | [`websocket`](../crates/roomkit-providers-websocket/README.md) |
-| [SIP calls](python.md#check-a-sip-call-locally), extra `sip` | `voice.SIPVoiceBackend`, `voice.SIPVideoBackend`, `voice.SIPRealtimeTransport` | Python only |
-| [Standalone RTP](python.md#voice-transports), extra `rtp` | `voice.RTPVoiceBackend`, `voice.RTPVideoBackend` | Python only |
+| [SIP calls](python.md#check-a-sip-call-locally), extra `sip` | `voice.SIPVoiceBackend`, `voice.SIPVideoBackend`, `voice.SIPRealtimeTransport` | [Local audio](../crates/roomkit-providers-rtp/README.md#local-sip-calls) and local PBX registration with the `sip` feature. Remote PBX, video and realtime in Python only |
+| [Standalone RTP](python.md#voice-transports), extra `rtp` | `voice.RTPVoiceBackend`, `voice.RTPVideoBackend` | [`rtp`](../crates/roomkit-providers-rtp/README.md) for audio, video in Python only |
 | [Twilio Media Streams](python.md#voice-transports) | `voice.TwilioWebSocketBackend` | Python only |
 | [WebTransport](python.md#voice-transports), extra `webtransport` | `voice.WebTransportBackend` | Python only |
 | [Buzz huddles](python.md#voice-transports), extra `buzz` | `voice.BuzzHuddleBackend` | Python only |

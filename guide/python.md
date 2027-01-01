@@ -179,6 +179,24 @@ DTMF digits with and without SIP, and an incoming video call carrying a
 synthetic H.264 packet. They verify that a remote hangup removes both tracks.
 The video test checks packet delivery. It does not decode images.
 
+### Check Python calls against Rust
+
+The `aiortp` 0.8.0 wheel on PyPI reverses A-law sample polarity. A pair of
+Python phones using that wheel can reproduce the original audio because
+both ends reverse the sign. The PCMA check against Rust catches this.
+For PCMA, install the corrected source revision used in the Rust workspace.
+Its version number is unchanged, so force a reinstall in your test environment.
+This build requires Rust. PCMU works with the released wheel.
+
+```sh
+python -m pip install --force-reinstall --no-deps 'aiortp @ git+https://github.com/anganyAI/aiortp@e1fbfcab24ac07a263bab38abc046b09d9561730'
+ROOMKIT_PYTHON="$(python -c 'import sys; print(sys.executable)')" cargo test --locked -p roomkit-providers-rtp --features sip --test python_interop
+```
+
+The eight cases cover calls in each direction with PCMU or PCMA, with and
+without Digest authentication. Each call checks audio polarity, repeated
+keypad events and hangup.
+
 ### Browser calls
 
 Install `python -m pip install "roomkit-providers[fastrtc]>=0.19.0"`. The
