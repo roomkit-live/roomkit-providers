@@ -90,7 +90,8 @@ async def test_close_answers_registrar_challenge_before_stopping_udp() -> None:
     sip = pytest.importorskip("aiosipua")
     loop = asyncio.get_running_loop()
     (port,) = udp_ports(1)
-    phone = SIPVoiceBackend(local_sip_addr=(LOCAL, port), local_rtp_ip=LOCAL)
+    public = "192.0.2.33"
+    phone = SIPVoiceBackend(local_sip_addr=(LOCAL, port), local_rtp_ip=LOCAL, advertised_ip=public)
 
     async def registrar(sock: socket.socket) -> None:
         for expires, challenge in (("300", False), ("0", True), ("0", False)):
@@ -98,6 +99,9 @@ async def test_close_answers_registrar_challenge_before_stopping_udp() -> None:
             msg = sip.SipMessage.parse(data)
             assert msg.method == "REGISTER"
             assert msg.get_header("expires") == expires
+            assert addr == (LOCAL, port)
+            assert f"{public}:{port}" in msg.get_header("via")
+            assert f"{public}:{port}" in msg.get_header("contact")
             status = "401 Unauthorized" if challenge else "200 OK"
             headers = [f"SIP/2.0 {status}"]
             for key in ("Via", "From", "To", "Call-ID", "CSeq", "Contact"):
@@ -123,6 +127,42 @@ async def test_close_answers_registrar_challenge_before_stopping_udp() -> None:
                 sock.getsockname(), username="desk", password=secrets.token_hex(16)
             )
             await phone.close()
+
+
+async def test_advertised_address_applies_to_invite_headers_and_sdp() -> None:
+    sip = pytest.importorskip("aiosipua")
+    port, media = udp_ports(1, 2)
+    public = "192.0.2.33"
+    phone = SIPVoiceBackend(
+        local_sip_addr=(LOCAL, port),
+        local_rtp_ip=LOCAL,
+        advertised_ip=public,
+        rtp_port_start=media,
+        rtp_port_end=media + 2,
+    )
+    async with asyncio.timeout(4), AsyncExitStack() as stack:
+        sock = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+        sock.setblocking(False)
+        sock.bind((LOCAL, 0))
+        await phone.start()
+        stack.push_async_callback(phone.close)
+        async with asyncio.TaskGroup() as group:
+            pending = group.create_task(
+                phone.dial(
+                    to_uri=f"sip:desk@{LOCAL}",
+                    from_uri=f"sip:caller@{LOCAL}",
+                    proxy_addr=sock.getsockname(),
+                    codec=PT_PCMU,
+                )
+            )
+            data, addr = await asyncio.get_running_loop().sock_recvfrom(sock, 8192)
+            pending.cancel()
+        msg = sip.SipMessage.parse(data)
+        assert addr == (LOCAL, port)
+        assert msg.method == "INVITE"
+        assert f"{public}:{port}" in msg.get_header("via")
+        assert f"{public}:{port}" in msg.get_header("contact")
+        assert f"c=IN IP4 {public}" in msg.text
 
 
 async def test_authenticated_call_audio_digits_and_remote_hangup() -> None:

@@ -166,6 +166,21 @@ least two even RTP ports for each such call and leave the adjacent ports
 available for RTCP. For a gateway that negotiates media elsewhere, use
 `RTPVoiceBackend` or `RTPVideoBackend` directly.
 
+For a PBX behind a router, set `advertised_ip` to the address the PBX can
+reach. It replaces the IP in SIP Via, Contact and SDP. It does not bind
+that address or remap ports. Forward the SIP port and the configured
+RTP/RTCP range if needed. Always await `phone.close()` so the phone can
+answer an authentication challenge when removing its registration.
+
+Use an explicit nonzero SIP port with the published `aiosipua` 0.7.1 wheel.
+When asked for a dynamic port, that build sends zero in Contact. To use
+`local_sip_addr=("127.0.0.1", 0)`, build the revision below with Rust
+in the environment where you installed the SIP extra.
+
+```sh
+python -m pip install --force-reinstall --no-deps 'aiosipua @ git+https://github.com/anganyAI/aiosipua@e5efbb9e7fd136d8c049edf6db5236fc3ab0fc94'
+```
+
 From a checkout with the matching Python package installed, run the loopback
 tests without a phone number, microphone, camera or external SIP service.
 
@@ -176,7 +191,8 @@ python -I -m pytest -q tests/python/voice/test_sip_loopback.py
 
 The tests check an authenticated call with bidirectional PCMU audio, repeated
 DTMF digits with and without SIP, and an incoming video call carrying a
-synthetic H.264 packet. They verify that a remote hangup removes both tracks.
+synthetic H.264 packet. They check advertised addresses, authenticated
+unregistration and removal of both tracks on remote hangup.
 The video test checks packet delivery. It does not decode images.
 
 ### Check Python calls against Rust

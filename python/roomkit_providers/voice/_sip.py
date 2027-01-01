@@ -380,14 +380,20 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         self._uas.on_ack_timeout = self._handle_ack_timeout
 
         await self._uas.start()
+        # Port zero is resolved only once the transport has bound its socket.
+        self._transport_addr_resolved = self._advertised_ip is not None
+        if self._advertised_ip is not None:
+            public = (self._advertised_ip, self._transport.local_addr[1])
+            self._uac.advertised_addr = public
+            self._uas.advertised_addr = public
 
         self._stats_task = asyncio.get_running_loop().create_task(
             self._audio_stats_loop(), name="sip_audio_stats"
         )
         logger.info(
             "SIP backend listening on %s:%d",
-            self._local_sip_addr[0],
-            self._local_sip_addr[1],
+            self._transport.local_addr[0],
+            self._transport.local_addr[1],
         )
 
     def _handle_transfer_progress(self, call_id: str, code: int, _reason: str) -> None:

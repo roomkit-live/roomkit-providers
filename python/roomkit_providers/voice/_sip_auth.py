@@ -245,7 +245,7 @@ class SIPAuthMixin:
         contact: str | None = None
         if self._transport is not None:
             addr = self._transport.local_addr
-            contact = f"<sip:{addr[0]}:{addr[1]}>"
+            contact = f"<sip:{self._advertised_ip or addr[0]}:{addr[1]}>"
 
         resp = call.dialog.create_response(call.invite, 401, "Unauthorized", contact=contact)
         resp.headers.set_single("WWW-Authenticate", challenge)
