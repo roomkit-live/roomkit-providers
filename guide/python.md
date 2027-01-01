@@ -236,8 +236,10 @@ python -m pip install --force-reinstall --no-deps 'aiortp @ git+https://github.c
 ROOMKIT_PYTHON="$(python -c 'import sys; print(sys.executable)')" cargo test --locked -p roomkit-providers-rtp --features sip --test python_interop
 ```
 
-The eight cases cover calls in each direction with PCMU or PCMA, with and
-without Digest authentication. Each call checks audio polarity, repeated
+The eight G.711 cases cover calls in each direction with PCMU or PCMA, with
+and without Digest authentication. Install the optional Python codec with
+`python -m pip install G722` before running the command to include four more
+calls using G.722. Each call checks PCM rate, audio polarity, repeated
 keypad events and hangup.
 
 ### Browser calls

@@ -49,9 +49,9 @@ pub struct RtpVoiceBackendOptions {
     pub local_addr: (String, u16),
     /// Default remote host and RTP port, overridable on connect.
     pub remote_addr: Option<(String, u16)>,
-    /// Payload type for PCMU (0), PCMA (8) or L16 (11).
+    /// Payload type for PCMU (0), PCMA (8), G.722 (9) or L16 (11).
     pub payload_type: u8,
-    /// Media ticks per second, normally 8000 for G.711.
+    /// Media ticks per second, 8000 for G.711 and G.722.
     pub clock_rate: u32,
     /// Telephone-event payload type, normally 101.
     pub dtmf_payload_type: u8,
@@ -144,6 +144,15 @@ impl RtpVoiceBackendOptions {
         metadata.insert("remote_addr".into(), json!(remote));
         metadata.insert("payload_type".into(), json!(self.payload_type));
         metadata.insert("clock_rate".into(), json!(self.clock_rate));
+        if self.payload_type == 9 {
+            for key in [
+                "input_sample_rate",
+                "output_sample_rate",
+                "codec_sample_rate",
+            ] {
+                metadata.insert(key.into(), json!(format.sample_rate()));
+            }
+        }
         metadata.insert("backend".into(), json!("rtp"));
         Transport::open(format, sockets, interval)
     }

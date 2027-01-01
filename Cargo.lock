@@ -5276,6 +5276,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "nanoaudio-core"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "22ff788a8aae291c8eba3697cacac1666b86cdb702bd342b41b4c5d58baeffb5"
+
+[[package]]
+name = "nanoaudio-g722"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2a1ab29be09216dcd7e687f519470cc8795db9707410a5fa541f249c5f324c73"
+dependencies = [
+ "nanoaudio-core",
+ "wide",
+]
+
+[[package]]
 name = "nanorand"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8404,6 +8420,7 @@ dependencies = [
  "bytes",
  "futures-util",
  "md-5",
+ "nanoaudio-g722",
  "roomkit",
  "serde_json",
  "sha2 0.11.3",
@@ -12010,6 +12027,15 @@ dependencies = [
  "objc2-system-configuration",
  "wasite",
  "web-sys",
+]
+
+[[package]]
+name = "wide"
+version = "1.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbd369bff78f02972ae98b7c4f78e737b626266f55d779fb1e40e91babb72a09"
+dependencies = [
+ "bytemuck",
 ]
 
 [[package]]

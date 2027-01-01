@@ -22,8 +22,14 @@ use std::{
     time::Duration,
 };
 
-fn codec(pt: u8) -> Codec {
-    Codec::new(pt.into(), if pt == 0 { "PCMU" } else { "PCMA" }, 8000)
+fn codec(pt: u8) -> Result<Codec, ChannelError> {
+    let name = match pt {
+        9 => "G722",
+        8 => "PCMA",
+        0 => "PCMU",
+        _ => return Err("unsupported SIP audio payload type".into()),
+    };
+    Ok(Codec::new(pt.into(), name, 8000))
 }
 
 fn local(options: &SipVoiceBackendOptions, sockets: &Sockets) -> Result<Session, ChannelError> {
@@ -43,7 +49,7 @@ pub(super) fn offer(
 ) -> Result<SdpMessage, ChannelError> {
     Ok(local(options, sockets)?.audio_offer(
         sockets.media.local_addr()?.port().into(),
-        &codec(pt),
+        &codec(pt)?,
         options.dtmf_payload_type.into(),
         20,
     ))
@@ -147,7 +153,7 @@ impl Media {
             return Err("invalid SIP media destination".into());
         }
         let audio = sdp.media("audio").ok_or("missing audio stream")?;
-        let expected = codec(pt);
+        let expected = codec(pt)?;
         if !audio.proto.eq_ignore_ascii_case("RTP/AVP")
             || !audio.formats.contains(&pt.to_string())
             || !audio.codecs.iter().any(|c| {
@@ -179,14 +185,15 @@ pub(super) fn incoming_id(call: &IncomingCall) -> &str {
 }
 
 fn base(id: &str, room: &RoomId, pt: u8) -> Metadata {
+    let rate = crate::media::pcm_rate(pt, 8000);
     Metadata::from_iter([
         ("backend".into(), json!("sip")),
         ("call_id".into(), json!(id)),
         ("room_id".into(), json!(room)),
         ("payload_type".into(), json!(pt)),
-        ("input_sample_rate".into(), json!(8000)),
-        ("output_sample_rate".into(), json!(8000)),
-        ("codec_sample_rate".into(), json!(8000)),
+        ("input_sample_rate".into(), json!(rate)),
+        ("output_sample_rate".into(), json!(rate)),
+        ("codec_sample_rate".into(), json!(rate)),
     ])
 }
 

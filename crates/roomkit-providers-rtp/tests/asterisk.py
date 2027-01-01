@@ -37,7 +37,7 @@ nofork=yes
     res_pjsip_authenticator_digest res_pjsip_outbound_authenticator_digest
     res_pjsip_endpoint_identifier_user res_pjsip_registrar res_pjsip_pubsub
     res_pjsip_session res_pjsip_sdp_rtp chan_pjsip pbx_config
-    bridge_simple app_echo app_dial codec_alaw codec_ulaw codec_a_mu""".split()
+    bridge_simple app_echo app_dial codec_g722 codec_alaw codec_ulaw codec_a_mu""".split()
     (root / "modules.conf").write_text(
         "[modules]\nautoload=no\n" + "".join(f"load={m}.so\n" for m in modules)
     )
@@ -87,7 +87,7 @@ bind=127.0.0.{2 if split else 1}:25066
 type=endpoint
 context=lab
 disallow=all
-allow=ulaw,alaw
+allow=ulaw,alaw,g722
 auth={user}-auth
 aors={user}
 direct_media=no

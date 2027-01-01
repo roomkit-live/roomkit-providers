@@ -7,11 +7,13 @@ User-visible changes in the Python package and Rust workspace.
 ### SIP and RTP calls
 
 - Rust applications can use `RtpVoiceBackend` for standalone RTP audio with
-  PCMU, PCMA or L16, keypad events, RTCP reports and playback interruption.
-- The optional Rust `sip` feature adds `SipVoiceBackend` for direct G.711
-  calls and network PBX calls. The listener defaults to loopback. It supports
+  PCMU, PCMA, G.722 or L16, keypad events, RTCP reports and playback interruption.
+- The optional Rust `sip` feature adds `SipVoiceBackend` for direct calls
+  and network PBX calls. The listener defaults to loopback. It supports
   Digest authentication, automatic registration renewal and best-effort
   unregistration on close.
+- G.722 (payload 9) uses 16 kHz mono PCM and an 8 kHz RTP clock in Rust.
+  Outgoing SIP calls still default to PCMU.
 - Rust and Python SIP applications can restrict signaling by IP and UDP port
   with `trusted_peers` and allow separate SDP relays with `trusted_media_ips`.
   Rust defaults to the peer IP for media. Python keeps its previous routing

@@ -93,6 +93,53 @@ async fn codecs_and_clock_on_the_wire() -> Result {
 }
 
 #[tokio::test]
+async fn g722_uses_two_pcm_samples_per_tick_and_keeps_history_across_packets() -> Result {
+    let (peer, _control) = pair().await?;
+    let backend = RtpVoiceBackend::new(options(9));
+    let call = connect(&backend, peer.local_addr()?.port()).await?;
+    assert_eq!(call.metadata.lock().unwrap()["clock_rate"], 8000);
+    assert_eq!(call.metadata.lock().unwrap()["codec_sample_rate"], 16_000);
+    let pcm = 1000_i16.to_le_bytes().repeat(640);
+    backend
+        .send_audio(&call, VoiceAudio::Bytes(pcm.into()))
+        .await?;
+    let a = recv(&peer).await?;
+    let b = recv(&peer).await?;
+    assert_eq!((a.payload_type, b.payload_type), (9, 9));
+    assert_eq!((a.payload.len(), b.payload.len()), (160, 160));
+    assert_eq!(b.timestamp, a.timestamp.wrapping_add(160));
+    // FFmpeg G.722 reference for consecutive 20 ms packets of constant PCM.
+    assert!(a.payload.starts_with(&[222, 52, 148, 34, 137, 32, 160, 36]));
+    assert!(
+        b.payload
+            .starts_with(&[250, 247, 255, 241, 248, 248, 245, 250])
+    );
+    backend.disconnect(&call).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn g722_short_packets_advance_by_the_audio_sent() -> Result {
+    let (peer, _control) = pair().await?;
+    let backend = RtpVoiceBackend::new(options(9));
+    let call = connect(&backend, peer.local_addr()?.port()).await?;
+    let send = |data| backend.send_audio(&call, VoiceAudio::Bytes(data));
+    assert!(send(Bytes::from_static(&[0])).await.is_err());
+    send(Bytes::from(vec![0; 320])).await?;
+    send(Bytes::from_static(&[0, 0])).await?;
+    send(Bytes::from(vec![0; 640])).await?;
+    let first = recv(&peer).await?;
+    let tail = recv(&peer).await?;
+    let next = recv(&peer).await?;
+    assert_eq!(first.payload.len(), 80);
+    assert_eq!(tail.payload.len(), 1);
+    assert_eq!(tail.timestamp, first.timestamp.wrapping_add(80));
+    assert_eq!(next.timestamp, tail.timestamp.wrapping_add(1));
+    backend.close().await?;
+    Ok(())
+}
+
+#[tokio::test]
 async fn stream_splits_pcm_pads_tail_and_cancels_pending_read() -> Result {
     let (peer, _control) = pair().await?;
     let backend = RtpVoiceBackend::new(options(8));
@@ -311,6 +358,10 @@ async fn bad_addresses_and_invalid_payloads_leave_no_session() -> Result {
     }
     for invalid in [
         options(99),
+        RtpVoiceBackendOptions {
+            clock_rate: 16_000,
+            ..options(9)
+        },
         RtpVoiceBackendOptions {
             dtmf_payload_type: 8,
             ..options(8)

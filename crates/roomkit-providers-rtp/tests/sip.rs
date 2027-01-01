@@ -50,7 +50,22 @@ async fn media(
     out: &VoiceSession,
     receiver: &SipVoiceBackend,
     incoming: &VoiceSession,
+    pt: u8,
 ) -> Result {
+    let rate = if pt == 9 { 16_000 } else { 8000 };
+    {
+        let meta = incoming
+            .metadata
+            .lock()
+            .map_err(|_| "metadata lock poisoned")?;
+        for key in [
+            "codec_sample_rate",
+            "input_sample_rate",
+            "output_sample_rate",
+        ] {
+            assert_eq!(meta.get(key), Some(&json!(rate)));
+        }
+    }
     let (tx, mut frames) = mpsc::unbounded_channel();
     let off = receiver
         .on_audio_received(Arc::new(move |s, pcm| {
@@ -68,13 +83,14 @@ async fn media(
     sender
         .send_audio(
             out,
-            VoiceAudio::Bytes(1000_i16.to_le_bytes().repeat(480).into()),
+            VoiceAudio::Bytes(1000_i16.to_le_bytes().repeat(rate * 3 / 50).into()),
         )
         .await?;
     let (target, frame) = timeout(WAIT, frames.recv()).await?.ok_or("missing PCM")?;
     assert!(std::ptr::eq(target.as_ref(), incoming));
-    assert_eq!(frame.len(), 320);
-    let sample = i16::from_le_bytes(frame.get(..2).ok_or("truncated sample")?.try_into()?);
+    assert_eq!(frame.len(), rate / 25);
+    // G.722 needs a few samples to converge at the start of the stream.
+    let sample = i16::from_le_bytes(*frame.as_chunks::<2>().0.last().ok_or("truncated sample")?);
     assert!((950..=1050).contains(&sample));
     for digit in "11#".chars() {
         sender.send_dtmf(out, digit, SendDtmfOptions::default())?;
@@ -103,7 +119,7 @@ async fn media_both_directions_with_dynamic_digits_and_reused_extension() -> Res
         .on_client_disconnected(Arc::new(move |s| drop(tx.send(s))))
         .ok_or("missing callback support")?;
     let mut previous: Option<Arc<VoiceSession>> = None;
-    for pt in [0, 8] {
+    for pt in [9, 0, 8] {
         let out = caller.dial(TO, FROM, addr, request(pt)).await?;
         let inc = timeout(WAIT, calls.recv()).await?.ok_or("missing call")?;
         assert_eq!(inc.id, "extension");
@@ -129,8 +145,8 @@ async fn media_both_directions_with_dynamic_digits_and_reused_extension() -> Res
         let error = caller.dial(TO, FROM, addr, request(pt)).await.unwrap_err();
         assert!(error.to_string().contains("486"));
         assert!(calls.is_empty());
-        media(&caller, &out, &desk, &inc).await?;
-        media(&desk, &inc, &caller, &out).await?;
+        media(&caller, &out, &desk, &inc, pt).await?;
+        media(&desk, &inc, &caller, &out, pt).await?;
         caller.disconnect(&out).await?;
         let closed = timeout(WAIT, ended.recv()).await?.ok_or("missing hangup")?;
         assert!(Arc::ptr_eq(&inc, &closed));

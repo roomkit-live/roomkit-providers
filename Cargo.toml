@@ -13,6 +13,7 @@ repository = "https://github.com/roomkit-live/roomkit-providers"
 publish = false
 
 [workspace.dependencies]
+nanoaudio-g722 = "0.1.1"
 aiortp = { git = "https://github.com/anganyAI/aiortp", rev = "e1fbfcab24ac07a263bab38abc046b09d9561730", version = "0.8.0" }
 aiosipua = { git = "https://github.com/anganyAI/aiosipua", rev = "e5efbb9e7fd136d8c049edf6db5236fc3ab0fc94", version = "0.7.1" }
 aws-sdk-bedrockruntime = { version = "1.161.0", default-features = false, features = ["rt-tokio", "default-https-client"] }

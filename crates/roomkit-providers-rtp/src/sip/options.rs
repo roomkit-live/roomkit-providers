@@ -29,7 +29,7 @@ pub struct SipVoiceBackendOptions {
     pub rtp_port_start: u16,
     /// Exclusive end of the RTP port range.
     pub rtp_port_end: u16,
-    /// Permitted G.711 payloads, PCMU (0) and PCMA (8).
+    /// Permitted payloads: G.722 (9), PCMU (0) and PCMA (8).
     pub supported_codecs: Vec<u8>,
     /// Dynamic telephone-event payload in outgoing offers.
     pub dtmf_payload_type: u8,
@@ -52,7 +52,7 @@ impl Default for SipVoiceBackendOptions {
             auth_realm: "roomkit".into(),
             rtp_port_start: 10000,
             rtp_port_end: 20000,
-            supported_codecs: vec![0, 8],
+            supported_codecs: vec![9, 0, 8],
             dtmf_payload_type: 101,
             max_sessions: 0,
             rtp_establishment_timeout: Duration::from_secs(60),
@@ -67,7 +67,10 @@ impl SipVoiceBackendOptions {
         }
         self.validate_addresses()?;
         if self.supported_codecs.is_empty()
-            || !self.supported_codecs.iter().all(|pt| matches!(pt, 0 | 8))
+            || !self
+                .supported_codecs
+                .iter()
+                .all(|pt| matches!(pt, 0 | 8 | 9))
             || !(96..=127).contains(&self.dtmf_payload_type)
         {
             return Err("invalid SIP codec or telephone-event payload".into());
@@ -122,7 +125,7 @@ pub struct DialOptions {
     pub room_id: Option<RoomId>,
     /// Voice channel for this leg.
     pub channel_id: String,
-    /// G.711 payload type.
+    /// Audio payload type. Defaults to PCMU (0).
     pub codec: u8,
     /// How long to wait for a final answer.
     pub timeout: Duration,

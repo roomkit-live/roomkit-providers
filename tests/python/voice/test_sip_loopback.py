@@ -12,6 +12,7 @@ import pytest
 from roomkit.video import VideoFrame
 from roomkit.voice import VoiceSession
 from roomkit_providers.voice import (
+    PT_G722,
     PT_PCMA,
     PT_PCMU,
     RTPVoiceBackend,
@@ -287,12 +288,15 @@ async def test_inbound_video_shares_the_sip_call() -> None:
 @pytest.mark.skipif(
     "ROOMKIT_SIP_PEER" not in os.environ, reason="run via the Rust python_interop test"
 )
-@pytest.mark.parametrize("codec", [PT_PCMU, PT_PCMA])
+@pytest.mark.parametrize("codec", [PT_PCMU, PT_PCMA, PT_G722])
 @pytest.mark.parametrize("incoming", [False, True])
 @pytest.mark.parametrize("authenticated", [False, True])
 async def test_rust_phone(codec: int, incoming: bool, authenticated: bool) -> None:
     from aiosipua import SipDigestAuth
 
+    if codec == PT_G722:
+        pytest.importorskip("G722")
+    expected_rate = 16000 if codec == PT_G722 else 8000
     password = secrets.token_hex(16) if authenticated else None
     env = os.environ.copy()
     env.pop("ROOMKIT_TEST_SIP_PASSWORD", None)
@@ -340,14 +344,14 @@ async def test_rust_phone(codec: int, incoming: bool, authenticated: bool) -> No
                     auth=SipDigestAuth("caller", password) if password else None,
                 )
             )
-            await caller.send_audio(call, (1000).to_bytes(2, "little") * 1600)
+            await caller.send_audio(call, (1000).to_bytes(2, "little") * (expected_rate // 5))
             caller.end_of_response(call)
             for _ in range(6):
                 target, pcm, rate = await received.get()
                 assert target == call.id
-                assert rate == 8000
-                assert len(pcm) == 320
-                assert -2100 <= int.from_bytes(pcm[:2], "little", signed=True) <= -1900
+                assert rate == expected_rate
+                assert len(pcm) == expected_rate // 25
+                assert -2100 <= int.from_bytes(pcm[-2:], "little", signed=True) <= -1900
             for digit in "11#":
                 caller.send_dtmf(call, digit, duration_ms=160)
                 assert await digits.get() == (call.id, digit, 160)

@@ -47,8 +47,12 @@ two ports independently. The remote endpoint must send from its configured
 ports. Use trusted signaling to choose that endpoint.
 
 RoomKit receives and sends signed mono PCM16 in little-endian order. The wire
-formats are PCMU (payload type 0, the default), PCMA (8) and L16 (11). Match
-the clock rate to the negotiated media, 8 kHz by default. Streaming playback
+formats are PCMU (payload type 0, the default), PCMA (8), G.722 (9) and
+L16 (11). Match the clock rate to the negotiated media, 8 kHz by default.
+For G.722, use `payload_type: 9` and keep `clock_rate: 8000`. Each 20 ms
+packet carries 320 PCM samples at 16 kHz in 160 bytes, advancing the RTP
+timestamp by 160 ticks as specified in [RFC 3551 §4.5.2](https://www.rfc-editor.org/rfc/rfc3551.html#section-4.5.2).
+Streaming playback
 joins partial samples and pads the last packet to 20 ms. Telephone events use
 payload type 101 and RTCP reports average five seconds apart by default.
 
@@ -94,7 +98,13 @@ Use `on_call` to route the original session before `on_session_ready`.
 The incoming session uses `X-Session-ID` and `X-Room-ID` when supplied,
 otherwise the SIP call ID. Only trust these headers from authorized
 peers. Duplicate live session IDs are rejected. The audio path supports
-PCMU and PCMA at 8 kHz and negotiated telephone events. Set
+PCMU and PCMA at 8 kHz, G.722 at 16 kHz and negotiated telephone events.
+To call a wideband extension, set `DialOptions { codec: 9, ..Default::default() }`.
+The outgoing default is PCMU. Incoming calls allow all three by default.
+If you restrict `supported_codecs`, include the payloads you use for dialing.
+The session's `input_sample_rate`, `output_sample_rate` and `codec_sample_rate`
+describe the PCM rate. Both G.711 and G.722 negotiate keypad events at 8 kHz.
+Set
 `rtp_establishment_timeout` or `rtp_inactivity_timeout` to zero to disable
 the corresponding check. A remote hangup or a media timeout triggers
 `on_call_disconnected` once.
@@ -162,7 +172,8 @@ To exercise the Rust and Python backends together, use an interpreter with
 this checkout's Python package, the SIP extra, pytest and pytest-asyncio.
 Follow the [Python setup for PCMA](../../guide/python.md#check-python-calls-against-rust)
 to get the A-law fix missing from the published `aiortp` 0.8.0 wheel.
-The test exchanges audio and keypad events in both directions without a PBX.
+Install Python's optional `G722` package to include wideband calls. The test
+exchanges audio and keypad events in both directions without a PBX.
 
 ```sh
 ROOMKIT_PYTHON=/path/to/python cargo test -p roomkit-providers-rtp --features sip --test python_interop
@@ -171,7 +182,7 @@ ROOMKIT_PYTHON=/path/to/python cargo test -p roomkit-providers-rtp --features si
 The optional PBX tests use Asterisk with PJSIP on Ubuntu x86-64. The fixture
 starts its own instance on loopback in a temporary directory, generates
 one-time credentials and removes the configuration on exit. It checks
-authenticated echo for both codecs, a call to a registered extension,
+authenticated echo for all three codecs, a call to a registered extension,
 two-way audio, hangup and contact removal. It runs with a single PBX address
 and with separate signaling and media addresses. The Rust test also checks
 that an unlisted relay is rejected. Run from the workspace root.

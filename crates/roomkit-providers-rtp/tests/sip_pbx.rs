@@ -51,7 +51,7 @@ fn options(codec: u8) -> Result<DialOptions> {
 
 #[tokio::test]
 #[ignore = "requires the local Asterisk test fixture"]
-async fn authenticated_echo_both_codecs() -> Result {
+async fn authenticated_echo_all_codecs() -> Result {
     let caller = phone();
     let (tx, mut audio) = mpsc::unbounded_channel();
     let off = caller
@@ -64,7 +64,7 @@ async fn authenticated_echo_both_codecs() -> Result {
         }))
         .ok_or("no audio callbacks")?;
     caller.start().await?;
-    for codec in [0, 8] {
+    for codec in [0, 8, 9] {
         let call = caller
             .dial(
                 &format!("sip:600@{}", pbx()),
@@ -73,7 +73,9 @@ async fn authenticated_echo_both_codecs() -> Result {
                 options(codec)?,
             )
             .await?;
-        let pcm = 1000_i16.to_le_bytes().repeat(1600);
+        let pcm = 1000_i16
+            .to_le_bytes()
+            .repeat(if codec == 9 { 3200 } else { 1600 });
         caller
             .send_audio(&call, VoiceAudio::Bytes(pcm.into()))
             .await?;

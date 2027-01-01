@@ -1,6 +1,6 @@
 use super::{Events, RtpVoiceBackendOptions, lock, transport::Sockets};
 use aiortp::{
-    audio::{Concealer, Law, swap_l16},
+    audio::Concealer,
     dtmf,
     rtp::Packet,
     sender::Sender,
@@ -18,7 +18,9 @@ use std::{
 use tokio::net::UdpSocket as Socket;
 use uuid::Uuid;
 
+mod codec;
 mod control;
+use codec::{Decoder, Encoder};
 use control::Reports;
 
 const DIGITS: &str = "0123456789*#ABCD";
@@ -28,12 +30,20 @@ const CN: u8 = 13;
 pub(super) struct Format {
     audio: u8,
     telephone: u8,
-    rate: u32,
-    law: Option<Law>,
+    clock_rate: u32,
     sip_session: bool,
 }
 
+// RFC 3551 section 4.5.2 keeps G.722 timestamps at 8 kHz for 16 kHz audio.
+pub(super) fn pcm_rate(pt: u8, clock_rate: u32) -> u32 {
+    if pt == 9 { 16_000 } else { clock_rate }
+}
+
 impl Format {
+    pub(super) fn sample_rate(self) -> u32 {
+        pcm_rate(self.audio, self.clock_rate)
+    }
+
     #[cfg(feature = "sip")]
     pub(super) fn sip(pt: u8, dtmf: Option<u8>) -> Result<Self, ChannelError> {
         let mut format = Self::new(&RtpVoiceBackendOptions {
@@ -48,12 +58,9 @@ impl Format {
     }
 
     pub(super) fn new(options: &RtpVoiceBackendOptions) -> Result<Self, ChannelError> {
-        let law = match options.payload_type {
-            0 => Some(Law::Mu),
-            8 => Some(Law::A),
-            11 => None,
-            _ => return Err("unsupported RTP audio payload type".into()),
-        };
+        if options.payload_type == 9 && options.clock_rate != 8000 {
+            return Err("G.722 requires an 8000 Hz RTP clock".into());
+        }
         let telephone = options.dtmf_payload_type;
         if telephone > 127 || telephone == CN || telephone == options.payload_type {
             return Err("invalid RTP telephone-event payload type".into());
@@ -64,8 +71,7 @@ impl Format {
         Ok(Self {
             audio: options.payload_type,
             telephone,
-            rate: options.clock_rate,
-            law,
+            clock_rate: options.clock_rate,
             sip_session: false,
         })
     }
@@ -75,6 +81,7 @@ struct Output {
     socket: UdpSocket,
     control: UdpSocket,
     sender: Sender,
+    encoder: Encoder,
     digit_ts: u32,
 }
 
@@ -103,11 +110,12 @@ impl Transport {
         let id = Uuid::new_v4();
         let (ssrc, seq, _, &[a, b, c, d, ..]) = id.as_fields();
         let mut sender = Sender::new(ssrc, seq, u32::from_be_bytes([a, b, c, d]), false, false);
-        sender.increment = format.rate / 50;
+        sender.increment = format.clock_rate / 50;
         let output = Output {
             socket: sockets.media.try_clone()?,
             control: sockets.control.try_clone()?,
             sender,
+            encoder: Encoder::new(format.audio)?,
             digit_ts: 0,
         };
         let transport = Arc::new(Self {
@@ -126,7 +134,8 @@ impl Transport {
                 AudioSession::new(16, 4, false, format.telephone, CN)
             }
             .ok_or("invalid RTP jitter configuration")?,
-            concealer: Concealer::new(format.rate, 60),
+            decoder: Decoder::new(format.audio)?,
+            concealer: Concealer::new(format.sample_rate(), 60),
             origin: Instant::now(),
         };
         Ok((transport, receiver))
@@ -140,18 +149,20 @@ impl Transport {
         self.format.sip_session
     }
     pub(super) fn frame_bytes(&self) -> usize {
-        2 * (self.format.rate as usize / 50)
+        2 * (self.format.sample_rate() as usize / 50)
     }
     pub(super) fn audio(&self, pcm: &[u8]) -> Result<(), ChannelError> {
         if pcm.is_empty() {
             return Ok(());
         }
-        let bytes = match self.format.law {
-            Some(law) => law.encode_pcm(pcm),
-            None => swap_l16(pcm).ok_or("truncated L16 sample")?,
-        };
         let mut guard = lock(&self.output);
         let out = guard.as_mut().ok_or("RTP session has ended")?;
+        let bytes = out.encoder.encode(pcm)?;
+        if self.format.audio == 9 {
+            // At 64 kbit/s each encoded octet represents one RTP tick,
+            // even for a short last packet or a synchronous write.
+            out.sender.increment = u32::try_from(bytes.len())?;
+        }
         out.packet(self.format.audio, bytes, out.sender.timestamp, false)?;
         out.sender.advance();
         Ok(())
@@ -168,13 +179,13 @@ impl Transport {
         if ms == 0 {
             return Err("invalid DTMF duration".into());
         }
-        let events = dtmf::packets(code, ms, 10, self.format.rate)
+        let events = dtmf::packets(code, ms, 10, self.format.clock_rate)
             .ok_or("DTMF duration exceeds one event")?;
         let mut guard = lock(&self.output);
         let out = guard.as_mut().ok_or("RTP session has ended")?;
         let ts = out.digit_ts;
         // A new press must differ from all three copies of the preceding end.
-        out.digit_ts = ts.wrapping_add((ms + 50) * self.format.rate / 1000);
+        out.digit_ts = ts.wrapping_add((ms + 50) * self.format.clock_rate / 1000);
         for (marker, event) in events {
             out.packet(self.format.telephone, event.encode().to_vec(), ts, marker)?;
         }
@@ -187,6 +198,7 @@ pub(super) struct Receiver {
     reports: Reports,
     transport: Arc<Transport>,
     session: AudioSession,
+    decoder: Decoder,
     concealer: Concealer,
     origin: Instant,
 }
@@ -224,7 +236,8 @@ impl Receiver {
         if ![format.audio, format.telephone, CN].contains(&packet.payload_type) {
             return;
         }
-        let ticks = self.origin.elapsed().as_nanos() * u128::from(format.rate) / 1_000_000_000;
+        let ticks =
+            self.origin.elapsed().as_nanos() * u128::from(format.clock_rate) / 1_000_000_000;
         let previous = self.session.source.ssrc;
         let Ok(output) = self.session.receive(
             &packet,
@@ -237,14 +250,15 @@ impl Receiver {
             *lock(&self.transport.last_media) = Some(tokio::time::Instant::now());
         }
         if previous.is_some_and(|ssrc| ssrc != packet.ssrc) {
-            self.concealer = Concealer::new(format.rate, 60);
+            self.decoder.reset();
+            self.concealer = Concealer::new(format.sample_rate(), 60);
         }
         if let Some(frame) = output.frame {
             self.frame(frame, call, events).await;
         }
         if let AudioKind::Telephone(Some(event)) = output.kind {
             let digit = DIGITS.chars().nth(usize::from(event.code)).unwrap_or('?');
-            let ms = f64::from(event.duration) * 1000.0 / f64::from(format.rate);
+            let ms = f64::from(event.duration) * 1000.0 / f64::from(format.clock_rate);
             for callback in events.digits.snapshot() {
                 if call.state() == VoiceSessionState::Ended {
                     return;
@@ -260,11 +274,7 @@ impl Receiver {
         call: &Arc<VoiceSession>,
         events: &Events,
     ) {
-        let pcm = if let Some(law) = self.transport.format.law {
-            law.decode_pcm(&frame.data)
-        } else if let Some(pcm) = swap_l16(&frame.data) {
-            pcm
-        } else {
+        let Some(pcm) = self.decoder.decode(&frame.data) else {
             return;
         };
         // Never allocate unbounded silence for an arbitrary sequence jump.
@@ -272,7 +282,7 @@ impl Receiver {
             let count = frame
                 .lost
                 .saturating_mul(self.concealer.frame_samples())
-                .min(self.transport.format.rate as usize);
+                .min(self.transport.format.sample_rate() as usize);
             if count > 0 {
                 deliver(events, call, self.concealer.conceal(count)).await;
             }

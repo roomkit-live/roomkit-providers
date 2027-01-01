@@ -1,4 +1,4 @@
-//! SIP calls over UDP and G.711 media for direct calls and PBX extensions.
+//! SIP calls over UDP and G.711 or G.722 media for direct calls and PBX extensions.
 mod auth;
 pub use auth::{AuthResolver, SipDigestAuth};
 mod media;

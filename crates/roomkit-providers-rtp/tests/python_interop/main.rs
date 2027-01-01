@@ -93,17 +93,25 @@ async fn check() -> Result<(), ChannelError> {
     } else {
         calls.recv().await.ok_or("no call")?
     };
+    let codec = call
+        .metadata
+        .lock()
+        .map_err(|_| "metadata lock poisoned")?
+        .get("payload_type")
+        .and_then(serde_json::Value::as_u64)
+        .ok_or("missing payload type")?;
+    let rate = if codec == 9 { 16_000 } else { 8000 };
     for _ in 0..5 {
         let pcm = frames.recv().await.ok_or("no audio")?;
-        assert_eq!(pcm.len(), 320);
+        assert_eq!(pcm.len(), rate / 25);
         assert!((950..=1050).contains(&i16::from_le_bytes(
-            pcm.get(..2).ok_or("truncated sample")?.try_into()?
+            *pcm.as_chunks::<2>().0.last().ok_or("truncated sample")?
         )));
     }
     backend
         .send_audio(
             &call,
-            VoiceAudio::Bytes((-2000_i16).to_le_bytes().repeat(1920).into()),
+            VoiceAudio::Bytes((-2000_i16).to_le_bytes().repeat(rate * 12 / 50).into()),
         )
         .await?;
     for digit in "11#".chars() {
@@ -112,13 +120,6 @@ async fn check() -> Result<(), ChannelError> {
         assert!((event.duration_ms - 160.).abs() < 0.001);
         backend.send_dtmf(&call, digit, SendDtmfOptions::default())?;
     }
-    let codec = call
-        .metadata
-        .lock()
-        .map_err(|_| "metadata lock poisoned")?
-        .get("payload_type")
-        .and_then(serde_json::Value::as_u64)
-        .ok_or("missing payload type")?;
     writeln!(io::stdout(), "{codec}")?;
     if args.is_empty() {
         ends.recv().await.ok_or("no BYE")?;
