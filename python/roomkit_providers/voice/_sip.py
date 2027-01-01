@@ -467,15 +467,7 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         await cancel_and_wait(self._registration_task)
         self._registration_task = None
 
-        # Unregister (expires=0) if currently registered — best effort,
-        # the 200 may race the transport shutdown
-        if self._registered and self._registration is not None:
-            try:
-                self._registration.unregister()
-            except Exception:
-                logger.debug("Failed to unregister on close", exc_info=True)
-            self._registered = False
-        self._registration = None
+        await self._unregister()
 
         await cancel_and_wait(self._stats_task)
         self._stats_task = None

@@ -21,6 +21,7 @@ _NONCE_SWEEP_THRESHOLD = 256
 # Outbound registration timing: how long register() waits for the first
 # outcome, and the cadence of retries after a later failure or expiry
 REGISTER_TIMEOUT = 5.0
+UNREGISTER_TIMEOUT = 1.0
 REGISTER_RETRY_DELAY = 30.0
 
 __all__ = ["AuthResolver", "InviteFilter", "InviteFilterDecision", "SIPAuthMixin"]
@@ -349,6 +350,29 @@ class SIPAuthMixin:
 
         registration.register()
         await asyncio.wait_for(outcome, timeout=REGISTER_TIMEOUT)
+
+    async def _unregister(self) -> None:
+        """Keep the socket open for an authenticated Expires: 0 exchange."""
+        registration, self._registration = self._registration, None
+        if registration is None or not self._registered:
+            return
+        self._registered = False
+        # A failed shutdown transaction must not start a new registration.
+        registration.on_failed = None
+        registration.on_expired = None
+        try:
+            from aiosipua import RegistrationState
+
+            registration.unregister()
+            # aiosipua exposes the final state but has no unregister callback.
+            async with asyncio.timeout(UNREGISTER_TIMEOUT):
+                while registration.state not in (  # noqa: ASYNC110
+                    RegistrationState.UNREGISTERED,
+                    RegistrationState.FAILED,
+                ):
+                    await asyncio.sleep(0.01)
+        except Exception:
+            logger.debug("Failed to unregister on close", exc_info=True)
 
     def _on_registration_lost(self, why: str) -> None:
         """The binding failed or expired after initial success — retry forever."""

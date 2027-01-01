@@ -9,6 +9,7 @@ import time
 import types
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from enum import Enum, auto
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -915,6 +916,12 @@ class TestNonceEviction:
 REGISTRAR = ("10.0.0.1", 5060)
 
 
+class RegistrationState(Enum):
+    REGISTERED = auto()
+    UNREGISTERED = auto()
+    FAILED = auto()
+
+
 class FakeRegistration:
     """Stand-in for aiosipua.Registration capturing constructor args and calls."""
 
@@ -946,6 +953,7 @@ class FakeRegistration:
         self.on_expired: Any = None
         self.register_calls = 0
         self.unregister_calls = 0
+        self.state = RegistrationState.REGISTERED
         self.timers_cancelled = False
         FakeRegistration.instances.append(self)
 
@@ -954,6 +962,7 @@ class FakeRegistration:
 
     def unregister(self) -> None:
         self.unregister_calls += 1
+        self.state = RegistrationState.UNREGISTERED
 
     def _cancel_timers(self) -> None:
         self.timers_cancelled = True
@@ -964,6 +973,7 @@ def _install_fake_registration(monkeypatch: Any) -> None:
     import aiosipua
 
     FakeRegistration.instances = []
+    monkeypatch.setattr(aiosipua, "RegistrationState", RegistrationState, raising=False)
     monkeypatch.setattr(aiosipua, "Registration", FakeRegistration, raising=False)
     monkeypatch.setattr(
         aiosipua,
@@ -1132,6 +1142,23 @@ class TestRegister:
 
         assert reg.unregister_calls == 1
         assert backend._registered is False
+        assert backend._registration is None
+
+    async def test_close_with_unresponsive_registrar_is_bounded(self, monkeypatch: Any) -> None:
+        _install_fake_registration(monkeypatch)
+        backend = _make_backend()
+        task = asyncio.create_task(
+            backend.register(registrar_addr=REGISTRAR, username="bot", password="secret")
+        )
+        await asyncio.sleep(0)
+        reg = FakeRegistration.instances[0]
+        reg.on_registered(reg)
+        await task
+        monkeypatch.setattr(reg, "unregister", lambda: None)
+        monkeypatch.setattr("roomkit_providers.voice._sip_auth.UNREGISTER_TIMEOUT", 0.02)
+        async with asyncio.timeout(1):
+            await backend.close()
+        assert not backend._registered
         assert backend._registration is None
 
 

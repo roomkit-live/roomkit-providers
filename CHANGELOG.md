@@ -12,6 +12,9 @@ User-visible changes in the Python package and Rust workspace.
   calls and local PBX calls between trusted processes on the same loopback
   address. It supports Digest authentication, automatic registration renewal
   and best-effort unregistration on close.
+- Python waits up to one second for the registrar to remove a SIP contact
+  during shutdown. This lets it answer a Digest challenge before closing
+  the signaling socket.
 - SIP audio and video calls now share admission and audio settings. Calls
   without enough RTP ports receive 503. A failed or cancelled media startup
   releases both ports and ends an already answered call.

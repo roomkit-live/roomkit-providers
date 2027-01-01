@@ -86,6 +86,45 @@ async def exchange_media(
         unsubscribe()
 
 
+async def test_close_answers_registrar_challenge_before_stopping_udp() -> None:
+    sip = pytest.importorskip("aiosipua")
+    loop = asyncio.get_running_loop()
+    (port,) = udp_ports(1)
+    phone = SIPVoiceBackend(local_sip_addr=(LOCAL, port), local_rtp_ip=LOCAL)
+
+    async def registrar(sock: socket.socket) -> None:
+        for expires, challenge in (("300", False), ("0", True), ("0", False)):
+            data, addr = await loop.sock_recvfrom(sock, 8192)
+            msg = sip.SipMessage.parse(data)
+            assert msg.method == "REGISTER"
+            assert msg.get_header("expires") == expires
+            status = "401 Unauthorized" if challenge else "200 OK"
+            headers = [f"SIP/2.0 {status}"]
+            for key in ("Via", "From", "To", "Call-ID", "CSeq", "Contact"):
+                headers.append(f"{key}: {msg.get_header(key)}")
+            if challenge:
+                headers.append(
+                    f'WWW-Authenticate: Digest realm="pbx", nonce="{secrets.token_hex(16)}"'
+                )
+            elif expires == "0":
+                assert msg.get_header("authorization")
+            headers.extend(["Content-Length: 0", "", ""])
+            await loop.sock_sendto(sock, "\r\n".join(headers).encode(), addr)
+
+    async with asyncio.timeout(4), AsyncExitStack() as stack:
+        sock = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+        sock.setblocking(False)
+        sock.bind((LOCAL, 0))
+        await phone.start()
+        stack.push_async_callback(phone.close)
+        async with asyncio.TaskGroup() as group:
+            group.create_task(registrar(sock))
+            await phone.register(
+                sock.getsockname(), username="desk", password=secrets.token_hex(16)
+            )
+            await phone.close()
+
+
 async def test_authenticated_call_audio_digits_and_remote_hangup() -> None:
     sip = pytest.importorskip("aiosipua")
     password = secrets.token_hex(16)
