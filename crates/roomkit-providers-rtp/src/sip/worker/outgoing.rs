@@ -22,7 +22,7 @@ impl Endpoint {
         // overall deadline. A new client transaction needs a fresh branch.
         let call = &mut out.call;
         let mut invite = call.invite.clone();
-        let next = call.dialog.invite(&self.via())?;
+        let next = call.dialog.invite(&self.route(out.dial.peer)?.via())?;
         invite.set("Via", next.first("via").ok_or("missing Via")?);
         invite.set("CSeq", next.first("cseq").ok_or("missing CSeq")?);
         auth.authorize(&mut invite, challenge)?;
@@ -95,9 +95,12 @@ impl Worker {
             return Ok(());
         }
         let can_authenticate = out.dial.options.auth.is_some();
-        let (action, request) =
-            out.call
-                .receive(msg, &self.endpoint.via(), can_authenticate, None)?;
+        let (action, request) = out.call.receive(
+            msg,
+            &self.endpoint.route(peer)?.via(),
+            can_authenticate,
+            None,
+        )?;
         if let Some(req) = &request {
             self.endpoint.send(peer, req)?;
         }

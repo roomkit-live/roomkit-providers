@@ -1,4 +1,18 @@
-# RoomKit voice over RTP and SIP
+# RoomKit voice over RTP
+
+RTP carries the audio. You can use it without SIP. Choose the backend based
+on who sets up the call.
+
+| What your application knows | Backend | Cargo feature |
+| --- | --- | --- |
+| A gateway already supplied the destination IP, UDP port and codec | `RtpVoiceBackend` | None |
+| Your application needs to dial a number, accept a call or register with a PBX | `sip::SipVoiceBackend` | `sip` |
+
+Both use the same RTP engine. Only the optional SIP module depends on
+`aiosipua` and handles SIP Digest authentication. Neither backend encrypts
+the audio. Use a protected network for private calls.
+
+## Standalone RTP
 
 Use `RtpVoiceBackend` when a gateway or application already knows the peer's
 RTP address. Each participant gets an independent UDP socket pair, media clock,
@@ -38,20 +52,18 @@ the clock rate to the negotiated media, 8 kHz by default. Streaming playback
 joins partial samples and pads the last packet to 20 ms. Telephone events use
 payload type 101 and RTCP reports average five seconds apart by default.
 
-This is plain RTP. Use an appropriate protected network for private media.
-Standalone RTP does not negotiate SIP, SRTP, video or optional Python codecs.
-The backend does not take credentials or log media. Treat addresses and
-application-supplied session metadata as private.
+The standalone backend takes no credentials. It sends plain audio RTP and
+does not support SRTP or video. Treat the addresses and session metadata
+provided by the application as private.
 
-## Local SIP calls
+## SIP calls
 
-Enable the `sip` feature for `roomkit_providers_rtp::sip::SipVoiceBackend`.
-It uses `aiosipua` for signaling and the same bound `aiortp` sockets for the
-entire call. It supports direct calls and calls through a PBX on the same
-loopback address. Use trusted local peers. SIP signaling uses UDP and the
-media is plain RTP. Digest authenticates requests but leaves signaling and
-audio unencrypted. For a remote PBX, transfer or video, use the Python SIP
+Enable the `sip` feature to set up calls over UDP. SIP establishes and ends
+the call. The SDP offer and answer describe the media addresses and codecs.
+Audio then travels over RTP. For transfers or video, use the Python SIP
 provider.
+
+### Direct call on one machine
 
 ```rust
 # #[cfg(feature = "sip")]
@@ -80,20 +92,56 @@ desk.close().await?;
 
 Use `on_call` to route the original session before `on_session_ready`.
 The incoming session uses `X-Session-ID` and `X-Room-ID` when supplied,
-otherwise the SIP call ID. Only trust these headers from authorized local
+otherwise the SIP call ID. Only trust these headers from authorized
 peers. Duplicate live session IDs are rejected. The audio path supports
 PCMU and PCMA at 8 kHz and negotiated telephone events. Set
 `rtp_establishment_timeout` or `rtp_inactivity_timeout` to zero to disable
 the corresponding check. A remote hangup or a media timeout triggers
 `on_call_disconnected` once.
 
-Set `SipVoiceBackendOptions.advertised_ip` when a local SIP proxy needs a
+### Connecting to a PBX
+
+By default the Rust phone listens on `127.0.0.1:5060`. For a network PBX,
+bind the listener to a reachable interface. Here the PBX uses one address for
+SIP and a separate relay for audio. Replace the example addresses with yours.
+
+```rust
+# #[cfg(feature = "sip")]
+# fn configure() {
+use roomkit_providers_rtp::sip::{SipVoiceBackend, SipVoiceBackendOptions};
+
+let pbx = ([192, 0, 2, 12], 5060).into();
+let phone = SipVoiceBackend::new(SipVoiceBackendOptions {
+    local_sip_addr: ([192, 0, 2, 10], 5060).into(),
+    trusted_peers: Some(vec![pbx]),
+    trusted_media_ips: Some(vec![[192, 0, 2, 20].into()]),
+    ..Default::default()
+});
+# }
+```
+
+- `trusted_peers` matches the IP **and** UDP port of SIP peers, including
+  outbound proxies and registrars. Unlisted datagrams receive no reply.
+  `None` adds no peer filter. `Some(vec![])` blocks all peers.
+- By default Rust accepts an RTP destination in SDP only on the signaling
+  peer's IP. Use `trusted_media_ips` to permit additional relay IPs.
+  Listing a relay does not let it initiate a SIP call.
+- With a wildcard listener, the phone chooses the local address for each
+  peer using the routing table. RTP follows that route unless you set
+  `local_rtp_ip`. A wildcard listener without a peer list can receive calls
+  on every bound interface.
+
+Set `SipVoiceBackendOptions.advertised_ip` when a SIP proxy needs a
 different address in Via, Contact and the SDP offer or answer. Use a
 unicast IP of the same family as the bound address. The provider still
 uses the actual SIP and RTP ports and the original local sockets. This
 option does not admit other peers or forward traffic through a router.
 
-### Authentication and registration
+### SIP authentication and registration
+
+Digest authenticates SIP requests. Address filters limit where calls can
+come from and where audio can go. Neither authenticates individual RTP
+packets or encrypts signaling.
 
 For incoming calls, set `auth_users` or install a lookup with
 `set_auth_resolver` before starting the phone. A lookup returning `None`
@@ -101,7 +149,7 @@ falls back to the static table. Without either, the phone accepts calls
 without a challenge. For outbound calls, supply `DialOptions.auth` with
 `SipDigestAuth::new(username, password)` to answer a 401 or 407 challenge.
 
-To receive calls through a local PBX, call
+To receive calls through a PBX, call
 `desk.register(pbx, username, password, RegisterOptions::default()).await?`
 after `desk.start()`. The phone maintains one registration, requesting
 300 seconds by default and renewing at 80% of the granted lifetime.
@@ -124,7 +172,9 @@ The optional PBX tests use Asterisk with PJSIP on Ubuntu x86-64. The fixture
 starts its own instance on loopback in a temporary directory, generates
 one-time credentials and removes the configuration on exit. It checks
 authenticated echo for both codecs, a call to a registered extension,
-two-way audio, hangup and contact removal. Run from the workspace root.
+two-way audio, hangup and contact removal. It runs with a single PBX address
+and with separate signaling and media addresses. The Rust test also checks
+that an unlisted relay is rejected. Run from the workspace root.
 Pass the executable path printed by Cargo as `SIP_PBX_TEST`. To use unpacked
 Ubuntu packages, set `ASTERISK_ROOT` to the directory containing `usr/`.
 

@@ -1,3 +1,4 @@
+use super::route::unicast;
 use crate::PortAllocator;
 use roomkit::{ChannelError, model::RoomId};
 use std::{
@@ -11,10 +12,15 @@ use std::{
 pub struct SipVoiceBackendOptions {
     /// Local signaling address. Port zero selects an ephemeral port.
     pub local_sip_addr: SocketAddr,
-    /// Local RTP interface. Use the same loopback IP as signaling.
+    /// Local RTP interface. An unspecified IP follows the route to the SIP peer.
     pub local_rtp_ip: IpAddr,
     /// Optional public IP for Via, Contact and SDP. Socket bindings and ports stay local.
     pub advertised_ip: Option<IpAddr>,
+    /// Allowed SIP endpoints (IP and UDP port). None accepts all reachable peers.
+    /// An empty list denies all peers. Digest authentication is independent.
+    pub trusted_peers: Option<Vec<SocketAddr>>,
+    /// Additional RTP relay IPs allowed in SDP besides the signaling peer.
+    pub trusted_media_ips: Option<Vec<IpAddr>>,
     /// Static credentials for inbound calls. An empty table disables static authentication.
     pub auth_users: BTreeMap<String, String>,
     /// Realm advertised in inbound challenges.
@@ -38,8 +44,10 @@ impl Default for SipVoiceBackendOptions {
     fn default() -> Self {
         Self {
             local_sip_addr: (Ipv4Addr::LOCALHOST, 5060).into(),
-            local_rtp_ip: Ipv4Addr::LOCALHOST.into(),
+            local_rtp_ip: Ipv4Addr::UNSPECIFIED.into(),
             advertised_ip: None,
+            trusted_peers: None,
+            trusted_media_ips: None,
             auth_users: BTreeMap::new(),
             auth_realm: "roomkit".into(),
             rtp_port_start: 10000,
@@ -57,18 +65,7 @@ impl SipVoiceBackendOptions {
         if !super::auth::valid_field(&self.auth_realm) {
             return Err("invalid SIP authentication realm".into());
         }
-        if !self.local_sip_addr.ip().is_loopback()
-            || !self.local_rtp_ip.is_loopback()
-            || self.local_sip_addr.ip() != self.local_rtp_ip
-        {
-            return Err("direct SIP requires a single loopback address".into());
-        }
-        if self
-            .advertised_ip
-            .is_some_and(|ip| !unicast(ip) || ip.is_ipv4() != self.local_sip_addr.is_ipv4())
-        {
-            return Err("invalid advertised SIP address".into());
-        }
+        self.validate_addresses()?;
         if self.supported_codecs.is_empty()
             || !self.supported_codecs.iter().all(|pt| matches!(pt, 0 | 8))
             || !(96..=127).contains(&self.dtmf_payload_type)
@@ -80,6 +77,37 @@ impl SipVoiceBackendOptions {
         }
         Ok(())
     }
+    fn validate_addresses(&self) -> Result<(), ChannelError> {
+        let local = self.local_sip_addr.ip();
+        let valid = |ip: IpAddr| unicast(ip) && ip.is_ipv4() == local.is_ipv4();
+        if !local.is_unspecified() && !unicast(local) {
+            return Err("invalid SIP bind address".into());
+        }
+        if !self.local_rtp_ip.is_unspecified() && !valid(self.local_rtp_ip) {
+            return Err("invalid RTP bind address".into());
+        }
+        if self.advertised_ip.is_some_and(|ip| !valid(ip)) {
+            return Err("invalid advertised SIP address".into());
+        }
+        if self.trusted_peers.iter().flatten().any(|addr| {
+            !valid(addr.ip())
+                || addr.port() == 0
+                || *addr == self.local_sip_addr
+                || (local.is_loopback() && !addr.ip().is_loopback())
+        }) {
+            return Err("invalid trusted SIP peer".into());
+        }
+        if self
+            .trusted_media_ips
+            .iter()
+            .flatten()
+            .any(|ip| !valid(*ip))
+        {
+            return Err("invalid trusted RTP relay".into());
+        }
+        Ok(())
+    }
+
     pub(super) fn allocator(&self) -> PortAllocator {
         PortAllocator {
             port_range: (self.rtp_port_start, self.rtp_port_end),
@@ -123,17 +151,5 @@ impl std::fmt::Debug for SipVoiceBackendOptions {
             .field("max_sessions", &self.max_sessions)
             .field("authentication", &!self.auth_users.is_empty())
             .finish_non_exhaustive()
-    }
-}
-
-fn unicast(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(addr) => !(addr.is_unspecified() || addr.is_broadcast() || addr.is_multicast()),
-        IpAddr::V6(addr) => {
-            !(addr.is_unspecified()
-                || addr.is_multicast()
-                || addr.to_ipv4_mapped().is_some()
-                || addr.is_unicast_link_local())
-        }
     }
 }

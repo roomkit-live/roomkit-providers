@@ -18,12 +18,24 @@ use tokio::{sync::mpsc, time::timeout};
 type Result<T = ()> = std::result::Result<T, ChannelError>;
 const WAIT: Duration = Duration::from_secs(4);
 
+fn split() -> bool {
+    std::env::var("ROOMKIT_TEST_SPLIT_PBX").as_deref() == Ok("1")
+}
+
 fn pbx() -> SocketAddr {
-    (Ipv4Addr::LOCALHOST, 25066).into()
+    ([127, 0, 0, if split() { 2 } else { 1 }], 25066).into()
 }
 fn phone() -> SipVoiceBackend {
+    let bind = if split() {
+        Ipv4Addr::UNSPECIFIED
+    } else {
+        Ipv4Addr::LOCALHOST
+    };
     SipVoiceBackend::new(SipVoiceBackendOptions {
-        local_sip_addr: (Ipv4Addr::LOCALHOST, 0).into(),
+        local_sip_addr: (bind, 0).into(),
+        local_rtp_ip: bind.into(),
+        trusted_peers: split().then(|| vec![pbx()]),
+        trusted_media_ips: split().then(|| vec![[127, 0, 0, 3].into()]),
         ..Default::default()
     })
 }
@@ -55,7 +67,7 @@ async fn authenticated_echo_both_codecs() -> Result {
     for codec in [0, 8] {
         let call = caller
             .dial(
-                "sip:600@127.0.0.1:25066",
+                &format!("sip:600@{}", pbx()),
                 "sip:caller@127.0.0.1",
                 pbx(),
                 options(codec)?,
@@ -149,7 +161,7 @@ async fn call_a_registered_extension() -> Result {
     .await?;
     let out = caller
         .dial(
-            "sip:602@127.0.0.1:25066",
+            &format!("sip:602@{}", pbx()),
             "sip:caller@127.0.0.1",
             pbx(),
             options(8)?,
@@ -166,4 +178,28 @@ async fn call_a_registered_extension() -> Result {
     desk.close().await?;
     caller.close().await?;
     Ok(())
+}
+
+#[tokio::test]
+#[ignore = "requires the local Asterisk test fixture"]
+async fn authenticated_pbx_cannot_redirect_to_an_unlisted_relay() -> Result {
+    if !split() {
+        return Ok(());
+    }
+    let caller = SipVoiceBackend::new(SipVoiceBackendOptions {
+        local_sip_addr: (Ipv4Addr::UNSPECIFIED, 0).into(),
+        trusted_peers: Some(vec![pbx()]),
+        ..Default::default()
+    });
+    caller.start().await?;
+    let result = caller
+        .dial(
+            &format!("sip:600@{}", pbx()),
+            "sip:caller@127.0.0.1",
+            pbx(),
+            options(8)?,
+        )
+        .await;
+    assert!(matches!(result, Err(err) if err.to_string().contains("media destination")));
+    caller.close().await
 }

@@ -26,14 +26,14 @@ fn codec(pt: u8) -> Codec {
     Codec::new(pt.into(), if pt == 0 { "PCMU" } else { "PCMA" }, 8000)
 }
 
-fn local(options: &SipVoiceBackendOptions) -> Session {
-    Session::new(
-        &options
-            .advertised_ip
-            .unwrap_or(options.local_rtp_ip)
-            .to_string(),
+fn local(options: &SipVoiceBackendOptions, sockets: &Sockets) -> Result<Session, ChannelError> {
+    let ip = options
+        .advertised_ip
+        .unwrap_or(sockets.media.local_addr()?.ip());
+    Ok(Session::new(
+        &ip.to_string(),
         &uuid::Uuid::new_v4().as_fields().0.to_string(),
-    )
+    ))
 }
 
 pub(super) fn offer(
@@ -41,7 +41,7 @@ pub(super) fn offer(
     sockets: &Sockets,
     pt: u8,
 ) -> Result<SdpMessage, ChannelError> {
-    Ok(local(options).audio_offer(
+    Ok(local(options, sockets)?.audio_offer(
         sockets.media.local_addr()?.port().into(),
         &codec(pt),
         options.dtmf_payload_type.into(),
@@ -83,11 +83,11 @@ impl Media {
             .collect();
         let dtmf = telephone(offer);
         audio.dtmf = i64::from(dtmf.unwrap_or(0));
-        let agreed = local(options).negotiate(offer, Some(&audio), None)?;
+        let agreed = local(options, &sockets)?.negotiate(offer, Some(&audio), None)?;
         let pt = u8::try_from(agreed.audio.ok_or("missing audio offer")?)?;
         let session = incoming_session(call, pt)?;
         Ok((
-            Self::open(session, sockets, offer, peer, pt, dtmf)?,
+            Self::open(options, session, sockets, offer, peer, pt, dtmf)?,
             agreed.answer,
         ))
     }
@@ -116,6 +116,7 @@ impl Media {
             active(metadata),
         );
         Self::open(
+            options,
             Arc::new(session),
             sockets,
             answer,
@@ -126,6 +127,7 @@ impl Media {
     }
 
     fn open(
+        options: &SipVoiceBackendOptions,
         session: Arc<VoiceSession>,
         sockets: Sockets,
         sdp: &SdpMessage,
@@ -136,8 +138,12 @@ impl Media {
         let (host, port) = sdp.rtp_address("audio").ok_or("missing media address")?;
         let ip = host.parse::<IpAddr>()?;
         let port = u16::try_from(port)?;
-        // Never send media to a third party named by an unauthenticated peer.
-        if ip != peer.ip() || matches!(port, 0 | u16::MAX) {
+        // A valid SIP credential does not authorize redirection to arbitrary third parties.
+        let relay = options
+            .trusted_media_ips
+            .as_ref()
+            .is_some_and(|ips| ips.contains(&ip));
+        if (ip != peer.ip() && !relay) || matches!(port, 0 | u16::MAX) {
             return Err("invalid SIP media destination".into());
         }
         let audio = sdp.media("audio").ok_or("missing audio stream")?;

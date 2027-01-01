@@ -70,7 +70,8 @@ impl Worker {
         mut call: IncomingCall,
     ) -> Result<(), ChannelError> {
         let options = &self.endpoint.options;
-        let Ok(sockets) = options.allocator().bind(options.local_rtp_ip) else {
+        let route = self.endpoint.route(peer)?;
+        let Ok(sockets) = options.allocator().bind(route.media_bind) else {
             return self
                 .endpoint
                 .send(peer, &call.reject(503, "Service Unavailable")?);
@@ -80,7 +81,7 @@ impl Worker {
                 .endpoint
                 .send(peer, &call.reject(488, "Not Acceptable Here")?);
         };
-        call.contact = Some(self.endpoint.contact());
+        call.contact = Some(route.contact());
         self.endpoint.send(peer, &call.trying())?;
         let answer = call.accept(Some(&sdp))?;
         self.endpoint.send(peer, &answer)?;

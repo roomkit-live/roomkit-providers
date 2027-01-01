@@ -44,6 +44,7 @@ from roomkit.voice import (
 from roomkit_providers.voice._sip_audio import SIPAudioMixin
 from roomkit_providers.voice._sip_auth import SIPAuthMixin
 from roomkit_providers.voice._sip_calling import SIPCallingMixin
+from roomkit_providers.voice._sip_policy import SipPolicy, restricted_udp
 from roomkit_providers.voice._sip_types import (
     PT_G722,
     PT_PCMA,
@@ -88,6 +89,11 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
             and SIP Contact/Via headers when behind NAT.  RTP sockets
             still bind to *local_rtp_ip*.  Default ``None`` (use the
             resolved local IP for everything).
+        trusted_peers: Optional list of allowed SIP (IP, UDP port) pairs.
+            An empty list blocks every peer. Digest checks still apply.
+        trusted_media_ips: Extra IPs allowed in SDP besides the signaling peer.
+            Setting either list enables these media checks and requires
+            IP literals and symmetric_rtp=False. Omit both for legacy routing.
         rtp_port_start: First RTP port to allocate.
         rtp_port_end: Last RTP port in the allocation range.
         supported_codecs: List of payload type numbers to accept
@@ -195,12 +201,16 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
             the cost of barge-in latency.  Default ``60``.
     """
 
+    _sip_policy: SipPolicy | None = None
+
     def __init__(
         self,
         *,
         local_sip_addr: tuple[str, int] = ("0.0.0.0", 5060),  # nosec B104
         local_rtp_ip: str = "0.0.0.0",  # nosec B104
         advertised_ip: str | None = None,
+        trusted_peers: list[tuple[str, int]] | None = None,
+        trusted_media_ips: list[str] | None = None,
         rtp_port_start: int = 10000,
         rtp_port_end: int = 20000,
         supported_codecs: list[int] | None = None,
@@ -230,6 +240,10 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         self._aiosipua = import_aiosipua()
         self._rtp_bridge = import_rtp_bridge()
 
+        if trusted_peers is not None or trusted_media_ips is not None:
+            self._sip_policy = SipPolicy(
+                local_sip_addr, trusted_peers, trusted_media_ips, symmetric_rtp
+            )
         self._local_sip_addr = local_sip_addr
         self._local_rtp_ip = local_rtp_ip
         self._advertised_ip = advertised_ip
@@ -365,12 +379,15 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         uas_cls = self._aiosipua.SipUAS
         uac_cls = self._aiosipua.SipUAC
 
-        self._transport = transport_cls(local_addr=self._local_sip_addr)
+        if self._sip_policy is not None and self._sip_policy.peers is not None:
+            self._transport = restricted_udp(transport_cls, self._local_sip_addr, self._sip_policy)
+        else:
+            self._transport = transport_cls(local_addr=self._local_sip_addr)
         self._uac = uac_cls(self._transport)
         self._uas = uas_cls(self._transport, user_agent=self._user_agent, uac=self._uac)
 
         self._uas.on_invite = self._spawn_invite_handler
-        self._uas.on_reinvite = self._handle_reinvite
+        self._uas.on_reinvite = self._dispatch_reinvite
         self._uas.on_bye = self._handle_bye
         if hasattr(self._uas, "on_transfer_progress"):
             self._uas.on_transfer_progress = self._handle_transfer_progress

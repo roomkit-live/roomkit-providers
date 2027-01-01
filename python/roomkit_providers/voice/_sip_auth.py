@@ -9,6 +9,7 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol, runtime_checkable
 
+from roomkit_providers.voice._sip_policy import SipPolicy
 from roomkit_providers.voice._sip_types import NONCE_TTL, compute_digest, logger, resolve_local_ip
 
 from ._support import redact
@@ -73,6 +74,7 @@ class SIPAuthHost(Protocol):
     """
 
     _aiosipua: Any
+    _sip_policy: SipPolicy | None
     _transport: Any
     _uas: Any
     _uac: Any
@@ -96,6 +98,7 @@ class SIPAuthMixin:
     """
 
     _aiosipua: Any
+    _sip_policy: SipPolicy | None
     _transport: Any
     _uas: Any
     _uac: Any
@@ -295,6 +298,9 @@ class SIPAuthMixin:
         """
         if self._transport is None or self._uac is None:
             raise RuntimeError("SIPVoiceBackend.start() must be called before register()")
+
+        if self._sip_policy is not None:
+            self._sip_policy.require_peer(registrar_addr)
 
         # Re-registering replaces the previous binding: stop its timers and
         # any retry loop so they don't keep firing for the old registrar

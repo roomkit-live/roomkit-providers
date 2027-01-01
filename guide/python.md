@@ -166,6 +166,33 @@ least two even RTP ports for each such call and leave the adjacent ports
 available for RTCP. For a gateway that negotiates media elsewhere, use
 `RTPVoiceBackend` or `RTPVideoBackend` directly.
 
+A SIP deployment can restrict which endpoints exchange signaling and where
+SDP can direct audio or video. For example, this phone accepts SIP from one
+PBX and allows that PBX to send media through a separate relay.
+
+```python
+from roomkit_providers.voice import SIPVoiceBackend
+
+phone = SIPVoiceBackend(
+    local_sip_addr=("192.0.2.10", 5060),
+    trusted_peers=[("192.0.2.12", 5060)],
+    trusted_media_ips=["192.0.2.20"],
+)
+```
+
+Use literal IP addresses. The peer list matches both the IP and UDP port,
+including for dialing and registration. An empty peer list blocks all SIP
+peers. Omitting the list leaves signaling unrestricted. With either list
+configured, SDP destinations must match the signaling IP or an additional
+relay IP. Use `trusted_media_ips=[]` to allow only the signaling IP.
+Leave `symmetric_rtp` off because it can change the destination after
+negotiation. Omitting both lists preserves existing Python routing.
+
+These checks also apply to `SIPVideoBackend`. Configure `auth_users` or the
+authentication callback separately to challenge incoming SIP requests.
+Digest leaves the audio unencrypted. The SDP checks restrict negotiated
+destinations and do not authenticate received RTP packets.
+
 For a PBX behind a router, set `advertised_ip` to the address the PBX can
 reach. It replaces the IP in SIP Via, Contact and SDP. It does not bind
 that address or remap ports. Forward the SIP port and the configured

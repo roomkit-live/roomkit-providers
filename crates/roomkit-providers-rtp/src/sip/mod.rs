@@ -1,10 +1,11 @@
-//! SIP calls over UDP and G.711 media between loopback peers.
+//! SIP calls over UDP and G.711 media for direct calls and PBX extensions.
 mod auth;
 pub use auth::{AuthResolver, SipDigestAuth};
 mod media;
 mod options;
 pub use options::{DialOptions, SipVoiceBackendOptions};
 mod registration;
+mod route;
 pub use registration::RegisterOptions;
 mod signaling;
 mod worker;

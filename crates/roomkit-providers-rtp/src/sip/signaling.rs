@@ -2,7 +2,7 @@ use super::{Dial, SipVoiceBackendOptions, media};
 use crate::transport::Sockets;
 use aiosipua::{
     call::{IncomingCall, OutgoingCall},
-    dialog::{Dialog, via},
+    dialog::Dialog,
     headers::{Address, Via, cseq},
     signaling::Retransmit,
     transaction,
@@ -22,33 +22,15 @@ pub(super) struct Endpoint {
     pub options: SipVoiceBackendOptions,
 }
 impl Endpoint {
-    pub(super) fn advertised(&self) -> SocketAddr {
-        let mut address = self.local;
-        if let Some(ip) = self.options.advertised_ip {
-            address.set_ip(ip);
-        }
-        address
-    }
-
-    pub(super) fn via(&self) -> Via {
-        via(
-            &self.advertised().ip().to_string(),
-            self.local.port().into(),
-            "UDP",
-            &format!("z9hG4bK{}", Uuid::new_v4().simple()),
-        )
-    }
     pub(super) fn send(&self, peer: SocketAddr, msg: &Message) -> Result<(), ChannelError> {
         self.socket.send_to(&msg.encode()?, peer)?;
         Ok(())
     }
     pub(super) fn hangup(&self, peer: SocketAddr, dialog: &mut Dialog) -> Result<(), ChannelError> {
-        self.send(peer, &dialog.hangup(&self.via())?)
+        self.send(peer, &dialog.hangup(&self.route(peer)?.via())?)
     }
     pub(super) fn invite(&self, dial: &Dial) -> Result<(OutgoingCall, Sockets), ChannelError> {
-        if dial.peer.ip() != self.local.ip() || dial.peer.port() == 0 || dial.peer == self.local {
-            return Err("invalid direct SIP destination".into());
-        }
+        let route = self.route(dial.peer)?;
         for uri in [&dial.to, &dial.from] {
             if !uri.starts_with("sip:")
                 || uri.contains(['<', '>'])
@@ -65,11 +47,11 @@ impl Endpoint {
         {
             return Err("invalid dial timeout or unsupported codec".into());
         }
-        let sockets = self.options.allocator().bind(self.options.local_rtp_ip)?;
+        let sockets = self.options.allocator().bind(route.media_bind)?;
         let offer = media::offer(&self.options, &sockets, options.codec)?;
         let dialog = Dialog::outgoing(&token(), &token(), &dial.from, &dial.to);
-        let mut call = OutgoingCall::new(dialog, &self.via(), Some(&offer))?;
-        call.invite.set("Contact", &self.contact());
+        let mut call = OutgoingCall::new(dialog, &route.via(), Some(&offer))?;
+        call.invite.set("Contact", &route.contact());
         for (name, value) in &options.extra_headers {
             if !name.get(..2).is_some_and(|v| v.eq_ignore_ascii_case("x-"))
                 || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
@@ -81,9 +63,6 @@ impl Endpoint {
         }
         self.send(dial.peer, &call.invite)?;
         Ok((call, sockets))
-    }
-    pub(super) fn contact(&self) -> String {
-        format!("<sip:roomkit@{}>", self.advertised())
     }
 }
 

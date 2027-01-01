@@ -9,12 +9,16 @@ User-visible changes in the Python package and Rust workspace.
 - Rust applications can use `RtpVoiceBackend` for standalone RTP audio with
   PCMU, PCMA or L16, keypad events, RTCP reports and playback interruption.
 - The optional Rust `sip` feature adds `SipVoiceBackend` for direct G.711
-  calls and local PBX calls between trusted processes on the same loopback
-  address. It supports Digest authentication, automatic registration renewal
-  and best-effort unregistration on close.
+  calls and network PBX calls. The listener defaults to loopback. It supports
+  Digest authentication, automatic registration renewal and best-effort
+  unregistration on close.
+- Rust and Python SIP applications can restrict signaling by IP and UDP port
+  with `trusted_peers` and allow separate SDP relays with `trusted_media_ips`.
+  Rust defaults to the peer IP for media. Python keeps its previous routing
+  when both lists are omitted.
 - Rust supports `SipVoiceBackendOptions.advertised_ip` for Via, Contact
   and SDP. The setting leaves local bindings and peer checks unchanged.
-  Use `..Default::default()` or include the new field in options literals.
+  Use `..Default::default()` or include the new fields in options literals.
 - Python now applies `advertised_ip` to SIP Via and Contact even when
   the phone binds to a specific interface. The local socket stays bound
   to the configured address.

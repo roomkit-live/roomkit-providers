@@ -12,6 +12,7 @@ from typing import Any, Protocol, runtime_checkable
 from roomkit.models import ProtocolTrace
 from roomkit.voice import VoiceSession, VoiceSessionState
 
+from roomkit_providers.voice._sip_policy import SipPolicy
 from roomkit_providers.voice._sip_types import (
     CODEC_INFO,
     PT_PCMU,
@@ -103,6 +104,7 @@ class SIPCallingHost(Protocol):
 
     _aiosipua: Any
     _rtp_bridge: Any
+    _sip_policy: SipPolicy | None
     _transport: Any
     _uac: Any
     _local_rtp_ip: str
@@ -160,6 +162,7 @@ class SIPCallingMixin:
 
     _aiosipua: Any
     _rtp_bridge: Any
+    _sip_policy: SipPolicy | None
     _transport: Any
     _uac: Any
     _local_rtp_ip: str
@@ -306,13 +309,16 @@ class SIPCallingMixin:
         # to the normal path, where it is challenged and then refused for
         # claiming a live session id.
         if call.call_id in self._call_to_session and self._is_outbound_call(call.call_id):
-            self._handle_reinvite(call)
+            self._dispatch_reinvite(call)
             return
 
         if self._closing:
             call.reject(503, "Service Unavailable")
             return
         if not await self._authorize_invite(call):
+            return
+        if self._sip_policy and not self._sip_policy.allows_media(call.sdp_offer, call.source_addr):
+            call.reject(488, "Not Acceptable Here")
             return
 
         if self._closing:
@@ -593,6 +599,16 @@ class SIPCallingMixin:
                 cb(session)
             setup.committed = True
 
+    def _dispatch_reinvite(self, call: Any) -> None:
+        if self._sip_policy and not self._sip_policy.allows_media(
+            call.sdp_offer, call.source_addr, refresh=True
+        ):
+            # Reject only the update. The existing audio/video dialog stays live.
+            response = call.dialog.create_response(call.invite, 488, "Not Acceptable Here")
+            self._transport.send_reply(response)
+            return
+        self._handle_reinvite(call)
+
     def _handle_reinvite(self, call: Any) -> None:
         """Handle a re-INVITE (session timer refresh or media update)."""
         session_id = self._call_to_session.get(call.call_id)
@@ -816,6 +832,8 @@ class SIPCallingMixin:
         if self._uac is None or self._transport is None:
             raise RuntimeError("SIPVoiceBackend.start() must be called before dial()")
 
+        if self._sip_policy is not None:
+            self._sip_policy.require_peer(proxy_addr)
         codec_info = CODEC_INFO.get(codec)
         if codec_info is None:
             raise ValueError(f"Unsupported codec payload type: {codec}")
@@ -876,6 +894,10 @@ class SIPCallingMixin:
             await out_call.wait_answered(timeout=timeout)
             sip_answered_at = time.monotonic()
             setup.answered = True
+            if self._sip_policy and not self._sip_policy.allows_media(
+                out_call.sdp_answer, proxy_addr
+            ):
+                raise ValueError("untrusted SIP media destination")
 
             # Map call_id early so re-INVITEs arriving during RTP setup are
             # routed to _handle_reinvite instead of creating a duplicate session.

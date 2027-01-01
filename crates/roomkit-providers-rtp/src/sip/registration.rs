@@ -21,7 +21,7 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 const BACKOFF: Duration = Duration::from_secs(30);
 type Result<T = ()> = std::result::Result<T, ChannelError>;
 
-/// Settings for a registration with a local PBX.
+/// Settings for a registration with a PBX.
 #[derive(Clone, Debug)]
 pub struct RegisterOptions {
     /// Optional SIP domain. Defaults to the registrar address.
@@ -117,7 +117,7 @@ impl Binding {
     ) -> Result {
         let mut request = self
             .registration
-            .request(&endpoint.via(), self.expires.into())?;
+            .request(&endpoint.route(self.peer)?.via(), self.expires.into())?;
         if let Some(reply) = challenge {
             self.auth.authorize(&mut request, reply)?;
         }
@@ -225,7 +225,9 @@ impl Binding {
         let mut buf = vec![0; 65536];
         while self.pending.is_some() {
             let (len, peer) = socket.recv_from(&mut buf).await?;
-            if let Some(msg) = buf.get(..len).and_then(|b| signaling::parse(b, peer)) {
+            if peer == self.peer
+                && let Some(msg) = buf.get(..len).and_then(|b| signaling::parse(b, peer))
+            {
                 self.receive(endpoint, peer, &msg)?;
             }
         }
@@ -238,17 +240,17 @@ pub(super) struct Registrar(Option<Binding>);
 
 impl Registrar {
     pub(super) fn register(&mut self, endpoint: &Endpoint, account: Account) {
-        if account.peer.ip() != endpoint.local.ip()
-            || account.peer.port() == 0
-            || account.peer == endpoint.local
-        {
-            drop(account.result.send(Err("invalid SIP registrar".into())));
-            return;
-        }
+        let route = match endpoint.route(account.peer) {
+            Ok(route) => route,
+            Err(err) => {
+                drop(account.result.send(Err(err)));
+                return;
+            }
+        };
         let mut registration = Registration::new(
             &format!("sip:{}@{}", account.username, account.domain),
-            &endpoint.advertised().ip().to_string(),
-            endpoint.local.port().into(),
+            &route.signaling.ip().to_string(),
+            route.signaling.port().into(),
             &signaling::token(),
             &signaling::token(),
         );

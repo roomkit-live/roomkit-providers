@@ -97,7 +97,7 @@ impl Worker {
                     Some(Command::Close) | None => break,
                 },
                 received = socket.recv_from(&mut buffer) => match received {
-                    Ok((n, peer)) if peer.ip() == self.endpoint.local.ip() => {
+                    Ok((n, peer)) if self.endpoint.accepts(peer) => {
                         if let Some(msg) = buffer.get(..n).and_then(|b| signaling::parse(b, peer))
                             && self.message(peer, msg).await.is_err() {
                             tracing::debug!("Discarding invalid SIP message or failed response");

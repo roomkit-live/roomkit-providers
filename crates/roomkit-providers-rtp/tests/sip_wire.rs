@@ -174,3 +174,57 @@ async fn answer_advertises_the_public_ip_without_changing_the_source_port() -> R
     );
     desk.close().await
 }
+
+#[tokio::test]
+async fn only_the_listed_udp_peer_can_reach_digest_authentication() -> Result {
+    let mut peer = Peer::new((LOCAL, 0).into()).await?;
+    let desk = SipVoiceBackend::new(SipVoiceBackendOptions {
+        local_sip_addr: (LOCAL, 0).into(),
+        trusted_peers: Some(vec![peer.socket.local_addr()?]),
+        auth_users: [("desk".into(), uuid::Uuid::new_v4().to_string())].into(),
+        ..Default::default()
+    });
+    peer.server = desk.start().await?;
+    let stranger = Peer::new(peer.server).await?;
+    let invite = peer.offer("check", HOST)?.invite;
+    stranger.send(&invite).await?;
+    peer.send(&invite).await?;
+    peer.response(401).await?;
+    let mut data = [0; 2048];
+    assert!(
+        timeout(
+            Duration::from_millis(150),
+            stranger.socket.recv_from(&mut data)
+        )
+        .await
+        .is_err()
+    );
+    desk.close().await
+}
+
+#[tokio::test]
+async fn wildcard_listener_advertises_its_route_and_accepts_a_listed_relay() -> Result {
+    let mut peer = Peer::new((LOCAL, 0).into()).await?;
+    let relay = Ipv4Addr::new(127, 0, 0, 2);
+    let desk = SipVoiceBackend::new(SipVoiceBackendOptions {
+        local_sip_addr: (Ipv4Addr::UNSPECIFIED, 0).into(),
+        trusted_peers: Some(vec![peer.socket.local_addr()?]),
+        trusted_media_ips: Some(vec![relay.into()]),
+        ..Default::default()
+    });
+    peer.server = (LOCAL, desk.start().await?.port()).into();
+    peer.send(&peer.offer("unlisted", "192.0.2.1")?.invite)
+        .await?;
+    peer.response(488).await?;
+    peer.send(&peer.offer("relay", &relay.to_string())?.invite)
+        .await?;
+    peer.response(100).await?;
+    let answer = peer.response(200).await?;
+    assert_eq!(
+        answer.first("contact").ok_or("missing Contact")?,
+        format!("<sip:roomkit@{}>", peer.server)
+    );
+    let sdp = SdpMessage::parse(std::str::from_utf8(&answer.body)?)?;
+    assert_eq!(sdp.rtp_address("audio").ok_or("no audio")?.0, HOST);
+    desk.close().await
+}

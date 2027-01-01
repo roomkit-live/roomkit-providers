@@ -156,20 +156,9 @@ class SIPSessionState:
 def is_usable_rtp_address(addr: tuple[str, int] | None) -> bool:
     """Whether an SDP media address may be used as an RTP destination.
 
-    The address is written by the remote party in the offer's ``c=``/``m=``
-    lines, and nothing downstream re-checks it: aiortp sends to whatever
-    destination it is handed, and symmetric RTP — which would correct the
-    destination by observing where packets actually arrive from — is off by
-    default. An accepted address therefore steers the outbound media stream
-    for the whole call.
-
-    This rejects the addresses that cannot be a destination under any
-    topology. What it deliberately does *not* do is require the address to
-    match where the signalling came from: a caller behind NAT legitimately
-    advertises an address its packets do not come from, so that rule would
-    reject ordinary traffic. A plausible-but-wrong address — a third party's,
-    turning the call into an RTP reflector aimed at them — is not detectable
-    here; symmetric RTP in the transport is the defence for that.
+    A re-INVITE can put a stream on hold or propose an unusable target.
+    Keep the current destination in either case. A configured SipPolicy
+    checks the signaling peer and additional relay IPs before this step.
     """
     if addr is None:
         return False

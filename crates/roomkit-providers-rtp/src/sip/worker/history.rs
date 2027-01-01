@@ -138,7 +138,9 @@ impl History {
             }
             return Ok(());
         }
-        let (_, request) = out.call.receive(msg, &endpoint.via(), false, None)?;
+        let (_, request) = out
+            .call
+            .receive(msg, &endpoint.route(peer)?.via(), false, None)?;
         if let Some(ack) = request {
             endpoint.send(peer, &ack)?;
             out.ack = Some(ack);

@@ -123,3 +123,57 @@ async fn rejects_unspecified_multicast_and_wrong_family_advertisements() -> Resu
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn empty_peer_list_disallows_registration_and_dial_even_on_loopback() -> Result {
+    let peer = UdpSocket::bind((LOCAL, 0)).await?;
+    let server = peer.local_addr()?;
+    let phone = SipVoiceBackend::new(SipVoiceBackendOptions {
+        local_sip_addr: (LOCAL, 0).into(),
+        trusted_peers: Some(vec![]),
+        ..Default::default()
+    });
+    phone.start().await?;
+    let password = Uuid::new_v4().to_string();
+    let register = phone.register(server, "desk", &password, RegisterOptions::default());
+    assert!(timeout(Duration::from_secs(1), register).await?.is_err());
+    let dial = phone.dial(
+        "sip:600@localhost",
+        "sip:desk@localhost",
+        server,
+        DialOptions::default(),
+    );
+    assert!(timeout(Duration::from_secs(1), dial).await?.is_err());
+    assert!(
+        timeout(Duration::from_millis(100), peer.recv_from(&mut [0; 512]))
+            .await
+            .is_err()
+    );
+    phone.close().await
+}
+
+#[tokio::test]
+async fn invalid_peer_and_relay_addresses_are_rejected_at_start() -> Result {
+    for peer in [
+        "127.0.0.1:0",
+        "0.0.0.0:5060",
+        "224.0.0.1:5060",
+        "[::1]:5060",
+    ] {
+        let phone = SipVoiceBackend::new(SipVoiceBackendOptions {
+            local_sip_addr: (LOCAL, 0).into(),
+            trusted_peers: Some(vec![peer.parse()?]),
+            ..Default::default()
+        });
+        assert!(phone.start().await.is_err());
+    }
+    for relay in ["0.0.0.0", "255.255.255.255", "224.0.0.1", "::1"] {
+        let phone = SipVoiceBackend::new(SipVoiceBackendOptions {
+            local_sip_addr: (LOCAL, 0).into(),
+            trusted_media_ips: Some(vec![relay.parse()?]),
+            ..Default::default()
+        });
+        assert!(phone.start().await.is_err());
+    }
+    Ok(())
+}

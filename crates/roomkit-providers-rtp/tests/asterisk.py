@@ -165,11 +165,9 @@ if __name__ == "__main__":
         sys.exit("Pass the compiled sip_pbx test binary or --python")
     if sys.argv[1] == "--python":
         client = [sys.executable, "-I", str(Path(__file__).with_name("asterisk_phone.py"))]
-        layouts = (False, True)
     else:
         client = [str(Path(sys.argv[1]).resolve(strict=True)), "--ignored", "--test-threads=1"]
-        layouts = (False,)
-    for split in layouts:
+    for split in (False, True):
         with tempfile.TemporaryDirectory() as folder:
             print("PBX with separate RTP relay" if split else "Single host PBX", flush=True)
             run_tests(Path(folder), client, split)
