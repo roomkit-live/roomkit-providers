@@ -123,6 +123,7 @@
   "voice/_sip_audio.py",
   "voice/_sip_auth.py",
   "voice/_sip_calling.py",
+  "voice/_sip_policy.py",
   "voice/_sip_transport.py",
   "voice/_sip_types.py",
   "voice/_sip_video.py",
