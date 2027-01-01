@@ -319,6 +319,32 @@ class TestRTPVoiceBackend:
 
         mock_rtp_session.send_audio_pcm_auto.assert_called_once_with(pcm)
 
+    async def test_g722_session_clocks_are_independent(self) -> None:
+        first, second = _make_mock_rtp_session(), _make_mock_rtp_session()
+        with patch("roomkit_providers.voice._rtp._import_aiortp") as imported:
+            imported.return_value.RTPSession.create = AsyncMock(side_effect=[first, second])
+            with pytest.raises(ValueError, match="8000 Hz"):
+                RTPVoiceBackend(payload_type=9, clock_rate=16000)
+            backend = RTPVoiceBackend(payload_type=9, remote_addr=("127.0.0.1", 20000))
+
+        with patch("roomkit_providers.voice._rtp.secrets.randbits", side_effect=[0xFFFFFF60, 42]):
+            call = await backend.connect("room", "a", "voice")
+            other = await backend.connect("room", "b", "voice")
+        pcm = bytes(640)
+        await backend.send_audio(call, pcm)
+        backend.send_audio_sync(other, AudioChunk(data=pcm, sample_rate=16000))
+        backend.send_audio_sync(call, AudioChunk(data=pcm[:2], sample_rate=16000))
+        assert [args.args for args in first.send_audio_pcm.call_args_list] == [
+            (pcm, 0xFFFFFF60),
+            (bytes(4), 0),
+        ]
+        second.send_audio_pcm.assert_called_once_with(pcm, 42)
+        first.send_audio_pcm_auto.assert_not_called()
+        backend.send_dtmf(call, "1", 160)
+        backend.send_dtmf(call, "1", 160)
+        first.send_dtmf.assert_called_with("1", 160, timestamp=1680)
+        await backend.close()
+
     # -- cancel / is_playing ---------------------------------------------------
 
     async def test_cancel_audio(

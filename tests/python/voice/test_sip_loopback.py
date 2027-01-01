@@ -10,7 +10,7 @@ from contextlib import AsyncExitStack, ExitStack
 
 import pytest
 from roomkit.video import VideoFrame
-from roomkit.voice import VoiceSession
+from roomkit.voice import AudioChunk, VoiceSession
 from roomkit_providers.voice import (
     PT_G722,
     PT_PCMA,
@@ -217,6 +217,49 @@ async def test_authenticated_call_audio_digits_and_remote_hangup() -> None:
         assert caller.get_session(outgoing.id) is None
         assert peer.get_session(remote.id) is None
         assert incoming.empty() and ended.empty() and digits.empty()
+
+
+async def test_g722_rtp_without_sip_uses_a_half_rate_media_clock() -> None:
+    pytest.importorskip("aiortp")
+    pytest.importorskip("G722")
+    tx, rx = udp_ports(2, 2)
+    phone = RTPVoiceBackend(local_addr=(LOCAL, tx), remote_addr=(LOCAL, rx), payload_type=PT_G722)
+    audio: asyncio.Queue[tuple[int, bytes]] = asyncio.Queue()
+    phone.on_audio_received(lambda _, frame: audio.put_nowait((frame.sample_rate, frame.data)))
+    pcm = (1000).to_bytes(2, "little") * 320
+
+    async def chunks():
+        yield AudioChunk(data=pcm[:3], sample_rate=16000)
+        yield AudioChunk(data=pcm[3:] + pcm, sample_rate=16000)
+
+    async with asyncio.timeout(5), AsyncExitStack() as stack:
+        stack.push_async_callback(phone.close)
+        sock = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+        sock.bind((LOCAL, rx))
+        sock.setblocking(False)
+        loop = asyncio.get_running_loop()
+        call = await phone.connect("room", "caller", "voice")
+        await phone.send_audio(call, pcm * 2)
+        await phone.send_audio(call, chunks())
+        phone.send_audio_sync(call, AudioChunk(data=pcm * 2, sample_rate=16000))
+        await phone.send_audio(call, pcm[:320])
+        await phone.send_audio(call, pcm)
+        previous = None
+        for size in [160, 160, 160, 160, 160, 160, 80, 160]:
+            packet, addr = await loop.sock_recvfrom(sock, 2048)
+            assert packet[1] & 127 == PT_G722
+            assert len(packet) == 12 + size
+            timestamp = int.from_bytes(packet[4:8], "big")
+            if previous is not None:
+                assert timestamp == previous
+            previous = (timestamp + size) & 0xFFFFFFFF
+            await loop.sock_sendto(sock, packet, addr)
+        rate, data = await audio.get()
+        assert rate == 16000
+        assert len(data) == len(pcm)
+        assert 950 <= int.from_bytes(data[-2:], "little", signed=True) <= 1050
+        assert call.metadata["clock_rate"] == 8000
+        assert call.metadata["codec_sample_rate"] == 16000
 
 
 async def test_rtp_digits_without_sip() -> None:

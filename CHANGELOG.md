@@ -14,6 +14,9 @@ User-visible changes in the Python package and Rust workspace.
   unregistration on close.
 - G.722 (payload 9) uses 16 kHz mono PCM and an 8 kHz RTP clock in Rust.
   Outgoing SIP calls still default to PCMU.
+- Python's standalone RTP backend now delivers G.722 as 16 kHz PCM and
+  timestamps a full 20 ms packet at 160 ticks. Use payload 9 and keep the
+  RTP clock at 8000 Hz.
 - Rust and Python SIP applications can restrict signaling by IP and UDP port
   with `trusted_peers` and allow separate SDP relays with `trusted_media_ips`.
   Rust defaults to the peer IP for media. Python keeps its previous routing

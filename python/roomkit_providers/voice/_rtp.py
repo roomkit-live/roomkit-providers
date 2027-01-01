@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
+import threading
 import uuid
 from collections.abc import AsyncIterator, Callable
 from typing import Any
@@ -66,13 +68,42 @@ def _import_aiortp() -> Any:
         ) from exc
 
 
+# RFC 3551 section 4.5.2. Two PCM samples per RTP clock tick.
+_G722 = 9
+
+
+class _Media:
+    """Per-session RTP sender shared by synchronous writes and playback."""
+
+    def __init__(self, transport: Any, payload_type: int) -> None:
+        self.transport = transport
+        self.dtmf_timestamp = 0
+        self._timestamp = secrets.randbits(32) if payload_type == _G722 else None
+        self._lock = threading.Lock()
+
+    def send_pcm(self, pcm: bytes) -> None:
+        if self._timestamp is None:
+            self.transport.send_audio_pcm_auto(pcm)
+            return
+
+        # aiortp's automatic step counts samples. G.722 instead advances
+        # by the number of encoded octets, including a short final packet.
+        if len(pcm) % 2:
+            raise ValueError("Truncated G.722 PCM sample")
+        if len(pcm) % 4:
+            pcm += b"\x00\x00"
+        with self._lock:
+            self.transport.send_audio_pcm(pcm, self._timestamp)
+            self._timestamp = (self._timestamp + len(pcm) // 4) & 0xFFFFFFFF
+
+
 class RTPVoiceBackend(VoiceBackend):
     """VoiceBackend that sends and receives audio over RTP.
 
     Each :meth:`connect` call creates a new ``aiortp.RTPSession`` bound to
     the configured local address and sending to the remote address.
 
-    Inbound audio is decoded by aiortp (G.711, L16, Opus) and delivered as
+    Inbound audio is decoded by aiortp (G.711, G.722, L16, Opus) and delivered as
     ``AudioFrame`` objects via the ``on_audio_received`` callback.  DTMF
     digits are received out-of-band via RFC 4733 and delivered via
     ``on_dtmf_received`` callbacks.
@@ -84,7 +115,8 @@ class RTPVoiceBackend(VoiceBackend):
             if supplied per-session via ``metadata["remote_addr"]`` in
             :meth:`connect`.
         payload_type: RTP payload type number (default ``0`` = PCMU).
-        clock_rate: Clock rate in Hz (default ``8000`` for G.711).
+        clock_rate: RTP clock in Hz (default ``8000``). G.722 uses payload type 9
+            with an 8000 Hz clock and 16000 Hz PCM. Install the optional ``G722`` package.
         dtmf_payload_type: RTP payload type for RFC 4733 DTMF events
             (default ``101``).
         rtcp_interval: Seconds between RTCP sender reports.
@@ -106,7 +138,10 @@ class RTPVoiceBackend(VoiceBackend):
         self._local_addr = local_addr
         self._remote_addr = remote_addr
         self._payload_type = payload_type
+        if payload_type == _G722 and clock_rate != 8000:
+            raise ValueError("G.722 requires an 8000 Hz RTP clock")
         self._clock_rate = clock_rate
+        self._sample_rate = 16000 if payload_type == _G722 else clock_rate
         self._dtmf_payload_type = dtmf_payload_type
         self._rtcp_interval = rtcp_interval
         self._port_allocator = port_allocator
@@ -119,8 +154,7 @@ class RTPVoiceBackend(VoiceBackend):
 
         # Session tracking
         self._sessions: dict[str, VoiceSession] = {}
-        self._rtp_sessions: dict[str, Any] = {}  # str -> aiortp.RTPSession
-        self._dtmf_timestamps: dict[str, int] = {}
+        self._rtp_sessions: dict[str, _Media] = {}
 
         # Playback tracking for interruption support
         self._playing_sessions: set[str] = set()
@@ -174,6 +208,14 @@ class RTPVoiceBackend(VoiceBackend):
             "backend": "rtp",
             **metadata,
         }
+        if self._payload_type == _G722:
+            session_metadata.update(
+                payload_type=self._payload_type,
+                clock_rate=self._clock_rate,
+                input_sample_rate=self._sample_rate,
+                output_sample_rate=self._sample_rate,
+                codec_sample_rate=self._sample_rate,
+            )
         session = VoiceSession(
             id=session_id,
             room_id=room_id,
@@ -195,7 +237,7 @@ class RTPVoiceBackend(VoiceBackend):
         )
 
         self._sessions[session_id] = session
-        self._rtp_sessions[session_id] = rtp_session
+        self._rtp_sessions[session_id] = _Media(rtp_session, self._payload_type)
 
         # Wire inbound audio callback
         rtp_session.on_audio = self._make_audio_handler(session)
@@ -222,10 +264,9 @@ class RTPVoiceBackend(VoiceBackend):
         # Cancel any ongoing playback
         await self.cancel_audio(session)
 
-        self._dtmf_timestamps.pop(session.id, None)
-        rtp_session = self._rtp_sessions.pop(session.id, None)
-        if rtp_session is not None:
-            await rtp_session.close()
+        media = self._rtp_sessions.pop(session.id, None)
+        if media is not None:
+            await media.transport.close()
 
         session.state = VoiceSessionState.ENDED
         self._sessions.pop(session.id, None)
@@ -253,7 +294,7 @@ class RTPVoiceBackend(VoiceBackend):
                 return
             frame = AudioFrame(
                 data=pcm_data,
-                sample_rate=self._clock_rate,
+                sample_rate=self._sample_rate,
                 channels=1,
                 sample_width=2,
             )
@@ -281,17 +322,16 @@ class RTPVoiceBackend(VoiceBackend):
     # -------------------------------------------------------------------------
 
     def send_dtmf(self, session: VoiceSession, digit: str, duration_ms: int = 160) -> None:
-        rtp_session = self._rtp_sessions.get(session.id)
-        if rtp_session is None:
+        media = self._rtp_sessions.get(session.id)
+        if media is None:
             logger.warning("send_dtmf: no RTP session for %s", session.id)
             return
         # aiortp defaults to timestamp zero. Receivers treat every packet with
         # that timestamp as part of one key press, including retransmissions.
         # Use the same 50 ms inter-digit gap as the SIP backend.
-        timestamp = self._dtmf_timestamps.get(session.id, 0)
-        rtp_session.send_dtmf(digit, duration_ms, timestamp=timestamp)
+        media.transport.send_dtmf(digit, duration_ms, timestamp=media.dtmf_timestamp)
         ticks = (duration_ms + 50) * self._clock_rate // 1000
-        self._dtmf_timestamps[session.id] = (timestamp + ticks) & 0xFFFFFFFF
+        media.dtmf_timestamp = (media.dtmf_timestamp + ticks) & 0xFFFFFFFF
         # Never the digit: it may be a PIN or a card number (RFC §17.6).
         logger.info("DTMF sent: duration=%dms, session=%s", duration_ms, session.id)
 
@@ -304,18 +344,18 @@ class RTPVoiceBackend(VoiceBackend):
 
         Used by the audio bridge for low-latency frame forwarding.
         """
-        rtp_session = self._rtp_sessions.get(session.id)
-        if rtp_session is None:
+        media = self._rtp_sessions.get(session.id)
+        if media is None:
             return
-        self._send_pcm_bytes(session, rtp_session, chunk.data)
+        self._send_pcm_bytes(media, chunk.data)
 
     async def send_audio(
         self,
         session: VoiceSession,
         audio: bytes | AsyncIterator[AudioChunk],
     ) -> None:
-        rtp_session = self._rtp_sessions.get(session.id)
-        if rtp_session is None:
+        media = self._rtp_sessions.get(session.id)
+        if media is None:
             logger.warning("send_audio: no RTP session for %s", session.id)
             return
 
@@ -324,32 +364,32 @@ class RTPVoiceBackend(VoiceBackend):
             with PlaybackErrors(logger, "Error sending audio for session %s", session.id) as play:
                 if isinstance(audio, bytes):
                     await asyncio.get_running_loop().run_in_executor(
-                        None, self._send_pcm_bytes, session, rtp_session, audio
+                        None, self._send_pcm_bytes, media, audio
                     )
                 else:
-                    await self._send_pcm_stream(session, rtp_session, play.watch(audio))
+                    await self._send_pcm_stream(session, media, play.watch(audio))
         finally:
             self._playing_sessions.discard(session.id)
 
-    def _send_pcm_bytes(self, session: VoiceSession, rtp_session: Any, pcm_data: bytes) -> None:
+    def _send_pcm_bytes(self, media: _Media, pcm_data: bytes) -> None:
         """Send a complete PCM-16 LE buffer as RTP packets."""
-        samples_per_frame = self._clock_rate // 50  # 20ms frames
+        samples_per_frame = self._sample_rate // 50  # 20ms frames
         bytes_per_frame = samples_per_frame * 2  # 16-bit samples
 
         offset = 0
         while offset < len(pcm_data):
             chunk = pcm_data[offset : offset + bytes_per_frame]
-            rtp_session.send_audio_pcm_auto(chunk)
+            media.send_pcm(chunk)
             offset += bytes_per_frame
 
     async def _send_pcm_stream(
         self,
         session: VoiceSession,
-        rtp_session: Any,
+        media: _Media,
         chunks: AsyncIterator[AudioChunk],
     ) -> None:
         """Stream AudioChunks as RTP packets."""
-        samples_per_frame = self._clock_rate // 50  # 20ms frames
+        samples_per_frame = self._sample_rate // 50  # 20ms frames
         bytes_per_frame = samples_per_frame * 2
 
         async def _run() -> None:
@@ -362,13 +402,13 @@ class RTPVoiceBackend(VoiceBackend):
                 while len(buf) >= bytes_per_frame:
                     frame_data = bytes(buf[:bytes_per_frame])
                     del buf[:bytes_per_frame]
-                    rtp_session.send_audio_pcm_auto(frame_data)
+                    media.send_pcm(frame_data)
 
             # Pad and flush remaining partial frame
             if buf and session.id in self._playing_sessions:
                 if len(buf) < bytes_per_frame:
                     buf.extend(b"\x00" * (bytes_per_frame - len(buf)))
-                rtp_session.send_audio_pcm_auto(bytes(buf[:bytes_per_frame]))
+                media.send_pcm(bytes(buf[:bytes_per_frame]))
 
         task = asyncio.create_task(_run())
         self._playback_tasks[session.id] = task

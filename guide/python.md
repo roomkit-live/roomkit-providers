@@ -166,6 +166,12 @@ least two even RTP ports for each such call and leave the adjacent ports
 available for RTCP. For a gateway that negotiates media elsewhere, use
 `RTPVoiceBackend` or `RTPVideoBackend` directly.
 
+For G.722, install the optional codec with `python -m pip install G722`.
+Use `codec=9` when dialing with SIP. For standalone RTP, pass
+`payload_type=9` and keep `clock_rate=8000`. Provide 16 kHz mono PCM16
+in both cases. A 20 ms frame holds 320 samples and advances the RTP clock
+by 160 ticks. The standalone backend rejects any other clock for payload 9.
+
 A SIP deployment can restrict which endpoints exchange signaling and where
 SDP can direct audio or video. For example, this phone accepts SIP from one
 PBX and allows that PBX to send media through a separate relay.
