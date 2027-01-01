@@ -14,7 +14,7 @@ publish = false
 
 [workspace.dependencies]
 aiortp = { git = "https://github.com/anganyAI/aiortp", rev = "e1fbfcab24ac07a263bab38abc046b09d9561730", version = "0.8.0" }
-aiosipua = { git = "https://github.com/anganyAI/aiosipua", rev = "f5aa85b5a114ef1e63baffa85b6b574ef88c1e3f", version = "0.7.1" }
+aiosipua = { git = "https://github.com/anganyAI/aiosipua", rev = "e5efbb9e7fd136d8c049edf6db5236fc3ab0fc94", version = "0.7.1" }
 aws-sdk-bedrockruntime = { version = "1.161.0", default-features = false, features = ["rt-tokio", "default-https-client"] }
 # The in-memory Bedrock test peer reads and writes the signed SDK stream.
 aws-smithy-eventstream = "0.61.6"

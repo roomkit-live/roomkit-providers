@@ -87,6 +87,12 @@ PCMU and PCMA at 8 kHz and negotiated telephone events. Set
 the corresponding check. A remote hangup or a media timeout triggers
 `on_call_disconnected` once.
 
+Set `SipVoiceBackendOptions.advertised_ip` when a local SIP proxy needs a
+different address in Via, Contact and the SDP offer or answer. Use a
+unicast IP of the same family as the bound address. The provider still
+uses the actual SIP and RTP ports and the original local sockets. This
+option does not admit other peers or forward traffic through a router.
+
 ### Authentication and registration
 
 For incoming calls, set `auth_users` or install a lookup with

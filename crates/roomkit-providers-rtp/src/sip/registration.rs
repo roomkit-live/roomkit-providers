@@ -247,7 +247,7 @@ impl Registrar {
         }
         let mut registration = Registration::new(
             &format!("sip:{}@{}", account.username, account.domain),
-            &endpoint.local.ip().to_string(),
+            &endpoint.advertised().ip().to_string(),
             endpoint.local.port().into(),
             &signaling::token(),
             &signaling::token(),

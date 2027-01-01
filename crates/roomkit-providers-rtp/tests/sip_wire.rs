@@ -4,7 +4,7 @@ use aiosipua::{
     call::OutgoingCall,
     dialog::{Dialog, via},
     headers::Via,
-    sdp::{Codec, Session},
+    sdp::{Codec, SdpMessage, Session},
     wire::{Message, StartLine},
 };
 use roomkit::{
@@ -146,4 +146,31 @@ async fn media_port_exhaustion_returns_service_unavailable() -> Result {
     peer.response(503).await?;
     desk.close().await?;
     Ok(())
+}
+
+#[tokio::test]
+async fn answer_advertises_the_public_ip_without_changing_the_source_port() -> Result {
+    let ip = Ipv4Addr::new(192, 0, 2, 33);
+    let desk = SipVoiceBackend::new(SipVoiceBackendOptions {
+        local_sip_addr: (LOCAL, 0).into(),
+        advertised_ip: Some(ip.into()),
+        ..Default::default()
+    });
+    let bound = desk.start().await?;
+    let peer = Peer::new(bound).await?;
+    let offer = peer.offer("incoming", HOST)?;
+    peer.send(&offer.invite).await?;
+    peer.response(100).await?;
+    let answer = peer.response(200).await?;
+    assert_eq!(
+        answer.first("contact").ok_or("missing Contact")?,
+        format!("<sip:roomkit@{ip}:{}>", bound.port())
+    );
+    let sdp = SdpMessage::parse(std::str::from_utf8(&answer.body)?)?;
+    assert_eq!(sdp.origin.network.address, ip.to_string());
+    assert_eq!(
+        sdp.rtp_address("audio").ok_or("no audio")?.0,
+        ip.to_string()
+    );
+    desk.close().await
 }

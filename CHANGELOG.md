@@ -12,6 +12,9 @@ User-visible changes in the Python package and Rust workspace.
   calls and local PBX calls between trusted processes on the same loopback
   address. It supports Digest authentication, automatic registration renewal
   and best-effort unregistration on close.
+- Rust supports `SipVoiceBackendOptions.advertised_ip` for Via, Contact
+  and SDP. The setting leaves local bindings and peer checks unchanged.
+  Use `..Default::default()` or include the new field in options literals.
 - Python now applies `advertised_ip` to SIP Via and Contact even when
   the phone binds to a specific interface. The local socket stays bound
   to the configured address.

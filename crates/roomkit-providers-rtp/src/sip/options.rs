@@ -11,8 +11,10 @@ use std::{
 pub struct SipVoiceBackendOptions {
     /// Local signaling address. Port zero selects an ephemeral port.
     pub local_sip_addr: SocketAddr,
-    /// Local interface advertised in the SDP.
+    /// Local RTP interface. Use the same loopback IP as signaling.
     pub local_rtp_ip: IpAddr,
+    /// Optional public IP for Via, Contact and SDP. Socket bindings and ports stay local.
+    pub advertised_ip: Option<IpAddr>,
     /// Static credentials for inbound calls. An empty table disables static authentication.
     pub auth_users: BTreeMap<String, String>,
     /// Realm advertised in inbound challenges.
@@ -37,6 +39,7 @@ impl Default for SipVoiceBackendOptions {
         Self {
             local_sip_addr: (Ipv4Addr::LOCALHOST, 5060).into(),
             local_rtp_ip: Ipv4Addr::LOCALHOST.into(),
+            advertised_ip: None,
             auth_users: BTreeMap::new(),
             auth_realm: "roomkit".into(),
             rtp_port_start: 10000,
@@ -59,6 +62,12 @@ impl SipVoiceBackendOptions {
             || self.local_sip_addr.ip() != self.local_rtp_ip
         {
             return Err("direct SIP requires a single loopback address".into());
+        }
+        if self
+            .advertised_ip
+            .is_some_and(|ip| !unicast(ip) || ip.is_ipv4() != self.local_sip_addr.is_ipv4())
+        {
+            return Err("invalid advertised SIP address".into());
         }
         if self.supported_codecs.is_empty()
             || !self.supported_codecs.iter().all(|pt| matches!(pt, 0 | 8))
@@ -114,5 +123,17 @@ impl std::fmt::Debug for SipVoiceBackendOptions {
             .field("max_sessions", &self.max_sessions)
             .field("authentication", &!self.auth_users.is_empty())
             .finish_non_exhaustive()
+    }
+}
+
+fn unicast(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(addr) => !(addr.is_unspecified() || addr.is_broadcast() || addr.is_multicast()),
+        IpAddr::V6(addr) => {
+            !(addr.is_unspecified()
+                || addr.is_multicast()
+                || addr.to_ipv4_mapped().is_some()
+                || addr.is_unicast_link_local())
+        }
     }
 }

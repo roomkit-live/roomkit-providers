@@ -28,7 +28,10 @@ fn codec(pt: u8) -> Codec {
 
 fn local(options: &SipVoiceBackendOptions) -> Session {
     Session::new(
-        &options.local_rtp_ip.to_string(),
+        &options
+            .advertised_ip
+            .unwrap_or(options.local_rtp_ip)
+            .to_string(),
         &uuid::Uuid::new_v4().as_fields().0.to_string(),
     )
 }

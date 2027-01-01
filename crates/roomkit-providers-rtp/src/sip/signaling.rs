@@ -22,9 +22,17 @@ pub(super) struct Endpoint {
     pub options: SipVoiceBackendOptions,
 }
 impl Endpoint {
+    pub(super) fn advertised(&self) -> SocketAddr {
+        let mut address = self.local;
+        if let Some(ip) = self.options.advertised_ip {
+            address.set_ip(ip);
+        }
+        address
+    }
+
     pub(super) fn via(&self) -> Via {
         via(
-            &self.local.ip().to_string(),
+            &self.advertised().ip().to_string(),
             self.local.port().into(),
             "UDP",
             &format!("z9hG4bK{}", Uuid::new_v4().simple()),
@@ -75,7 +83,7 @@ impl Endpoint {
         Ok((call, sockets))
     }
     pub(super) fn contact(&self) -> String {
-        format!("<sip:roomkit@{}>", self.local)
+        format!("<sip:roomkit@{}>", self.advertised())
     }
 }
 
