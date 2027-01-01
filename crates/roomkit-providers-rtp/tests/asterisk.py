@@ -1,4 +1,4 @@
-"""Run the two SIP integration tests against a disposable local Asterisk."""
+"""Exercise a single host and a PBX with separate signaling and media hosts."""
 
 import os
 import secrets
@@ -12,7 +12,7 @@ PREFIX = Path(os.environ.get("ASTERISK_ROOT", "/")).resolve()
 LIB = PREFIX / "usr/lib/x86_64-linux-gnu"
 
 
-def configure(root: Path, password: str) -> None:
+def configure(root: Path, password: str, split: bool) -> None:
     for name in ["db", "run", "spool", "log", "data", "bin", "keys", "cache"]:
         (root / name).mkdir()
     (root / "asterisk.conf").write_text(f"""[directories]
@@ -73,13 +73,13 @@ same => n,Hangup()
             "[general]\n" if f not in ("sorcery", "acl", "extconfig", "stasis") else ""
         )
     (root / "pjsip.conf").write_text(
-        """[global]
+        f"""[global]
 type=global
 default_realm=roomkit
 [udp]
 type=transport
 protocol=udp
-bind=127.0.0.1:25066
+bind=127.0.0.{2 if split else 1}:25066
 """
         + "".join(
             f"""
@@ -91,7 +91,8 @@ allow=ulaw,alaw
 auth={user}-auth
 aors={user}
 direct_media=no
-media_address=127.0.0.1
+media_address=127.0.0.{3 if split else 1}
+bind_rtp_to_media_address=yes
 rtp_symmetric=no
 ice_support=no
 [{user}-auth]
@@ -119,9 +120,9 @@ def wait_ready(root: Path, pbx: subprocess.Popen[bytes]) -> None:
     raise TimeoutError("Asterisk did not start")
 
 
-def run_tests(root: Path, binary: Path) -> None:
+def run_tests(root: Path, client: list[str], split: bool) -> None:
     password = secrets.token_hex(24)
-    configure(root, password)
+    configure(root, password, split)
     command = [str(PREFIX / "usr/sbin/asterisk"), "-C", str(root / "asterisk.conf")]
     env = dict(os.environ, LD_LIBRARY_PATH=str(LIB))
     with (
@@ -137,8 +138,12 @@ def run_tests(root: Path, binary: Path) -> None:
         try:
             wait_ready(root, pbx)
             subprocess.run(
-                [str(binary), "--ignored", "--test-threads=1"],
-                env=dict(os.environ, ROOMKIT_TEST_PBX_PASSWORD=password),
+                client,
+                env=dict(
+                    os.environ,
+                    ROOMKIT_TEST_PBX_PASSWORD=password,
+                    ROOMKIT_TEST_SPLIT_PBX=str(int(split)),
+                ),
                 timeout=30,
                 check=True,
             )
@@ -157,6 +162,14 @@ if __name__ == "__main__":
     if os.environ.get("ROOMKIT_PROVIDERS_NO_NETWORK") != "1":
         sys.exit("Use scripts/no-network.sh to isolate the PBX")
     if len(sys.argv) != 2:
-        sys.exit("Pass the compiled sip_pbx test binary")
-    with tempfile.TemporaryDirectory() as folder:
-        run_tests(Path(folder), Path(sys.argv[1]).resolve(strict=True))
+        sys.exit("Pass the compiled sip_pbx test binary or --python")
+    if sys.argv[1] == "--python":
+        client = [sys.executable, "-I", str(Path(__file__).with_name("asterisk_phone.py"))]
+        layouts = (False, True)
+    else:
+        client = [str(Path(sys.argv[1]).resolve(strict=True)), "--ignored", "--test-threads=1"]
+        layouts = (False,)
+    for split in layouts:
+        with tempfile.TemporaryDirectory() as folder:
+            print("PBX with separate RTP relay" if split else "Single host PBX", flush=True)
+            run_tests(Path(folder), client, split)

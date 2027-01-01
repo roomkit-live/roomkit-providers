@@ -126,3 +126,13 @@ Ubuntu packages, set `ASTERISK_ROOT` to the directory containing `usr/`.
 cargo test --locked -p roomkit-providers-rtp --features sip --test sip_pbx --no-run
 bash scripts/no-network.sh python3 crates/roomkit-providers-rtp/tests/asterisk.py "$SIP_PBX_TEST"
 ```
+
+To check the installed Python SIP backend against the same PBX, use the
+interpreter with the SIP extra installed. This also runs with separate
+addresses for signaling and media. The two phones have disjoint local
+RTP port ranges. Each test waits for audio from the caller and checks
+that Asterisk removed the registered contact on shutdown.
+
+```sh
+bash scripts/no-network.sh python -I crates/roomkit-providers-rtp/tests/asterisk.py --python
+```

@@ -86,12 +86,30 @@ async def exchange_media(
         unsubscribe()
 
 
-async def test_close_answers_registrar_challenge_before_stopping_udp() -> None:
+@pytest.mark.parametrize(
+    ("bind", "advertised"),
+    [
+        (LOCAL, "192.0.2.33"),
+        pytest.param(
+            "0.0.0.0",
+            None,
+            marks=pytest.mark.skipif(
+                os.getenv("ROOMKIT_PROVIDERS_NO_NETWORK") != "1",
+                reason="wildcard sockets require the network namespace",
+            ),
+        ),
+    ],
+)
+async def test_close_answers_registrar_challenge_before_stopping_udp(
+    bind: str, advertised: str | None
+) -> None:
     sip = pytest.importorskip("aiosipua")
     loop = asyncio.get_running_loop()
     (port,) = udp_ports(1)
-    public = "192.0.2.33"
-    phone = SIPVoiceBackend(local_sip_addr=(LOCAL, port), local_rtp_ip=LOCAL, advertised_ip=public)
+    public = advertised or LOCAL
+    phone = SIPVoiceBackend(
+        local_sip_addr=(bind, port), local_rtp_ip=bind, advertised_ip=advertised
+    )
 
     async def registrar(sock: socket.socket) -> None:
         for expires, challenge in (("300", False), ("0", True), ("0", False)):

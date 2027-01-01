@@ -309,9 +309,12 @@ class SIPAuthMixin:
 
         reg_domain = domain or registrar_addr[0]
         local_ip, local_port = self._transport.local_addr
-        if local_ip in ("0.0.0.0", ""):  # nosec B104
-            local_ip = resolve_local_ip(self._local_rtp_ip, registrar_addr)
         signaling_ip = self._advertised_ip or local_ip
+        if signaling_ip in ("0.0.0.0", ""):  # nosec B104
+            # REGISTER can precede the first call. Use the route to the
+            # registrar for Via as well as Contact, independently of RTP.
+            signaling_ip = resolve_local_ip(local_ip, registrar_addr)
+            self._uac.advertised_addr = (signaling_ip, local_port)
 
         registration = Registration(
             self._uac,
