@@ -601,10 +601,6 @@ impl Serving {
     async fn connection(self, socket: TcpStream) {
         let target = Arc::new(Mutex::new(String::new()));
         let kept = Arc::clone(&target);
-        #[expect(
-            clippy::result_large_err,
-            reason = "the callback's error is tungstenite's response, as its type is"
-        )]
         let callback = move |request: &Request, response: Response| {
             *kept.lock().unwrap() = request.uri().to_string();
             Ok(response)

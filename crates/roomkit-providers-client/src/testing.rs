@@ -45,6 +45,10 @@ pub(crate) fn settings(timeouts: Timeouts, max_retries: u32) -> Settings {
 
 /// TLS that trusts no authority: for a test whose fake speaks plain HTTP.
 pub(crate) fn no_authority() -> rustls::ClientConfig {
+    #[expect(
+        deprecated,
+        reason = "no post-quantum key exchange in ring; the providers keep one TLS stack"
+    )]
     let cryptography = Arc::new(rustls::crypto::ring::default_provider());
     rustls::ClientConfig::builder_with_provider(cryptography)
         .with_safe_default_protocol_versions()

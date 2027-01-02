@@ -66,10 +66,6 @@ async fn recv<T>(rx: &mut mpsc::UnboundedReceiver<T>) -> T {
         .unwrap()
 }
 
-#[expect(
-    clippy::result_large_err,
-    reason = "tungstenite fixes the handshake callback's response type"
-)]
 fn check_key(
     req: &Request,
     res: Response,
@@ -93,7 +89,6 @@ const BIDI: &str = "/ws/google.ai.generativelanguage.v1beta.GenerativeService.Bi
 
 /// Google reads a short-lived token on this method and in this header only.
 #[expect(
-    clippy::result_large_err,
     clippy::unnecessary_wraps,
     reason = "tungstenite fixes the handshake callback's response type"
 )]

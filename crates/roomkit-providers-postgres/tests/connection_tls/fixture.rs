@@ -36,9 +36,16 @@ fn tls(variable: &str) -> CountedTls {
     roots
         .add(rustls::pki_types::CertificateDer::from(der))
         .unwrap();
+    #[expect(
+        deprecated,
+        reason = "no post-quantum key exchange in ring; the providers keep one TLS stack"
+    )]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
     CountedTls {
         inner: MakeRustlsConnect::new(
-            rustls::ClientConfig::builder()
+            rustls::ClientConfig::builder_with_provider(provider)
+                .with_safe_default_protocol_versions()
+                .unwrap()
                 .with_root_certificates(roots)
                 .with_no_client_auth(),
         ),

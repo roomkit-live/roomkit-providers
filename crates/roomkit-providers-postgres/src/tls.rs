@@ -207,6 +207,10 @@ pub(crate) fn tls_config(
     encryption: Encryption,
     files: &Files,
 ) -> Result<ClientConfig, StoreError> {
+    #[expect(
+        deprecated,
+        reason = "no post-quantum key exchange in ring; the providers keep one TLS stack"
+    )]
     let provider = Arc::new(ring::default_provider());
     let builder = ClientConfig::builder_with_provider(Arc::clone(&provider))
         .with_safe_default_protocol_versions()
@@ -366,6 +370,10 @@ mod tests {
         config: ClientConfig,
         shown: (Vec<CertificateDer<'static>>, PrivateKeyDer<'static>),
     ) -> bool {
+        #[expect(
+            deprecated,
+            reason = "no post-quantum key exchange in ring; the providers keep one TLS stack"
+        )]
         let provider = Arc::new(ring::default_provider());
         let server = ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()

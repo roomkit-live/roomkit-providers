@@ -60,6 +60,10 @@ impl Authority {
         let params = CertificateParams::new(names).unwrap();
         let certificate = params.signed_by(&key, &self.0).unwrap();
         let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.serialize_der()));
+        #[expect(
+            deprecated,
+            reason = "no post-quantum key exchange in ring; the providers keep one TLS stack"
+        )]
         let cryptography = Arc::new(rustls::crypto::ring::default_provider());
         let config = rustls::ServerConfig::builder_with_provider(cryptography)
             .with_safe_default_protocol_versions()
@@ -76,6 +80,10 @@ impl Authority {
     pub fn trusting(&self) -> rustls::ClientConfig {
         let mut roots = rustls::RootCertStore::empty();
         roots.add(self.certificate()).unwrap();
+        #[expect(
+            deprecated,
+            reason = "no post-quantum key exchange in ring; the providers keep one TLS stack"
+        )]
         let cryptography = Arc::new(rustls::crypto::ring::default_provider());
         let mut config = rustls::ClientConfig::builder_with_provider(cryptography)
             .with_safe_default_protocol_versions()

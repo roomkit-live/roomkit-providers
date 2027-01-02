@@ -43,7 +43,6 @@ CRATE_FILES: dict[str, tuple[str, ...]] = {
     "winapi-*-pc-windows-gnu-*": ("../winapi-0.3.9/LICENSE-MIT",),
     # Upstream publishes its license declaration at the end of its README.
     "eventsource-stream-0.2.3": ("README.md",),
-    "realfft-3.5.0": ("README.md",),
     # RoomKit's Rust core, taken from its repository: the license is at the
     # root of the workspace its crates are members of.
     "roomkit-0.5.0": ("../../LICENSE",),
@@ -112,6 +111,7 @@ UPSTREAM_FILES: dict[str, tuple[str, ...]] = {
     "profiling-procmacros-1.0.18": (f"{UPSTREAM}/profiling-8271551-LICENSE-MIT.txt",),
     "rhai_codegen-3.3.0": (f"{UPSTREAM}/rhai-aaf9090-LICENSE-MIT.txt",),
     "spirv-0.4.0+sdk-1.4.341.0": (f"{UPSTREAM}/rspirv-8afc3d0-LICENSE.txt",),
+    "uuid-rng-internal-1.30.1": (f"{UPSTREAM}/uuid-a85493a-LICENSE-MIT.txt",),
     "valuable-0.1.1": (f"{UPSTREAM}/valuable-9efc29b-LICENSE.txt",),
     "vk-mem-0.5.0": (f"{UPSTREAM}/vk-mem-rs-967541e-LICENSE-MIT.txt",),
     "xgrammar-rs-0.2.8": (f"{UPSTREAM}/xgrammar-rs-f6dbafa-LICENSE.txt",),

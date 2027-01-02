@@ -28,10 +28,6 @@ async fn empty_markers_do_not_redefine_the_sample_format() {
 async fn assert_stream_drains(with_markers: bool) {
     let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = Url::parse(&format!("ws://{}/v1/listen", server.local_addr().unwrap())).unwrap();
-    #[expect(
-        clippy::result_large_err,
-        reason = "tungstenite sets the handshake callback error type"
-    )]
     let fake = tokio::spawn(async move {
         let (tcp, _) = server.accept().await.unwrap();
         let mut socket = accept_hdr_async(tcp, |request: &Request, resp: Response| {

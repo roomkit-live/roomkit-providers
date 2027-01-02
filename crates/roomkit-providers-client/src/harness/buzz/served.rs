@@ -91,10 +91,6 @@ async fn upgraded(
     let status = answer.as_ref().map(|(status, _)| *status);
     let located = answer.and_then(|(_, location)| location);
     let located = located.map(|location| ports.placed(&location));
-    #[expect(
-        clippy::result_large_err,
-        reason = "tungstenite's callback refuses an upgrade with its response"
-    )]
     let upgrade = move |request: &Request, response: Response| {
         let header = |name: &str| {
             let value = request.headers().get(name).map(HeaderValue::to_str);

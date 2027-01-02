@@ -44,7 +44,7 @@ cpal = { version = "0.17.3", default-features = false }
 nokhwa = { version = "0.10.11", default-features = false, features = ["input-native"] }
 # Reuse the workspace's image decoder for MJPEG without linking a second native JPEG stack.
 image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
-minifb = { version = "0.28", default-features = false, features = ["x11"] }
+minifb = { version = "0.29", default-features = false, features = ["x11"] }
 swash = "0.2.11"
 fontdb = { version = "0.24", default-features = false, features = ["std", "fs"] }
 tiktoken-rs = "0.12.1"
@@ -96,7 +96,7 @@ pretty_assertions = "1"
 # full-text index of the Python implementation's schema.
 rusqlite = { version = "0.43", features = ["bundled"] }
 # The live voice provider encodes audio in JSON frames.
-base64 = "0.22"
+base64 = "0.23"
 # The Postgres store (roomkit-providers-postgres), as RoomKit's Rust core
 # held it: the client, its pool, and TLS on rustls; JSONB through
 # serde_json. The client is the fork the root patch below names.

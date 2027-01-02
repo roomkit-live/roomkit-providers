@@ -21,10 +21,6 @@ pub(super) async fn setup(gap: Duration, close: Duration) -> (TcpListener, OpenA
     config.close_timeout = close;
     (listener, OpenAILiveProvider::new(config).unwrap())
 }
-#[expect(
-    clippy::result_large_err,
-    reason = "The tungstenite handshake callback returns its own HTTP rejection type."
-)]
 pub(super) async fn accept(listener: &TcpListener) -> (Socket, Value) {
     let (stream, _) = listener.accept().await.unwrap();
     let mut socket = accept_hdr_async(stream, |r: &Request, response: Response| {

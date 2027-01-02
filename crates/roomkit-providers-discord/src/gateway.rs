@@ -410,7 +410,12 @@ fn refused(said: &str) -> ProviderError {
 fn ensure_tls_provider() {
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         // Another thread may have given one meanwhile: either stands.
-        drop(rustls::crypto::ring::default_provider().install_default());
+        #[expect(
+            deprecated,
+            reason = "no post-quantum key exchange in ring; the providers keep one TLS stack"
+        )]
+        let ring = rustls::crypto::ring::default_provider();
+        drop(ring.install_default());
     }
 }
 

@@ -18,6 +18,10 @@ const TLS_1_3_THEN_1_2: [u8; 9] = [0x00, 0x2b, 0x00, 0x05, 0x04, 0x03, 0x04, 0x0
 /// The name the tests' server is asked under.
 const HOST: &str = "service.example";
 
+#[expect(
+    deprecated,
+    reason = "no post-quantum key exchange in ring; the providers keep one TLS stack"
+)]
 fn ring() -> Arc<CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }

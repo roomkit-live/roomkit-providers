@@ -75,6 +75,13 @@ User-visible changes in the Python package and Rust workspace.
   short answers, and nothing else, or leave them out for free speech. Python needs
   `roomkit-providers[vosk]`.
 
+### Header values past ASCII
+
+- Native providers now refuse a key or a configured header, such as OpenRouter's
+  `app_name`, that holds a character past ASCII. They used to send it as UTF-8.
+  The refusal comes before any request, as httpx's does for RoomKit's own
+  providers.
+
 ## 0.33.0 — 2026-12-31
 
 - Import `TeamsMember`, `ConversationReferenceStore` and

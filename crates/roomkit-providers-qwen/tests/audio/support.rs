@@ -28,10 +28,6 @@ impl Peer {
 
     pub(crate) async fn accept(&self) -> Call {
         let (stream, _) = self.0.accept().await.unwrap();
-        #[expect(
-            clippy::result_large_err,
-            reason = "the handshake callback returns the library's own response"
-        )]
         let check = |request: &Request, response: Response| {
             assert_eq!(request.uri().path(), "/api-ws/v1/inference");
             assert_eq!(request.headers()["authorization"], format!("Bearer {KEY}"));

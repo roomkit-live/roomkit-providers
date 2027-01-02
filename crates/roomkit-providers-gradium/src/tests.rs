@@ -23,10 +23,6 @@ async fn listen() -> (TcpListener, std::net::SocketAddr) {
 
 async fn accept(listener: &TcpListener, service: &str) -> Peer {
     let (tcp, _) = listener.accept().await.unwrap();
-    #[expect(
-        clippy::result_large_err,
-        reason = "tungstenite defines the handshake callback result"
-    )]
     accept_hdr_async(tcp, |r: &Request, response: Response| {
         assert_eq!(r.uri().path(), format!("/api/speech/{service}"));
         assert!(r.headers().contains_key("x-api-key"));

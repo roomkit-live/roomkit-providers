@@ -363,9 +363,10 @@ fn keyed(secret: &str) -> OpenAiConfig {
 // quote only beside a double one.
 #[tokio::test]
 async fn a_secret_leaves_in_no_form_a_failure_writes_it_in() {
-    // A password with a control character, which a key cannot hold.
-    let behind = OpenAiConfig {
-        base_url: Some("http://user:pass%01word-1x@llm.example/v1".to_owned()),
+    // A password with a control character or one past ASCII, which a key
+    // cannot hold: a header takes neither.
+    let behind = |password: &str| OpenAiConfig {
+        base_url: Some(format!("http://user:{password}@llm.example/v1")),
         ..with_key(KEY)
     };
     let secrets = [
@@ -377,12 +378,12 @@ async fn a_secret_leaves_in_no_form_a_failure_writes_it_in() {
             "quotes1",
         ),
         (
-            keyed("line\u{2028}break-secret"),
+            behind("line%E2%80%A8break-secret"),
             "line\u{2028}break-secret",
             "break-secret",
         ),
         (
-            keyed("it's\u{2028}secret-1x"),
+            behind("it's%E2%80%A8secret-1x"),
             "it's\u{2028}secret-1x",
             "secret-1x",
         ),
@@ -391,7 +392,7 @@ async fn a_secret_leaves_in_no_form_a_failure_writes_it_in() {
             "{\"k\":\"abcdefgh\"}",
             "abcdefgh",
         ),
-        (behind, "pass\u{1}word-1x", "word-1x"),
+        (behind("pass%01word-1x"), "pass\u{1}word-1x", "word-1x"),
     ];
     for (config, secret, piece) in secrets {
         let fits = |error: &ProviderError| {

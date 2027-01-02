@@ -10,7 +10,6 @@ use tokio_tungstenite::tungstenite::{
 };
 
 #[expect(
-    clippy::result_large_err,
     clippy::unnecessary_wraps,
     reason = "tungstenite fixes the handshake callback's response type"
 )]

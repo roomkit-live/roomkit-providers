@@ -131,6 +131,10 @@ pub(crate) enum Trust {
 /// system's verifier could not be made, or the store the system keeps on
 /// its disk is there and does not read.
 pub(crate) fn tls_config() -> Result<ClientConfig, TlsUnset> {
+    #[expect(
+        deprecated,
+        reason = "no post-quantum key exchange in ring; the providers keep one TLS stack"
+    )]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let trust = trust(&Named::of_the_environment(), &provider, system)?;
     configured(provider, trust)
