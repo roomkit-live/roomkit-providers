@@ -28,7 +28,7 @@ impl Worker {
             {
                 return self.endpoint.send(peer, &active.reply);
             }
-            return Ok(());
+            return self.reinvite(&id, peer, msg);
         }
         let mut call = IncomingCall::new(msg, &signaling::token())?;
         if call.dialog.remote_tag.is_empty() || signaling::tag(&call.invite).is_some() {
@@ -104,6 +104,9 @@ impl Worker {
         peer: SocketAddr,
         msg: &Message,
     ) -> Result<(), ChannelError> {
+        if self.active.contains_key(id) {
+            return self.refresh_ack(id, peer, msg);
+        }
         if !self
             .answering
             .get(id)
@@ -127,6 +130,8 @@ impl Worker {
                 invite: inc.call.invite,
                 reply: inc.answer,
                 incoming: true,
+                refresh: None,
+                transfer: None,
                 established: Instant::now(),
             },
         );

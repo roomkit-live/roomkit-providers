@@ -1,4 +1,4 @@
-use super::{Socket, Transport, UdpSocket, lock};
+use super::{Socket, Transport, lock};
 use aiortp::{
     rtcp::{
         Block, pack_sdes,
@@ -6,6 +6,7 @@ use aiortp::{
     },
     session::Source,
 };
+use std::net::UdpSocket;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::time::Instant;
 use uuid::Uuid;
@@ -78,7 +79,7 @@ impl Reports {
         };
         let result = compound(&report)
             .ok()
-            .and_then(|data| output.control.send(&data).ok());
+            .and_then(|data| output.sockets.control.send(&data).ok());
         if result.is_none() {
             tracing::debug!("RTP control report unavailable");
         }

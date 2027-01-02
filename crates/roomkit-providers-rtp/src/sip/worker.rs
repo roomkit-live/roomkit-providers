@@ -23,6 +23,8 @@ use tokio::{
 mod history;
 mod incoming;
 mod outgoing;
+mod refresh;
+mod transfer;
 mod watchdog;
 
 const ACK_TIMEOUT: Duration = Duration::from_secs(32);
@@ -34,6 +36,8 @@ struct Active {
     reply: Message,
     incoming: bool,
     established: Instant,
+    refresh: Option<refresh::Refresh>,
+    transfer: Option<transfer::Transfer>,
 }
 
 struct Worker {
@@ -91,6 +95,7 @@ impl Worker {
                 command = commands.recv() => match command {
                     Some(Command::Register(account)) => self.registrar.register(&self.endpoint,*account),
                     Some(Command::Dial(dial)) => self.dial(*dial),
+                    Some(Command::Transfer(request)) => self.transfer(request),
                     Some(Command::Hangup(session, result)) => {
                         drop(result.send(self.hangup(&session).await));
                     }
@@ -108,7 +113,7 @@ impl Worker {
                 },
                 _ = timer.tick() => {
                     self.expire();
-                    self.expire_media().await;
+                    self.expire_calls().await;
                 },
             }
         }
@@ -132,6 +137,12 @@ impl Worker {
 
     fn expire(&mut self) {
         let now = Instant::now();
+        for active in self.active.values_mut() {
+            active.tick_refresh(&self.endpoint, now);
+            if let Some(transfer) = &mut active.transfer {
+                transfer.tick(&self.endpoint, active.peer, now);
+            }
+        }
         self.registrar.tick(&self.endpoint, now);
         self.history.expire(now);
         self.challenges.expire(now);
@@ -173,6 +184,11 @@ impl Worker {
             }
             (StartLine::Request { .. }, Some("INVITE")) => self.invite(id, peer, msg),
             (StartLine::Request { .. }, Some("ACK")) => self.confirm(&id, peer, &msg),
+            (StartLine::Request { .. }, Some("NOTIFY")) => self.notify(&id, peer, &msg),
+            (StartLine::Response { status, .. }, Some("REFER")) => {
+                self.refer_response(&id, peer, &msg, *status);
+                Ok(())
+            }
             (StartLine::Request { .. }, Some("BYE")) => self.bye(&id, peer, &msg).await,
             (StartLine::Response { status, .. }, Some("INVITE")) => {
                 self.response(&id, peer, &msg, *status).await

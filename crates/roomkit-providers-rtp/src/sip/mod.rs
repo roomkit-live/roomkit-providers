@@ -8,6 +8,8 @@ mod registration;
 mod route;
 pub use registration::RegisterOptions;
 mod signaling;
+mod transfer;
+pub use transfer::TransferOptions;
 mod worker;
 
 use super::{Digit, Ready, RtpVoiceBackend, Subscribers, Unsubscribe, lock};
@@ -38,6 +40,7 @@ struct Dial {
 
 enum Command {
     Dial(Box<Dial>),
+    Transfer(transfer::Request),
     Register(Box<registration::Account>),
     Hangup(Arc<VoiceSession>, oneshot::Sender<Result<(), ChannelError>>),
     Close,

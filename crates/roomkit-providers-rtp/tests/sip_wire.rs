@@ -19,6 +19,9 @@ use std::{
 };
 use tokio::{net::UdpSocket, sync::mpsc, time::timeout};
 
+#[path = "sip_wire/dialog.rs"]
+mod dialog;
+
 type Result<T = ()> = std::result::Result<T, ChannelError>;
 const LOCAL: Ipv4Addr = Ipv4Addr::LOCALHOST;
 const WAIT: Duration = Duration::from_secs(1);
@@ -52,11 +55,14 @@ impl Peer {
         self.socket.send_to(&msg.encode()?, self.server).await?;
         Ok(())
     }
-    async fn response(&self, status: i64) -> Result<Message> {
+    async fn receive(&self) -> Result<Message> {
         let mut buf = vec![0; 65536];
         let (n, peer) = timeout(WAIT, self.socket.recv_from(&mut buf)).await??;
         assert_eq!(peer, self.server);
-        let msg = Message::parse(buf.get(..n).ok_or("truncated response")?)?;
+        Ok(Message::parse(buf.get(..n).ok_or("truncated response")?)?)
+    }
+    async fn response(&self, status: i64) -> Result<Message> {
+        let msg = self.receive().await?;
         assert!(matches!(msg.start,StartLine::Response{status:s,..} if s==status));
         Ok(msg)
     }

@@ -36,7 +36,7 @@ nofork=yes
     res_sorcery_astdb res_sorcery_memory_cache res_rtp_asterisk res_pjsip
     res_pjsip_authenticator_digest res_pjsip_outbound_authenticator_digest
     res_pjsip_endpoint_identifier_user res_pjsip_registrar res_pjsip_pubsub
-    res_pjsip_session res_pjsip_sdp_rtp chan_pjsip pbx_config
+    res_pjsip_session res_pjsip_sdp_rtp chan_pjsip res_pjsip_refer pbx_config
     bridge_simple app_echo app_dial codec_g722 codec_alaw codec_ulaw codec_a_mu""".split()
     (root / "modules.conf").write_text(
         "[modules]\nautoload=no\n" + "".join(f"load={m}.so\n" for m in modules)
@@ -46,6 +46,8 @@ exten => 600,1,Answer()
 same => n,Echo()
 same => n,Hangup()
 exten => 602,1,Dial(PJSIP/desk,5)
+same => n,Hangup()
+exten => 603,1,Dial(PJSIP/other,5)
 same => n,Hangup()
 """)
     (root / "logger.conf").write_text("[logfiles]\nconsole => notice,warning,error,verbose\n")
@@ -105,7 +107,7 @@ type=aor
 max_contacts=1
 remove_existing=yes
 """
-            for user in ("caller", "desk")
+            for user in ("caller", "desk", "other")
         )
     )
 

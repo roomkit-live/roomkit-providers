@@ -64,8 +64,7 @@ provided by the application as private.
 
 Enable the `sip` feature to set up calls over UDP. SIP establishes and ends
 the call. The SDP offer and answer describe the media addresses and codecs.
-Audio then travels over RTP. For transfers or video, use the Python SIP
-provider.
+Audio then travels over RTP. For video, use the Python SIP provider.
 
 ### Direct call on one machine
 
@@ -166,6 +165,43 @@ after `desk.start()`. The phone maintains one registration, requesting
 Call `desk.close().await?` to hang up and request removal of the contact.
 Obtain credentials from the application's secret store.
 
+### Refreshing and transferring a call
+
+The backend answers a peer's re-INVITE on an established call in either
+direction. It keeps the same voice session and local ports. A new RTP
+destination must pass the same peer and relay checks as the initial call.
+A hold address keeps the previous destination. The backend also handles
+a refresh without an SDP offer, including a new destination in the ACK.
+It does not switch codecs mid-call.
+
+To transfer an outgoing call, authorize the target URI in your application
+and call `blind_transfer` once on that leg. A 202 response to REFER only
+means the PBX accepted the request. A final NOTIFY reports the outcome.
+The original call stays under application control until either side hangs up.
+
+```rust
+# #[cfg(feature = "sip")]
+# async fn forward(
+#     phone: &roomkit_providers_rtp::sip::SipVoiceBackend,
+#     call: &roomkit::voice::VoiceSession,
+# ) -> Result<(), roomkit::ChannelError> {
+use roomkit::voice::VoiceBackend;
+use roomkit_providers_rtp::sip::TransferOptions;
+
+let target = "sip:desk@pbx.example.org";
+match phone.blind_transfer(call, target, TransferOptions::default()).await? {
+    Some(200..=299) => phone.disconnect(call).await?,
+    Some(status) => eprintln!("Transfer failed with SIP status {status}"),
+    None => eprintln!("Transfer outcome unknown"),
+}
+# Ok(())
+# }
+```
+
+The default timeout is 30 seconds. If the dialog ends or the deadline
+elapses before a final NOTIFY, the result is `None`. This includes a peer refusing REFER without sending a
+notification. Avoid automatically repeating the request on another leg.
+
 ### Interoperability tests
 
 To exercise the Rust and Python backends together, use an interpreter with
@@ -183,7 +219,8 @@ The optional PBX tests use Asterisk with PJSIP on Ubuntu x86-64. The fixture
 starts its own instance on loopback in a temporary directory, generates
 one-time credentials and removes the configuration on exit. It checks
 authenticated echo for all three codecs, a call to a registered extension,
-two-way audio, hangup and contact removal. It runs with a single PBX address
+a blind transfer to a third extension, two-way audio after the original
+caller leaves, hangup and contact removal. It runs with a single PBX address
 and with separate signaling and media addresses. The Rust test also checks
 that an unlisted relay is rejected. Run from the workspace root.
 Pass the executable path printed by Cargo as `SIP_PBX_TEST`. To use unpacked
@@ -196,7 +233,7 @@ bash scripts/no-network.sh python3 crates/roomkit-providers-rtp/tests/asterisk.p
 
 To check the installed Python SIP backend against the same PBX, use the
 interpreter with the SIP extra installed. This also runs with separate
-addresses for signaling and media. The two phones have disjoint local
+addresses for signaling and media. The three phones have disjoint local
 RTP port ranges. Each test waits for audio from the caller and checks
 that Asterisk removed the registered contact on shutdown.
 

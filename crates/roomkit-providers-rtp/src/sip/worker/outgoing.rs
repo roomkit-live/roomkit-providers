@@ -174,6 +174,8 @@ impl Worker {
                 invite: out.call.invite,
                 reply: ack,
                 incoming: false,
+                refresh: None,
+                transfer: None,
                 established: tokio::time::Instant::now(),
             },
         );

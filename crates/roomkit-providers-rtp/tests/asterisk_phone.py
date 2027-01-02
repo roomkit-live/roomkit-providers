@@ -6,6 +6,7 @@ import struct
 from contextlib import AsyncExitStack
 
 from aiosipua import SipDigestAuth
+from roomkit.voice import VoiceSession
 from roomkit_providers.voice import PT_PCMU, SIPVoiceBackend
 
 
@@ -48,6 +49,22 @@ async def check_unlisted_relay(pbx: tuple[str, int], password: str) -> None:
         await caller.close()
 
 
+async def exchange(
+    sender: SIPVoiceBackend,
+    outgoing: VoiceSession,
+    media: asyncio.Queue[tuple[str, bytes]],
+    remote: VoiceSession,
+    sample: int,
+) -> None:
+    await sender.send_audio(outgoing, struct.pack("<h", sample) * 1600)
+    sender.end_of_response(outgoing)
+    while True:
+        session_id, data = await media.get()
+        assert session_id == remote.id
+        if any(abs(value - sample) < 110 for (value,) in struct.iter_unpack("<h", data)):
+            return
+
+
 async def call() -> None:
     if os.environ.get("ROOMKIT_PROVIDERS_NO_NETWORK") != "1":
         raise RuntimeError("Use the isolated Asterisk fixture")
@@ -58,6 +75,13 @@ async def call() -> None:
         await check_unlisted_relay(pbx, password)
     caller = phone(25068, 19040, pbx if split else None)
     desk = phone(25070, 19050, pbx if split else None)
+    other = phone(25074, 19070, pbx if split else None)
+    arrivals = asyncio.Queue()
+    other_media = asyncio.Queue()
+    other.on_call(arrivals.put_nowait)
+    other.subscribe_audio_received(
+        lambda session, frame: other_media.put_nowait((session.id, frame.data))
+    )
     incoming = asyncio.Queue()
     ended = asyncio.Queue()
     media = asyncio.Queue()
@@ -66,10 +90,11 @@ async def call() -> None:
     desk.subscribe_audio_received(lambda session, frame: media.put_nowait((session.id, frame.data)))
 
     async with asyncio.timeout(10), AsyncExitStack() as stack:
-        for endpoint in (caller, desk):
+        for endpoint in (caller, desk, other):
             stack.push_async_callback(endpoint.close)
             await endpoint.start()
         await desk.register(pbx, username="desk", password=password)
+        await other.register(pbx, username="other", password=password)
         outgoing = await caller.dial(
             to_uri=f"sip:602@{pbx[0]}:{pbx[1]}",
             from_uri="sip:caller@127.0.0.1",
@@ -79,14 +104,15 @@ async def call() -> None:
             timeout=4,
         )
         remote = await incoming.get()
-        await caller.send_audio(outgoing, (1000).to_bytes(2, "little") * 1600)
-        caller.end_of_response(outgoing)
-        while True:
-            session_id, data = await media.get()
-            assert session_id == remote.id
-            if any(950 <= value <= 1050 for (value,) in struct.iter_unpack("<h", data)):
-                break
+        await exchange(caller, outgoing, media, remote, 1000)
+        target = f"sip:603@{pbx[0]}:{pbx[1]}"
+        status = await caller.blind_transfer(outgoing, target, timeout=4)
+        assert status == 200
         await caller.disconnect(outgoing)
+        transferred = await arrivals.get()
+        await exchange(other, transferred, media, remote, -2000)
+        await exchange(desk, remote, other_media, transferred, 2000)
+        await other.disconnect(transferred)
         assert (await ended.get()).id == remote.id
 
 

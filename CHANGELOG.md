@@ -12,6 +12,9 @@ User-visible changes in the Python package and Rust workspace.
   and network PBX calls. The listener defaults to loopback. It supports
   Digest authentication, automatic registration renewal and best-effort
   unregistration on close.
+- Rust SIP calls accept in-dialog media updates without replacing the voice
+  session. `SipVoiceBackend::blind_transfer` reports the final NOTIFY status
+  for an outgoing call or `None` if the outcome is unknown.
 - G.722 (payload 9) uses 16 kHz mono PCM and an 8 kHz RTP clock in Rust.
   Outgoing SIP calls still default to PCMU.
 - Python's standalone RTP backend now delivers G.722 as 16 kHz PCM and

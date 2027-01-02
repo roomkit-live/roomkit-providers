@@ -11,7 +11,6 @@ use roomkit::{
     voice::{DtmfEvent, VoiceSession, VoiceSessionState},
 };
 use std::{
-    net::UdpSocket,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -78,8 +77,7 @@ impl Format {
 }
 
 struct Output {
-    socket: UdpSocket,
-    control: UdpSocket,
+    sockets: Sockets,
     sender: Sender,
     encoder: Encoder,
     digit_ts: u32,
@@ -88,7 +86,7 @@ struct Output {
 impl Output {
     fn packet(&mut self, pt: u8, data: Vec<u8>, ts: u32, marker: bool) -> Result<(), ChannelError> {
         let packet = self.sender.prepare(pt, data, ts, marker)?;
-        self.socket.send(&packet)?;
+        self.sockets.media.send(&packet)?;
         self.sender.sent(packet)?;
         Ok(())
     }
@@ -112,8 +110,10 @@ impl Transport {
         let mut sender = Sender::new(ssrc, seq, u32::from_be_bytes([a, b, c, d]), false, false);
         sender.increment = format.clock_rate / 50;
         let output = Output {
-            socket: sockets.media.try_clone()?,
-            control: sockets.control.try_clone()?,
+            sockets: Sockets {
+                media: sockets.media.try_clone()?,
+                control: sockets.control.try_clone()?,
+            },
             sender,
             encoder: Encoder::new(format.audio)?,
             digit_ts: 0,
@@ -140,9 +140,31 @@ impl Transport {
         };
         Ok((transport, receiver))
     }
+    #[cfg(feature = "sip")]
+    pub(super) fn payloads(&self) -> (u8, Option<u8>) {
+        let pt = self.format.telephone;
+        (self.format.audio, (pt != u8::MAX).then_some(pt))
+    }
+
+    #[cfg(feature = "sip")]
+    pub(super) fn retarget(&self, peer: std::net::SocketAddr) -> Result<(), ChannelError> {
+        // The receive handles are clones of the same connected UDP sockets.
+        // Keep the bound ports, codec history and media clock across an update.
+        let guard = lock(&self.output);
+        let sockets = &guard.as_ref().ok_or("RTP session has ended")?.sockets;
+        let previous = sockets.media.peer_addr()?;
+        if peer != previous
+            && let Err(error) = sockets.connect(peer)
+        {
+            sockets.connect(previous)?;
+            return Err(error.into());
+        }
+        Ok(())
+    }
+
     pub(super) fn close(&self) {
         if let Some(output) = lock(&self.output).take() {
-            control::bye(&output.control, output.sender.ssrc);
+            control::bye(&output.sockets.control, output.sender.ssrc);
         }
     }
     pub(super) fn paced(&self) -> bool {

@@ -141,32 +141,7 @@ impl Media {
         pt: u8,
         dtmf: Option<u8>,
     ) -> Result<Self, ChannelError> {
-        let (host, port) = sdp.rtp_address("audio").ok_or("missing media address")?;
-        let ip = host.parse::<IpAddr>()?;
-        let port = u16::try_from(port)?;
-        // A valid SIP credential does not authorize redirection to arbitrary third parties.
-        let relay = options
-            .trusted_media_ips
-            .as_ref()
-            .is_some_and(|ips| ips.contains(&ip));
-        if (ip != peer.ip() && !relay) || matches!(port, 0 | u16::MAX) {
-            return Err("invalid SIP media destination".into());
-        }
-        let audio = sdp.media("audio").ok_or("missing audio stream")?;
-        let expected = codec(pt)?;
-        if !audio.proto.eq_ignore_ascii_case("RTP/AVP")
-            || !audio.formats.contains(&pt.to_string())
-            || !audio.codecs.iter().any(|c| {
-                c.payload_type == i64::from(pt)
-                    && c.encoding_name
-                        .eq_ignore_ascii_case(&expected.encoding_name)
-                    && c.clock_rate == 8000
-                    && c.channels.unwrap_or(1) == 1
-            })
-        {
-            return Err("invalid SIP audio mapping".into());
-        }
-        sockets.connect(SocketAddr::new(ip, port))?;
+        sockets.connect(destination(options, peer, sdp, pt)?)?;
         let (transport, receiver) =
             Transport::open(Format::sip(pt, dtmf)?, sockets, Duration::from_secs(5))?;
         Ok(Self {
@@ -241,4 +216,77 @@ fn incoming_session(call: &IncomingCall, pt: u8) -> Result<Arc<VoiceSession>, Ch
         ChannelId::new("voice")?,
         active(metadata),
     )))
+}
+
+fn destination(
+    options: &SipVoiceBackendOptions,
+    peer: SocketAddr,
+    sdp: &SdpMessage,
+    pt: u8,
+) -> Result<SocketAddr, ChannelError> {
+    let (host, port) = sdp.rtp_address("audio").ok_or("missing media address")?;
+    let ip = host.parse::<IpAddr>()?;
+    let port = u16::try_from(port)?;
+    // A valid SIP credential does not authorize redirection to arbitrary third parties.
+    let relay = options
+        .trusted_media_ips
+        .as_ref()
+        .is_some_and(|ips| ips.contains(&ip));
+    if (ip != peer.ip() && !relay) || matches!(port, 0 | u16::MAX) {
+        return Err("invalid SIP media destination".into());
+    }
+    let audio = sdp.media("audio").ok_or("missing audio stream")?;
+    let expected = codec(pt)?;
+    if !audio.proto.eq_ignore_ascii_case("RTP/AVP")
+        || !audio.formats.contains(&pt.to_string())
+        || !audio.codecs.iter().any(|c| {
+            c.payload_type == i64::from(pt)
+                && c.encoding_name
+                    .eq_ignore_ascii_case(&expected.encoding_name)
+                && c.clock_rate == 8000
+                && c.channels.unwrap_or(1) == 1
+        })
+    {
+        return Err("invalid SIP audio mapping".into());
+    }
+    Ok(SocketAddr::new(ip, port))
+}
+
+/// The original outbound offer may list telephone events the peer declined.
+/// Only advertise mappings that the running RTP transport actually handles.
+pub(super) fn refresh_sdp(
+    local: SdpMessage,
+    transport: &Transport,
+) -> Result<SdpMessage, ChannelError> {
+    let (pt, dtmf) = transport.payloads();
+    if telephone(&local) == dtmf {
+        return Ok(local);
+    }
+    let (host, port) = local
+        .rtp_address("audio")
+        .ok_or("missing local RTP address")?;
+    Ok(Session::new(host, &local.origin.session_id).audio_offer(
+        port,
+        &codec(pt)?,
+        dtmf.unwrap_or(0).into(),
+        20,
+    ))
+}
+
+pub(super) fn update(
+    options: &SipVoiceBackendOptions,
+    peer: SocketAddr,
+    sdp: &SdpMessage,
+    transport: &Transport,
+) -> Result<(), ChannelError> {
+    let (pt, dtmf) = transport.payloads();
+    let (host, port) = sdp.rtp_address("audio").ok_or("missing media address")?;
+    // A hold marker does not supply a new destination.
+    if port == 0 || host.parse::<IpAddr>()?.is_unspecified() {
+        return Ok(());
+    }
+    if dtmf.is_some() && telephone(sdp) != dtmf {
+        return Err("cannot change the negotiated telephone-event mapping".into());
+    }
+    transport.retarget(destination(options, peer, sdp, pt)?)
 }

@@ -6,7 +6,7 @@ use roomkit::{
     voice::{VoiceAudio, VoiceBackend},
 };
 use roomkit_providers_rtp::sip::{
-    DialOptions, SipDigestAuth, SipVoiceBackend, SipVoiceBackendOptions,
+    DialOptions, SipDigestAuth, SipVoiceBackend, SipVoiceBackendOptions, TransferOptions,
 };
 use std::{
     net::{Ipv4Addr, SocketAddr},
@@ -203,5 +203,59 @@ async fn authenticated_pbx_cannot_redirect_to_an_unlisted_relay() -> Result {
         )
         .await;
     assert!(matches!(result, Err(err) if err.to_string().contains("media destination")));
+    caller.close().await
+}
+
+async fn extension(
+    user: &str,
+) -> Result<(
+    SipVoiceBackend,
+    mpsc::UnboundedReceiver<Arc<roomkit::voice::VoiceSession>>,
+)> {
+    let phone = phone();
+    let (tx, rx) = mpsc::unbounded_channel();
+    let _off = phone.on_call(Arc::new(move |s| drop(tx.send(s))));
+    phone.start().await?;
+    phone
+        .register(
+            pbx(),
+            user,
+            &std::env::var("ROOMKIT_TEST_PBX_PASSWORD")?,
+            roomkit_providers_rtp::sip::RegisterOptions::default(),
+        )
+        .await?;
+    Ok((phone, rx))
+}
+
+#[tokio::test]
+#[ignore = "requires the local Asterisk test fixture"]
+async fn transfer_the_registered_desk_to_another_extension() -> Result {
+    let caller = phone();
+    caller.start().await?;
+    let (desk, mut calls) = extension("desk").await?;
+    let (other, mut arrivals) = extension("other").await?;
+    let out = caller
+        .dial(
+            &format!("sip:602@{}", pbx()),
+            "sip:caller@127.0.0.1",
+            pbx(),
+            options(0)?,
+        )
+        .await?;
+    let incoming = timeout(WAIT, calls.recv()).await?.ok_or("missing desk")?;
+    exchange(&caller, &out, &desk, 1000).await?;
+    let target = format!("sip:603@{}", pbx());
+    let result = caller
+        .blind_transfer(&out, &target, TransferOptions { timeout: WAIT })
+        .await?;
+    assert_eq!(result, Some(200));
+    caller.disconnect(&out).await?;
+    let transferred = timeout(WAIT, arrivals.recv())
+        .await?
+        .ok_or("missing transfer")?;
+    exchange(&other, &transferred, &desk, -2000).await?;
+    exchange(&desk, &incoming, &other, 2000).await?;
+    desk.close().await?;
+    other.close().await?;
     caller.close().await
 }
