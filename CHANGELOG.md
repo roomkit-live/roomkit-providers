@@ -6,6 +6,17 @@ User-visible changes in the Python package and Rust workspace.
 
 ### SIP and RTP calls
 
+- Python `SIPVideoBackend` and `RTPVideoBackend` use the Rust transport
+  through their existing constructors. The voice-only backends are unchanged.
+  Both call and video observers receive one end notification on local hangup.
+- **Migration** — `SIPVideoBackend` rejects `symmetric_rtp=True`. Media
+  addresses must match the signaling peer or an explicit `trusted_media_ips`
+  entry. Register known relays before switching. Python invite filters receive
+  a detached request for routing with credentials removed. Protocol traces
+  report call summaries without raw packets.
+- Rust SIP adds asynchronous authentication and invitation checks, configurable
+  playout, jitter, redundancy and comfort noise, and optional BYE reasons.
+
 - Rust `SipVideoBackend` accepts incoming audio and video calls, negotiates
   H.264 by default, and can also negotiate VP8 and VP9. A shared SIP
   dialog controls both tracks.

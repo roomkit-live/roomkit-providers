@@ -23,11 +23,33 @@ pub(super) struct Endpoint {
 }
 impl Endpoint {
     pub(super) fn send(&self, peer: SocketAddr, msg: &Message) -> Result<(), ChannelError> {
+        let mut response;
+        let msg = if let Some(agent) = &self.options.user_agent
+            && matches!(msg.start, StartLine::Response { .. })
+        {
+            response = msg.clone();
+            response.set("User-Agent", agent);
+            &response
+        } else {
+            msg
+        };
         self.socket.send_to(&msg.encode()?, peer)?;
         Ok(())
     }
     pub(super) fn hangup(&self, peer: SocketAddr, dialog: &mut Dialog) -> Result<(), ChannelError> {
-        self.send(peer, &dialog.hangup(&self.route(peer)?.via())?)
+        self.hangup_with_reason(peer, dialog, None)
+    }
+    pub(super) fn hangup_with_reason(
+        &self,
+        peer: SocketAddr,
+        dialog: &mut Dialog,
+        reason: Option<&str>,
+    ) -> Result<(), ChannelError> {
+        let mut bye = dialog.hangup(&self.route(peer)?.via())?;
+        if let Some(value) = reason {
+            bye.set("Reason", value);
+        }
+        self.send(peer, &bye)
     }
     pub(super) fn invite(&self, dial: &Dial) -> Result<(OutgoingCall, Sockets), ChannelError> {
         let route = self.route(dial.peer)?;

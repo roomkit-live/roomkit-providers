@@ -153,6 +153,12 @@ struct Issued {
     uri: String,
 }
 
+pub(super) enum Decision {
+    Reply(Message),
+    Allow,
+    Resolve(roomkit::voice::VoiceFuture<'static, bool>),
+}
+
 #[derive(Default)]
 pub(super) struct Challenges(HashMap<String, Issued>);
 
@@ -196,19 +202,21 @@ impl Challenges {
     pub(super) fn check(
         &mut self,
         options: &SipVoiceBackendOptions,
-        resolver: Option<&AuthResolver>,
+        resolver: Option<super::AsyncAuthResolver>,
         peer: SocketAddr,
         call: &mut IncomingCall,
-    ) -> Result<Option<Message>, ChannelError> {
+    ) -> Result<Decision, ChannelError> {
         if options.auth_users.is_empty() && resolver.is_none() {
-            return Ok(None);
+            return Ok(Decision::Allow);
         }
         let StartLine::Request { uri, .. } = &call.invite.start else {
             return Err("missing SIP request".into());
         };
         let realm = &options.auth_realm;
         let Some(auth) = call.invite.first("authorization").and_then(parse) else {
-            return self.issue(call, peer, uri.clone(), realm).map(Some);
+            return self
+                .issue(call, peer, uri.clone(), realm)
+                .map(Decision::Reply);
         };
         let nonce = param(&auth, "nonce").unwrap_or_default();
         if !self.0.get(nonce).is_some_and(|entry| {
@@ -217,30 +225,39 @@ impl Challenges {
                 && entry.call_id == call.dialog.call_id
                 && entry.uri == *uri
         }) {
-            return self.issue(call, peer, uri.clone(), realm).map(Some);
+            return self
+                .issue(call, peer, uri.clone(), realm)
+                .map(Decision::Reply);
         }
         self.0.remove(nonce);
-        if verify(options, resolver, &auth, uri, nonce) {
-            return Ok(None);
+        let Some(user) = param(&auth, "username") else {
+            return Ok(Decision::Reply(call.reject(403, "Forbidden")?));
+        };
+        let fallback = options.auth_users.get(user).cloned();
+        if let Some(lookup) = resolver {
+            let (user, uri, realm) = (user.to_owned(), uri.clone(), realm.clone());
+            return Ok(Decision::Resolve(Box::pin(async move {
+                let password = lookup(user).await?.or(fallback);
+                Ok(verify(&realm, &auth, &uri, password.as_deref()))
+            })));
         }
-        Ok(Some(call.reject(403, "Forbidden")?))
+        if verify(realm, &auth, uri, fallback.as_deref()) {
+            return Ok(Decision::Allow);
+        }
+        Ok(Decision::Reply(call.reject(403, "Forbidden")?))
     }
 }
 
-fn verify(
-    options: &SipVoiceBackendOptions,
-    resolver: Option<&AuthResolver>,
-    auth: &Auth,
-    uri: &str,
-    nonce: &str,
-) -> bool {
-    let Some(user) = param(auth, "username") else {
+fn verify(realm: &str, auth: &Auth, uri: &str, password: Option<&str>) -> bool {
+    let (Some(user), Some(nonce), Some(password)) =
+        (param(auth, "username"), param(auth, "nonce"), password)
+    else {
         return false;
     };
     let Some(response) = param(auth, "response") else {
         return false;
     };
-    if param(auth, "realm") != Some(options.auth_realm.as_str())
+    if param(auth, "realm") != Some(realm)
         || param(auth, "uri") != Some(uri)
         || param(auth, "qop").is_some()
         || !param(auth, "algorithm")
@@ -249,14 +266,10 @@ fn verify(
     {
         return false;
     }
-    let dynamic = resolver.and_then(|lookup| lookup(user));
-    let Some(password) = dynamic.as_ref().or_else(|| options.auth_users.get(user)) else {
-        return false;
-    };
     let challenge = Auth {
         scheme: "Digest".into(),
         params: vec![
-            ("realm".into(), options.auth_realm.clone()),
+            ("realm".into(), realm.to_owned()),
             ("nonce".into(), nonce.into()),
         ],
     };

@@ -203,6 +203,10 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
 
     _sip_policy: SipPolicy | None = None
 
+    def _load_transport(self) -> None:
+        self._aiosipua = import_aiosipua()
+        self._rtp_bridge = import_rtp_bridge()
+
     def __init__(
         self,
         *,
@@ -237,8 +241,7 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         pacer_prebuffer_ms: float = 80,
         pacer_jitter_headroom_ms: float = 60,
     ) -> None:
-        self._aiosipua = import_aiosipua()
-        self._rtp_bridge = import_rtp_bridge()
+        self._load_transport()
 
         if trusted_peers is not None or trusted_media_ips is not None:
             self._sip_policy = SipPolicy(
@@ -276,7 +279,7 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         self._auth_realm = auth_realm
         self._auth_nonces: dict[str, float] = {}
         # Optional callback-based credential lookup. Takes precedence over
-        # ``auth_users`` when set. Returning ``None`` denies the user.
+        # ``auth_users`` when set. Returning ``None`` allows a static lookup.
         # Installed at runtime via ``set_auth_resolver``.
         self._auth_resolver: Callable[[str], str | None] | None = None
         # Optional pre-accept filter. Runs after auth challenge, before

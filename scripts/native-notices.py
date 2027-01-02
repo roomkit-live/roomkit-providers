@@ -236,7 +236,12 @@ def notice_files(package: dict[str, Any]) -> list[tuple[str, Path]]:
         own = [source / name for name in configured(CRATE_FILES, package)]
         own += [ROOT / name for name in configured(UPSTREAM_FILES, package)]
     if not own and package["source"].startswith(
-        ("git+https://github.com/sboily/uzu?", "git+https://github.com/oxidezap/whatsapp-rust?")
+        (
+            "git+https://github.com/sboily/uzu?",
+            "git+https://github.com/oxidezap/whatsapp-rust?",
+            "git+https://github.com/anganyAI/aiortp?",
+            "git+https://github.com/anganyAI/aiosipua?",
+        )
     ):
         # These workspace crates use the license at their checkout root.
         checkout = next(parent for parent in source.parents if (parent / ".git").exists())

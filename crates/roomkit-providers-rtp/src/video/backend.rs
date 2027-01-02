@@ -11,6 +11,7 @@ use std::{fmt, ops::Deref, sync::Arc};
 /// Combined call transport. All voice operations go through the same phone.
 pub struct Combined<B> {
     phone: Arc<B>,
+    ended: Arc<crate::Subscribers<Ready>>,
     facet: Arc<CallVideoBackend>,
     name: &'static str,
 }
@@ -49,6 +50,26 @@ impl Default for RtpVideoBackendOptions {
 }
 
 impl RtpVideoBackend {
+    /// Connect using audio and video port leases from an application allocator.
+    /// Each supplied port replaces the local port for that leg only. The
+    /// caller retains its lease until the call ends. None uses the configured binding.
+    ///
+    /// # Errors
+    /// Fails if an explicit lease conflicts with a configured allocator, a
+    /// port is zero or odd, or either socket pair cannot be opened.
+    pub async fn connect_with_ports(
+        &self,
+        room: &RoomId,
+        participant: &ParticipantId,
+        channel: &ChannelId,
+        metadata: Metadata,
+        ports: (Option<u16>, Option<u16>),
+    ) -> Result<Arc<VoiceSession>, ChannelError> {
+        self.phone
+            .open(room, participant, channel, metadata, ports)
+            .await
+    }
+
     /// Create a transport. Each connect binds both socket pairs before publishing the call.
     pub fn new(options: RtpVideoBackendOptions) -> Self {
         let phone = Arc::new(RtpVoiceBackend::new(options.voice.clone()));
@@ -69,6 +90,7 @@ impl<B: VoiceBackend + 'static> Combined<B> {
             .get_or_init(|| Support::new(Arc::downgrade(&owner), config));
         Self {
             phone: Arc::clone(phone),
+            ended: Arc::clone(&rtp.events.ended),
             facet: Arc::clone(&support.facet),
             name,
         }
@@ -120,7 +142,8 @@ impl<B: VoiceBackend + 'static> VoiceBackend for Combined<B> {
         self.phone.on_dtmf_received(callback)
     }
     fn on_client_disconnected(&self, callback: Ready) -> Option<Unsubscribe> {
-        self.phone.on_client_disconnected(callback)
+        // Media teardown is common to a local hangup, a remote BYE and close.
+        Some(self.ended.add(callback))
     }
     fn get_session(&self, id: &str) -> Option<Arc<VoiceSession>> {
         self.phone.get_session(id)

@@ -85,6 +85,7 @@ impl Sockets {
         addr: &(String, u16),
         remote: &(String, u16),
         allocator: Option<PortAllocator>,
+        leased: Option<u16>,
     ) -> Result<Self, ChannelError> {
         let local = lookup_host((addr.0.as_str(), addr.1))
             .await?
@@ -94,7 +95,12 @@ impl Sockets {
             .await?
             .find(|addr| addr.is_ipv4() == local.is_ipv4())
             .ok_or("cannot resolve remote RTP address")?;
-        let sockets = if let Some(ports) = allocator {
+        let sockets = if let Some(port) = leased {
+            if allocator.is_some() || port == 0 || port % 2 != 0 {
+                return Err("expected an exclusive even RTP port lease".into());
+            }
+            Sockets::bind(SocketAddr::new(local.ip(), port))?
+        } else if let Some(ports) = allocator {
             ports.bind(local.ip())?
         } else {
             Sockets::bind(local)?
@@ -156,6 +162,7 @@ impl RtpVoiceBackendOptions {
     pub(super) async fn open(
         &self,
         metadata: &mut Metadata,
+        port: Option<u16>,
     ) -> Result<(Arc<Transport>, Receiver), ChannelError> {
         let format = Format::new(self)?;
         let interval = Duration::try_from_secs_f64(self.rtcp_interval)?;
@@ -171,7 +178,7 @@ impl RtpVoiceBackendOptions {
         if matches!(remote.1, 0 | u16::MAX) {
             return Err("invalid remote RTP port".into());
         }
-        let sockets = Sockets::open(&self.local_addr, &remote, self.port_allocator).await?;
+        let sockets = Sockets::open(&self.local_addr, &remote, self.port_allocator, port).await?;
         metadata.insert("remote_addr".into(), json!(remote));
         metadata.insert("payload_type".into(), json!(self.payload_type));
         metadata.insert("clock_rate".into(), json!(self.clock_rate));

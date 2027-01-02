@@ -30,7 +30,7 @@ __all__ = ["AuthResolver", "InviteFilter", "InviteFilterDecision", "SIPAuthMixin
 
 # Callback consulted per authentication attempt. Receives the username
 # from the digest credentials and returns the matching password, or
-# ``None`` to deny. Synchronous so it can run inside the SIP message
+# ``None`` to try the static table. Synchronous so it can run inside the SIP message
 # loop — back the resolver with an in-memory cache when the source of
 # truth is a database.
 AuthResolver = Callable[[str], str | None]
@@ -142,9 +142,9 @@ class SIPAuthMixin:
     def set_auth_resolver(self, resolver: AuthResolver | None) -> None:
         """Install a callback that looks up the password for a username.
 
-        Called for every authenticated INVITE.  Returning ``None`` denies
-        the user (the backend sends 403).  Takes precedence over the
-        ``auth_users`` dict passed at construction.
+        Called for every authenticated INVITE. Returning ``None`` falls back
+        to the static ``auth_users`` table. If neither source has a password,
+        the backend sends 403.
 
         Pass ``None`` to remove a previously installed resolver and fall
         back to ``auth_users`` (or disable auth entirely if both are

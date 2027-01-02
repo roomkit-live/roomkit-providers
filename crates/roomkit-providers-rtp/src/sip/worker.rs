@@ -20,6 +20,7 @@ use tokio::{
     time::{self, Instant},
 };
 
+mod admission;
 mod history;
 mod incoming;
 mod outgoing;
@@ -49,6 +50,7 @@ struct Worker {
     active: HashMap<String, Active>,
     registrar: super::registration::Registrar,
     history: history::History,
+    admissions: admission::Admissions,
     challenges: super::auth::Challenges,
 }
 
@@ -74,6 +76,7 @@ pub(super) fn start(
         active: HashMap::new(),
         history: history::History::default(),
         registrar: super::registration::Registrar::default(),
+        admissions: admission::Admissions::default(),
         challenges: super::auth::Challenges::default(),
     };
     let (commands, rx) = mpsc::channel(32);
@@ -87,17 +90,23 @@ pub(super) fn start(
 
 impl Worker {
     async fn run(mut self, socket: UdpSocket, mut commands: mpsc::Receiver<Command>) {
+        use futures_util::StreamExt;
         let mut buffer = vec![0; 65536];
         let mut timer = time::interval(Duration::from_millis(50));
         timer.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
         loop {
             tokio::select! {
+                verdict = self.admissions.checks.next(), if !self.admissions.checks.is_empty() => {
+                    if let Some(Some((id, refusal))) = verdict && self.decided(id,refusal).is_err(){
+                        tracing::debug!("Failed to answer a pending invitation");
+                    }
+                }
                 command = commands.recv() => match command {
                     Some(Command::Register(account)) => self.registrar.register(&self.endpoint,*account),
                     Some(Command::Dial(dial)) => self.dial(*dial),
                     Some(Command::Transfer(request)) => self.transfer(request),
-                    Some(Command::Hangup(session, result)) => {
-                        let outcome = self.hangup(&session).await;
+                    Some(Command::Hangup(session,reason, result)) => {
+                        let outcome = self.hangup(&session,reason.as_deref()).await;
                         self.events.realtime.release(&session);
                         drop(result.send(outcome));
                     }
@@ -188,6 +197,7 @@ impl Worker {
                 Ok(())
             }
             (StartLine::Request { .. }, Some("INVITE")) => self.invite(id, peer, msg),
+            (StartLine::Request { .. }, Some("CANCEL")) => self.cancel_pending(&id, peer, &msg),
             (StartLine::Request { .. }, Some("ACK")) => self.confirm(&id, peer, &msg),
             (StartLine::Request { .. }, Some("NOTIFY")) => self.notify(&id, peer, &msg),
             (StartLine::Response { status, .. }, Some("REFER")) => {
@@ -212,6 +222,10 @@ impl Worker {
         if status == 200 {
             let call = self.active.remove(id).ok_or("missing SIP dialog")?;
             self.history.record(&call, Some((msg.clone(), reply)));
+            let reason = msg.first("reason").unwrap_or_default();
+            if reason.len() <= 1024 && !reason.chars().any(char::is_control) {
+                crate::lock(&call.session.metadata).insert("sip_bye_reason".into(), reason.into());
+            }
             self.rtp.disconnect(&call.session).await?;
             for callback in self.events.disconnected.snapshot() {
                 callback(Arc::clone(&call.session));
@@ -220,7 +234,11 @@ impl Worker {
         result
     }
 
-    async fn hangup(&mut self, session: &Arc<VoiceSession>) -> Result<(), ChannelError> {
+    async fn hangup(
+        &mut self,
+        session: &Arc<VoiceSession>,
+        reason: Option<&str>,
+    ) -> Result<(), ChannelError> {
         let Some((_, mut active)) = self
             .active
             .extract_if(|_, x| Arc::ptr_eq(session, &x.session))
@@ -229,7 +247,9 @@ impl Worker {
             return Ok(());
         };
         self.history.record(&active, None);
-        let result = self.endpoint.hangup(active.peer, &mut active.dialog);
+        let result = self
+            .endpoint
+            .hangup_with_reason(active.peer, &mut active.dialog, reason);
         self.rtp.disconnect(session).await?;
         result
     }

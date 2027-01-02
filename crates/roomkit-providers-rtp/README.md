@@ -157,6 +157,45 @@ An in-dialog INVITE can move the media to another approved address.
 Both destinations are validated before either changes. A rejected update
 leaves the call running. As in Python, `dial` originates audio calls.
 
+### Call admission and audio settings
+
+Set `SipVoiceBackendOptions.audio` to a `SipAudioOptions` value to change
+jitter capacity, prefetch, gap handling, packet loss concealment, comfort
+noise, adaptive playout or duplicate transmission. By default the receiver
+uses 32 packets, no prefetch, gap skipping and concealment. Timed playout,
+comfort noise emission and redundancy are opt-in. Set `user_agent` for the
+SIP response header or `server_name` for the SDP session name.
+
+Use `set_auth_resolver` or `set_async_auth_resolver` for dynamic credentials.
+Returning no password permits the static lookup. A lookup error rejects the
+request. The invite filter runs after authentication, before either media
+pair is reserved. The filter sees the source address and serialized request
+with Authorization and Proxy-Authorization removed.
+
+```rust
+# #[cfg(feature = "sip")]
+# fn configure(phone: &roomkit_providers_rtp::sip::SipVideoBackend) {
+use std::sync::Arc;
+
+phone.set_invite_filter(Some(Arc::new(|peer, _request| {
+    Box::pin(async move {
+        Ok((!peer.ip().is_loopback()).then(|| (403, "Local calls only".to_owned())))
+    })
+})));
+# }
+```
+
+Return `Ok(None)` to accept. A refusal carries a 4xx or 5xx status.
+A failed decision or timeout yields 500. Retransmissions share the check.
+CANCEL ends the pending invitation even if the hook has not returned.
+
+For either combined backend, subscribe to `VoiceBackend::on_client_disconnected`
+for local and remote call endings, including audio-only calls. The SIP
+`on_call_disconnected` convenience hook observes remote loss. Use
+`disconnect_with_reason` to include an RFC 3326 Reason on an outgoing BYE.
+For standalone RTP, `connect_with_ports` accepts application-managed leases
+for the audio and video socket pairs. Release them after disconnect.
+
 ### Direct call on one machine
 
 ```rust
@@ -351,8 +390,9 @@ To exercise the Rust and Python backends together, use an interpreter with
 this checkout's Python package, the SIP extra, pytest and pytest-asyncio.
 Follow the [Python setup for PCMA](../../guide/python.md#check-python-calls-against-rust)
 to get the A-law fix missing from the published `aiortp` 0.8.0 wheel.
-Install Python's optional `G722` package to include wideband calls. The test
-exchanges audio and keypad events in both directions without a PBX. It
+Install Python's optional `G722` package for wideband voice-only calls.
+The combined backend includes G.722. The test exchanges audio and keypad
+events with both Python backends in both directions without a PBX. It
 also sends a fragmented H.264 picture from Python to Rust and back over
 standalone RTP and a SIP call.
 

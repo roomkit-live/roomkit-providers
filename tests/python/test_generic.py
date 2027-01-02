@@ -62,6 +62,11 @@ TESTS = Path(__file__).resolve().parent
 # What every provider shares, file by file. A file joins the list when the
 # shared part gains one: a provider adds none, and changes none.
 SHARED_MODULES = {
+    "python/roomkit_providers/voice/_call_media.py",
+    "bindings/python/src/av/config.rs",
+    "bindings/python/src/av/events.rs",
+    "bindings/python/src/av/mod.rs",
+    "bindings/python/src/av/sip.rs",
     "python/roomkit_providers/tts/_library.py",
     "python/roomkit_providers/local_models/_registry.py",
     "python/roomkit_providers/conference/_config.py",

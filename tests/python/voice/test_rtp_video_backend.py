@@ -1,351 +1,203 @@
-"""Tests for RTPVideoBackend."""
+"""Exercise both sides of a combined RTP call using real UDP sockets."""
 
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
+import socket
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack
 
 import pytest
-from roomkit.video.base import VideoChunk, VideoSession, VideoSessionState
-from roomkit.video.video_frame import VideoFrame
-from roomkit.voice.base import AudioChunk, VoiceSession, VoiceSessionState
+from call_ports import LOCAL, udp_ports
+from roomkit.video import AudioVideoBackend, VideoChunk, VideoFrame, VideoSessionState
+from roomkit.voice import AudioChunk, VoiceSessionState
+from roomkit_providers.voice import RTPVideoBackend
 
 
-def _mock_aiortp() -> MagicMock:
-    """Build a mock aiortp module with RTPSession + VideoRTPSession."""
-    mock = MagicMock()
-
-    # Audio RTPSession
-    audio_session = MagicMock()
-    audio_session.stats = {"packets_sent": 0}
-    audio_session.close = AsyncMock()
-    mock.RTPSession.create = AsyncMock(return_value=audio_session)
-
-    # Video VideoRTPSession
-    video_session = MagicMock()
-    video_session.stats = {"ssrc": 12345}
-    video_session.close = AsyncMock()
-    mock.VideoRTPSession.create = AsyncMock(return_value=video_session)
-
-    return mock
+def endpoint(audio: int, video: int, remote_audio: int, remote_video: int) -> RTPVideoBackend:
+    return RTPVideoBackend(
+        local_addr=(LOCAL, audio),
+        video_local_addr=(LOCAL, video),
+        remote_addr=(LOCAL, remote_audio),
+        video_remote_addr=(LOCAL, remote_video),
+    )
 
 
-@pytest.fixture
-def mock_aiortp():
-    return _mock_aiortp()
+@pytest.mark.parametrize("end", ["audio", "video", "close"])
+async def test_call_lifecycle(end: str) -> None:
+    audio, video = udp_ports(2, 2)
+    backend = endpoint(0, 0, audio, video)
+    assert isinstance(backend, AudioVideoBackend)
+    assert backend.name == "RTP-AV"
+    ready, tracks, ended, gone = [], [], [], []
+    backend.on_session_ready(ready.append)
+    backend.video.on_session_ready(tracks.append)
+    backend.on_client_disconnected(ended.append)
+    backend.video.on_client_disconnected(gone.append)
+    try:
+        with pytest.raises(NotImplementedError):
+            await backend.video.connect("room", "caller", "av")
+        first = await backend.connect("room", "caller", "av", metadata={"custom": object()})
+        second = await backend.connect("other", "speaker", "av")
+        assert ready == [first, second]
+        assert "custom" in first.metadata
+        assert first.id != second.id
+        track = backend.video.get_session(first.id)
+        assert track and tracks == [track, backend.video.get_session(second.id)]
+        assert backend.video.list_sessions("room") == [track]
+        if end == "audio":
+            await backend.disconnect(first)
+        elif end == "video":
+            await backend.video.disconnect(track)
+        if end != "close":
+            assert ended == [first] and gone == [track]
+            assert backend.get_session(second.id) is second
+        await backend.close()
+        assert first.state == VoiceSessionState.ENDED and track.state == VideoSessionState.ENDED
+        assert backend.get_session(first.id) is backend.video.get_session(first.id) is None
+        assert len(ended) == len(gone) == 2
+        await backend.video.send_video(track, b"\x65")
+    finally:
+        await backend.close()
+    assert len(ended) == len(gone) == 2
 
 
-@pytest.fixture
-def backend(mock_aiortp):
-    with patch("roomkit_providers.voice._rtp._import_aiortp", return_value=mock_aiortp):
-        from roomkit_providers.voice._rtp_video import RTPVideoBackend
-
-        return RTPVideoBackend(
-            local_addr=("127.0.0.1", 10000),
-            remote_addr=("10.0.0.1", 20000),
-            video_local_addr=("127.0.0.1", 10002),
-            video_remote_addr=("10.0.0.1", 20002),
+async def test_per_call_destinations_and_failed_setup_release_both_pairs() -> None:
+    audio, video, rx, rv = udp_ports(2, 2, 2, 2)
+    backend = RTPVideoBackend(local_addr=(LOCAL, audio), video_local_addr=(LOCAL, video))
+    targets = {"remote_addr": (LOCAL, rx), "video_remote_addr": (LOCAL, rv)}
+    try:
+        for key in targets:
+            with pytest.raises(ValueError, match=key):
+                await backend.connect(
+                    "room", "caller", "av", metadata={k: v for k, v in targets.items() if k != key}
+                )
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as busy:
+            busy.bind((LOCAL, video + 1))
+            with pytest.raises(Exception, match="(?i)address|bind|port"):
+                await backend.connect("room", "caller", "av", metadata=targets)
+        assert backend.list_sessions("room") == backend.video.list_sessions("room") == []
+        call = await backend.connect("room", "caller", "av", metadata=targets)
+        assert call.metadata["remote_addr"] == targets["remote_addr"]
+        assert (
+            backend.video.get_session(call.id).metadata["video_remote_addr"]
+            == targets["video_remote_addr"]
         )
-
-
-class TestRTPVideoBackendConnect:
-    async def test_connect_creates_both_sessions(self, backend, mock_aiortp):
-        session = await backend.connect("room-1", "user-1", "voice-1")
-
-        assert isinstance(session, VoiceSession)
-        assert session.state == VoiceSessionState.ACTIVE
-
-        # Audio RTP session created
-        mock_aiortp.RTPSession.create.assert_awaited_once()
-
-        # Video RTP session created
-        mock_aiortp.VideoRTPSession.create.assert_awaited_once()
-        call_kwargs = mock_aiortp.VideoRTPSession.create.call_args.kwargs
-        assert call_kwargs["local_addr"] == ("127.0.0.1", 10002)
-        assert call_kwargs["remote_addr"] == ("10.0.0.1", 20002)
-        assert call_kwargs["payload_type"] == 96
-        assert call_kwargs["clock_rate"] == 90000
-
-    async def test_connect_stores_video_session(self, backend):
-        session = await backend.connect("room-1", "user-1", "voice-1")
-
-        video_session = backend.video.get_session(session.id)
-        assert video_session is not None
-        assert video_session.id == session.id
-        assert video_session.room_id == "room-1"
-        assert video_session.state == VideoSessionState.ACTIVE
-
-    async def test_connect_requires_video_remote(self, mock_aiortp):
-        with patch("roomkit_providers.voice._rtp._import_aiortp", return_value=mock_aiortp):
-            from roomkit_providers.voice._rtp_video import RTPVideoBackend
-
-            backend = RTPVideoBackend(
-                local_addr=("127.0.0.1", 10000),
-                remote_addr=("10.0.0.1", 20000),
-                video_local_addr=("127.0.0.1", 10002),
-                # No video_remote_addr
-            )
-
-        with pytest.raises(ValueError, match="video_remote_addr"):
-            await backend.connect("room-1", "user-1", "voice-1")
-
-    async def test_connect_video_remote_from_metadata(self, mock_aiortp):
-        with patch("roomkit_providers.voice._rtp._import_aiortp", return_value=mock_aiortp):
-            from roomkit_providers.voice._rtp_video import RTPVideoBackend
-
-            backend = RTPVideoBackend(
-                local_addr=("127.0.0.1", 10000),
-                remote_addr=("10.0.0.1", 20000),
-                video_local_addr=("127.0.0.1", 10002),
-            )
-
-        session = await backend.connect(
-            "room-1",
-            "user-1",
-            "voice-1",
-            metadata={"video_remote_addr": ("10.0.0.99", 25002)},
-        )
-        assert session is not None
-
-        call_kwargs = mock_aiortp.VideoRTPSession.create.call_args.kwargs
-        assert call_kwargs["remote_addr"] == ("10.0.0.99", 25002)
-
-
-class TestRTPVideoBackendDisconnect:
-    async def test_disconnect_closes_both(self, backend, mock_aiortp):
-        session = await backend.connect("room-1", "user-1", "voice-1")
-
-        audio_rtp = mock_aiortp.RTPSession.create.return_value
-        audio_rtp.close = AsyncMock()
-        video_rtp = mock_aiortp.VideoRTPSession.create.return_value
-
-        await backend.disconnect(session)
-
-        video_rtp.close.assert_awaited_once()
-        audio_rtp.close.assert_awaited_once()
-        assert backend.video.get_session(session.id) is None
-
-    async def test_close_ends_each_calls_video(self, backend):
-        ended: list[VideoSession] = []
-        backend.video.on_client_disconnected(lambda s: ended.append(s))
-        session = await backend.connect("room-1", "user-1", "voice-1")
-
+    finally:
         await backend.close()
 
-        assert [s.id for s in ended] == [session.id]
-        assert backend.video.get_session(session.id) is None
 
-    async def test_disconnect_ends_the_calls_video(self, backend):
-        disconnected: list[VideoSession] = []
-        backend.video.on_client_disconnected(lambda s: disconnected.append(s))
+@pytest.mark.parametrize("primary", [True, False])
+async def test_audio_dtmf_fragmented_video_and_taps(primary: bool) -> None:
+    a, v, b, w = udp_ports(2, 2, 2, 2)
+    left, right = endpoint(a, v, b, w), endpoint(b, w, a, v)
+    audio, digits, frames = asyncio.Queue(), asyncio.Queue(), asyncio.Queue()
+    second_tap, main = [], []
+    right.on_audio_received(lambda session, frame: audio.put_nowait((session, frame)))
+    right.on_dtmf_received(lambda session, event: digits.put_nowait((session, event.digit)))
+    right.video.add_video_tap(lambda session, frame: frames.put_nowait((session, frame)))
+    right.video.add_video_tap(lambda _, frame: second_tap.append(frame))
+    if primary:
+        right.video.on_video_received(lambda _, frame: main.append(frame))
+    async with AsyncExitStack() as stack, asyncio.timeout(4):
+        for backend in (left, right):
+            stack.push_async_callback(backend.close)
+        sender = await left.connect("room", "from", "av")
+        receiver = await right.connect("room", "to", "av")
+        for _ in range(9):
+            left.send_audio_sync(sender, AudioChunk(data=b"\x00\x10" * 160))
+        owner, pcm = await audio.get()
+        assert owner is receiver and pcm.sample_rate == 8000 and any(pcm.data)
+        left.send_dtmf(sender, "7")
+        assert await digits.get() == (receiver, "7")
+        out = left.video.get_session(sender.id)
+        incoming = right.video.get_session(receiver.id)
+        nal = b"\x65" + b"a" * 3600
+        await left.video.send_video(out, nal)
+        track, first = await frames.get()
+        assert track is incoming and first.keyframe and first.data.endswith(nal)
 
-        session = await backend.connect("room-1", "user-1", "voice-1")
-        await backend.disconnect(session)
+        async def stream() -> AsyncIterator[VideoChunk]:
+            yield VideoChunk(data=b"\x61abc", timestamp_ms=100)
+            raise LookupError("upstream")
 
-        assert len(disconnected) == 1
-        assert disconnected[0].state == VideoSessionState.ENDED
-
-
-class TestRTPVideoBackendInbound:
-    async def test_inbound_video_callback(self, backend, mock_aiortp):
-        received: list[VideoFrame] = []
-        backend.video.on_video_received(lambda _s, frame: received.append(frame))
-
-        await backend.connect("room-1", "user-1", "voice-1")
-
-        # Simulate inbound video frame
-        video_rtp = mock_aiortp.VideoRTPSession.create.return_value
-        on_frame = video_rtp.on_frame
-        assert on_frame is not None
-
-        # IDR NAL (type 5)
-        on_frame(b"\x65\x00\x01", 90000, True)
-
-        assert len(received) == 1
-        assert received[0].codec == "h264"
-        assert received[0].keyframe is True
-        assert received[0].sequence == 0
-        assert received[0].timestamp_ms == pytest.approx(1000.0, rel=0.01)
-
-    async def test_inbound_sequence_increments(self, backend, mock_aiortp):
-        received: list[VideoFrame] = []
-        backend.video.on_video_received(lambda _s, frame: received.append(frame))
-
-        await backend.connect("room-1", "user-1", "voice-1")
-
-        video_rtp = mock_aiortp.VideoRTPSession.create.return_value
-        on_frame = video_rtp.on_frame
-
-        on_frame(b"\x65\x00", 90000, True)
-        on_frame(b"\x41\x00", 93600, False)
-        on_frame(b"\x41\x01", 97200, False)
-
-        assert [f.sequence for f in received] == [0, 1, 2]
-
-    async def test_no_callback_no_error(self, backend, mock_aiortp):
-        await backend.connect("room-1", "user-1", "voice-1")
-
-        video_rtp = mock_aiortp.VideoRTPSession.create.return_value
-        on_frame = video_rtp.on_frame
-        on_frame(b"\x65\x00", 90000, True)  # no callback, no error
+        with pytest.raises(LookupError, match="upstream"):
+            await left.video.send_video(out, stream())
+        _, second = await frames.get()
+        assert second.sequence == first.sequence + 1 and second.data.endswith(b"\x61abc")
+        assert second_tap == [first, second]
+        assert main == ([first, second] if primary else [])
 
 
-class TestRTPVideoBackendVideoTap:
-    async def test_add_video_tap(self, backend, mock_aiortp):
-        """Video taps receive frames alongside the primary callback."""
-        received_primary: list[VideoFrame] = []
-        received_tap: list[VideoFrame] = []
-        backend.video.on_video_received(lambda _s, f: received_primary.append(f))
-        backend.video.add_video_tap(lambda _s, f: received_tap.append(f))
-
-        await backend.connect("room-1", "user-1", "voice-1")
-
-        video_rtp = mock_aiortp.VideoRTPSession.create.return_value
-        video_rtp.on_frame(b"\x65\x00\x01", 90000, True)
-
-        assert len(received_primary) == 1
-        assert len(received_tap) == 1
-        assert received_tap[0].codec == "h264"
-
-    async def test_tap_works_without_primary_callback(self, backend, mock_aiortp):
-        """Video taps fire even when no primary callback is set."""
-        received_tap: list[VideoFrame] = []
-        backend.video.add_video_tap(lambda _s, f: received_tap.append(f))
-
-        await backend.connect("room-1", "user-1", "voice-1")
-
-        video_rtp = mock_aiortp.VideoRTPSession.create.return_value
-        video_rtp.on_frame(b"\x65\x00\x01", 90000, True)
-
-        assert len(received_tap) == 1
-
-    async def test_multiple_taps(self, backend, mock_aiortp):
-        """Multiple taps all receive frames."""
-        counts = [0, 0]
-
-        def make_tap(idx):
-            def tap(_s, _f):
-                counts[idx] += 1
-
-            return tap
-
-        backend.video.add_video_tap(make_tap(0))
-        backend.video.add_video_tap(make_tap(1))
-
-        await backend.connect("room-1", "user-1", "voice-1")
-
-        video_rtp = mock_aiortp.VideoRTPSession.create.return_value
-        video_rtp.on_frame(b"\x65\x00", 90000, True)
-        video_rtp.on_frame(b"\x41\x00", 93600, False)
-
-        assert counts == [2, 2]
+async def test_one_annex_b_access_unit_one_timestamp_and_one_final_marker() -> None:
+    audio, video = udp_ports(2, 2)
+    peer = endpoint(0, 0, audio, video)
+    async with AsyncExitStack() as stack, asyncio.timeout(3):
+        stack.push_async_callback(peer.close)
+        sock = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+        sock.bind((LOCAL, video))
+        sock.setblocking(False)
+        call = await peer.connect("room", "caller", "av")
+        track = peer.video.get_session(call.id)
+        frame = VideoFrame(
+            data=b"\x00\x00\x00\x01\x67abc\x00\x00\x01\x65def",
+            keyframe=True,
+            timestamp_ms=50_000_000,
+        )
+        peer.video.send_video_sync(track, frame)
+        packets = [await asyncio.get_running_loop().sock_recv(sock, 2048) for _ in range(2)]
+        assert [p[12:] for p in packets] == [b"\x67abc", b"\x65def"]
+        assert [bool(p[1] & 128) for p in packets] == [False, True]
+        assert all(int.from_bytes(p[4:8], "big") == 50_000_000 * 90 % (2**32) for p in packets)
 
 
-class TestRTPVideoBackendOutbound:
-    async def test_send_video_bytes(self, backend, mock_aiortp):
-        session = await backend.connect("room-1", "user-1", "voice-1")
-        video_session = backend.video.get_session(session.id)
-
-        video_rtp = mock_aiortp.VideoRTPSession.create.return_value
-        await backend.video.send_video(video_session, b"\x65\x00\x01\x02")
-
-        video_rtp.send_frame.assert_called_once_with([b"\x65\x00\x01\x02"], 0)
-
-    async def test_send_video_chunks(self, backend, mock_aiortp):
-        session = await backend.connect("room-1", "user-1", "voice-1")
-        video_session = backend.video.get_session(session.id)
-
-        video_rtp = mock_aiortp.VideoRTPSession.create.return_value
-
-        async def chunk_iter():
-            yield VideoChunk(data=b"\x65\x00", keyframe=True, timestamp_ms=0)
-            yield VideoChunk(data=b"\x41\x00", keyframe=False, timestamp_ms=33)
-
-        await backend.video.send_video(video_session, chunk_iter())
-        assert video_rtp.send_frame.call_count == 2
-
-    async def test_send_video_no_session(self, backend):
-        dummy = VideoSession(id="nonexistent", room_id="r", participant_id="p", channel_id="c")
-        await backend.video.send_video(dummy, b"\x00")  # no error
-
-
-class TestRTPVideoBackendProperties:
-    async def test_name(self, backend):
-        assert backend.name == "RTP-AV"
-
-    async def test_list_video_sessions(self, backend):
-        await backend.connect("room-1", "user-1", "voice-1")
-        await backend.connect("room-2", "user-2", "voice-2")
-
-        assert len(backend.video.list_sessions("room-1")) == 1
-        assert len(backend.video.list_sessions("room-2")) == 1
-        assert len(backend.video.list_sessions("room-3")) == 0
-
-    async def test_close_cleans_all(self, backend, mock_aiortp):
-        await backend.connect("room-1", "user-1", "voice-1")
-        await backend.connect("room-2", "user-2", "voice-2")
-
+async def test_shared_allocator_reserves_each_pair_and_rolls_back_exhaustion() -> None:
+    rtp = pytest.importorskip("aiortp")
+    base, rx, rv = udp_ports(4, 2, 2)
+    ports = rtp.PortAllocator((base, base + 4))
+    backend = RTPVideoBackend(
+        local_addr=(LOCAL, 0),
+        video_local_addr=(LOCAL, 0),
+        remote_addr=(LOCAL, rx),
+        video_remote_addr=(LOCAL, rv),
+        port_allocator=ports,
+        video_port_allocator=ports,
+    )
+    try:
+        first, _ = await ports.allocate()
+        with pytest.raises(RuntimeError, match="No available"):
+            await backend.connect("room", "peer", "av")
+        await ports.release(first)
+        call = await backend.connect("room", "peer", "av")
+        with pytest.raises(RuntimeError, match="No available"):
+            await ports.allocate()
+        await backend.disconnect(call)
+        await backend.connect("room", "peer", "av")
+    finally:
         await backend.close()
-
-        assert len(backend.video.list_sessions("room-1")) == 0
-        assert len(backend.video.list_sessions("room-2")) == 0
-
-    async def test_session_ready_callback(self, backend):
-        ready: list[VideoSession] = []
-        backend.on_session_ready(lambda s: ready.append(s))
-
-        await backend.connect("room-1", "user-1", "voice-1")
-
-        assert len(ready) == 1
-        assert ready[0].state == VideoSessionState.ACTIVE
+    for _ in range(2):
+        await ports.allocate()
 
 
-class TestRTPVideoBackendSendsWholeFrames:
-    """RMK-353: an Annex B frame, as a VideoChunk or a VideoFrame, is sent as one frame."""
+async def test_room_leave_ends_both_legs_once() -> None:
+    from roomkit import AudioVideoChannel, RoomKit
 
-    @pytest.mark.parametrize("sync", [False, True], ids=["send_video", "send_video_sync"])
-    async def test_an_annex_b_frame_is_one_frame_of_several_nal_units(
-        self, backend, mock_aiortp, sync
-    ):
-        session = await backend.connect("room-1", "user-1", "voice-1")
-        video_session = backend.video.get_session(session.id)
-        video_rtp = mock_aiortp.VideoRTPSession.create.return_value
-        data = b"\x00\x00\x00\x01\x41\x9a\x00\x00\x00\x01\x41\x9b"
-
-        async def frames():
-            yield VideoChunk(data=data, keyframe=False, timestamp_ms=33)
-
-        if sync:
-            backend.video.send_video_sync(
-                video_session, VideoFrame(data=data, keyframe=False, timestamp_ms=33)
-            )
-            await asyncio.sleep(0)
-        else:
-            await backend.video.send_video(video_session, frames())
-
-        video_rtp.send_frame.assert_called_once_with([b"\x41\x9a", b"\x41\x9b"], 2970, False)
-
-    async def test_a_frame_time_past_the_32_bit_clock_wraps(self, backend, mock_aiortp):
-        session = await backend.connect("room-1", "user-1", "voice-1")
-        video_session = backend.video.get_session(session.id)
-        video_rtp = mock_aiortp.VideoRTPSession.create.return_value
-
-        late = VideoFrame(data=b"\x41\x9a", timestamp_ms=(2**32 + 900) / 90)
-        backend.video.send_video_sync(video_session, late)
-        await asyncio.sleep(0)
-
-        video_rtp.send_frame.assert_called_once_with([b"\x41\x9a"], 900, False)
-
-
-class TestRTPVideoBackendTTSStreamFailure:
-    """The video backend inherits the audio rule: the TTS's failure is the caller's."""
-
-    async def test_a_failing_stream_reaches_the_caller(self, backend):
-        session = await backend.connect("room-1", "user-1", "voice-1")
-
-        async def chunks():
-            yield AudioChunk(data=b"\x00\x01" * 160, sample_rate=8000)
-            raise RuntimeError("tts down")
-
-        with pytest.raises(RuntimeError, match="tts down"):
-            await backend.send_audio(session, chunks())
+    backend = endpoint(0, 0, *udp_ports(2, 2))
+    calls, tracks = [], []
+    backend.on_client_disconnected(calls.append)
+    backend.video.on_client_disconnected(tracks.append)
+    kit = RoomKit()
+    try:
+        kit.register_channel(AudioVideoChannel("phone", backend=backend))
+        await kit.create_room(room_id="room")
+        await kit.attach_channel("room", "phone")
+        call = await kit.join("room", "phone", participant_id="alice")
+        track = backend.video.get_session(call.id)
+        assert track is not None and track.room_id == call.room_id == "room"
+        await kit.leave(call)
+        assert call.state == VoiceSessionState.ENDED
+        assert track.state == VideoSessionState.ENDED
+        assert backend.get_session(call.id) is backend.video.get_session(call.id) is None
+    finally:
+        await kit.close()
+    assert calls == [call] and tracks == [track]

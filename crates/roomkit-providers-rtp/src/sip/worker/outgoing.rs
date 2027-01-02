@@ -181,7 +181,7 @@ impl Worker {
             },
         );
         if out.dial.result.send(Ok(Arc::clone(&session))).is_err() {
-            self.hangup(&session).await?;
+            self.hangup(&session, None).await?;
         }
         Ok(())
     }

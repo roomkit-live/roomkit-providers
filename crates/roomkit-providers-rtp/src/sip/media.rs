@@ -36,10 +36,12 @@ fn local(options: &SipVoiceBackendOptions, sockets: &Sockets) -> Result<Session,
     let ip = options
         .advertised_ip
         .unwrap_or(sockets.media.local_addr()?.ip());
-    Ok(Session::new(
+    let mut session = Session::new(
         &ip.to_string(),
         &uuid::Uuid::new_v4().as_fields().0.to_string(),
-    ))
+    );
+    session.name.clone_from(&options.server_name);
+    Ok(session)
 }
 
 pub(super) fn offer(
@@ -151,8 +153,11 @@ impl Media {
         dtmf: Option<u8>,
     ) -> Result<Self, ChannelError> {
         sockets.connect(destination(options, peer, sdp, pt)?)?;
-        let (transport, receiver) =
-            Transport::open(Format::sip(pt, dtmf)?, sockets, Duration::from_secs(5))?;
+        let (transport, receiver) = Transport::open(
+            Format::sip(pt, dtmf, options.audio)?,
+            sockets,
+            Duration::from_secs(5),
+        )?;
         Ok(Self {
             session,
             transport,
@@ -284,12 +289,9 @@ pub(super) fn refresh_sdp(
     let (host, port) = local
         .rtp_address("audio")
         .ok_or("missing local RTP address")?;
-    Ok(Session::new(host, &local.origin.session_id).audio_offer(
-        port,
-        &codec(pt)?,
-        dtmf.unwrap_or(0).into(),
-        20,
-    ))
+    let mut session = Session::new(host, &local.origin.session_id);
+    session.name.clone_from(&local.session_name);
+    Ok(session.audio_offer(port, &codec(pt)?, dtmf.unwrap_or(0).into(), 20))
 }
 
 pub(super) fn update(

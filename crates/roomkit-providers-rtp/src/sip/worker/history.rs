@@ -11,6 +11,7 @@ struct Ended {
     until: Instant,
     peer: SocketAddr,
     invite: Message,
+    rejection: Option<Message>,
     bye: Option<(Message, Message)>,
 }
 
@@ -38,14 +39,28 @@ fn trim(invite: &mut Message) {
 
 impl History {
     pub(super) fn record(&mut self, call: &Active, bye: Option<(Message, Message)>) {
+        self.remember(call.peer, call.invite.clone(), bye, None);
+    }
+
+    pub(super) fn rejected(&mut self, peer: SocketAddr, invite: Message, reply: Message) {
+        self.remember(peer, invite, None, Some(reply));
+    }
+
+    fn remember(
+        &mut self,
+        peer: SocketAddr,
+        mut invite: Message,
+        bye: Option<(Message, Message)>,
+        rejection: Option<Message>,
+    ) {
         if self.ended.len() >= KEEP {
             self.ended.pop_front();
         }
-        let mut invite = call.invite.clone();
         trim(&mut invite);
         self.ended.push_back(Ended {
             until: Instant::now() + ACK_TIMEOUT,
-            peer: call.peer,
+            peer,
+            rejection,
             invite,
             bye,
         });
@@ -90,15 +105,17 @@ impl History {
         peer: SocketAddr,
         msg: &Message,
     ) -> Result<bool, ChannelError> {
-        let Some(previous) = self
-            .ended
-            .iter()
-            .rev()
-            .find(|x| x.peer == peer && x.invite.first("call-id") == msg.first("call-id"))
-        else {
+        let Some(previous) = self.ended.iter().rev().rev().find(|x| {
+            x.peer == peer
+                && x.invite.first("call-id") == msg.first("call-id")
+                && (msg.method() != Some("INVITE") || signaling::same_transaction(&x.invite, msg))
+        }) else {
             return Ok(false);
         };
-        if msg.method() == Some("INVITE") && signaling::same_transaction(&previous.invite, msg) {
+        if msg.method() == Some("INVITE") {
+            if let Some(response) = &previous.rejection {
+                endpoint.send(peer, response)?;
+            }
             return Ok(true);
         }
         if let Some((bye, response)) = &previous.bye

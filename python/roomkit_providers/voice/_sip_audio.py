@@ -527,12 +527,17 @@ class SIPAudioMixin:
 
         return _on_dtmf
 
+    def _active_state(self, session: VoiceSession) -> SIPSessionState | None:
+        # A delayed audio callback can outlive its call and its public ID.
+        state = self._session_states.get(session.id)
+        return state if state is not None and state.session is session else None
+
     # -------------------------------------------------------------------------
     # Outbound DTMF
     # -------------------------------------------------------------------------
 
     def send_dtmf(self, session: VoiceSession, digit: str, duration_ms: int = 160) -> None:
-        state = self._session_states.get(session.id)
+        state = self._active_state(session)
         if state is None or state.call_session is None:
             logger.warning("send_dtmf: no call session for %s", session.id)
             return
@@ -554,7 +559,7 @@ class SIPAudioMixin:
 
     def send_audio_sync(self, session: VoiceSession, chunk: AudioChunk) -> None:
         """Synchronously send a single audio chunk via SIP/RTP."""
-        state = self._session_states.get(session.id)
+        state = self._active_state(session)
         if state is None or state.call_session is None:
             return
         sent = self._send_pcm_bytes(session, state.call_session, chunk.data)
@@ -624,7 +629,7 @@ class SIPAudioMixin:
         session: VoiceSession,
         audio: bytes | AsyncIterator[AudioChunk],
     ) -> None:
-        state = self._session_states.get(session.id)
+        state = self._active_state(session)
         if state is None or state.call_session is None:
             logger.warning("send_audio: no call session for %s", session.id)
             return
@@ -650,7 +655,7 @@ class SIPAudioMixin:
 
     def _send_pcm_bytes(self, session: VoiceSession, call_session: Any, pcm_data: bytes) -> bytes:
         """Send PCM16 as RTP packets and return the samples actually transmitted."""
-        state = self._session_states.get(session.id)
+        state = self._active_state(session)
         if state is None:
             return b""
 
@@ -720,7 +725,7 @@ class SIPAudioMixin:
         played_bytes: int | None = None,
         paced: bool = True,
     ) -> None:
-        state = self._session_states.get(session.id)
+        state = self._active_state(session)
         if state is None:
             return
         now = time.monotonic()
@@ -762,7 +767,7 @@ class SIPAudioMixin:
             t_last = t_start
 
             async for chunk in chunks:
-                state = self._session_states.get(session.id)
+                state = self._active_state(session)
                 if state is None or not state.is_playing:
                     break
                 if chunk.data:
@@ -777,7 +782,7 @@ class SIPAudioMixin:
                     pacer.push(chunk.data)
 
             dur = time.monotonic() - t_start
-            state = self._session_states.get(session.id)
+            state = self._active_state(session)
             codec_rate = state.codec_rate if state is not None else 8000
             audio_ms = total_bytes / (codec_rate * 2) * 1000
             logger.info(
@@ -797,7 +802,7 @@ class SIPAudioMixin:
 
     def end_of_response(self, session: VoiceSession) -> None:
         """Signal end of an AI response to the session pacer."""
-        state = self._session_states.get(session.id)
+        state = self._active_state(session)
         if state is not None and state.pacer is not None:
             state.pacer.end_of_response()
 
@@ -809,7 +814,7 @@ class SIPAudioMixin:
         log_content(logger, logging.INFO, "[%s] transcription", label, content=text)
 
     async def cancel_audio(self, session: VoiceSession) -> bool:
-        state = self._session_states.get(session.id)
+        state = self._active_state(session)
         if state is None:
             return False
         was_playing = state.is_playing
@@ -829,11 +834,11 @@ class SIPAudioMixin:
 
     async def wait_playback(self, session: VoiceSession) -> bool:
         """Wait through the latest EOR, including its final RTP packet's duration."""
-        state = self._session_states.get(session.id)
+        state = self._active_state(session)
         if state is None or state.pacer is None:
             return True
         return await state.pacer.wait_for_response_boundary()
 
     def is_playing(self, session: VoiceSession) -> bool:
-        state = self._session_states.get(session.id)
+        state = self._active_state(session)
         return state.is_playing if state is not None else False

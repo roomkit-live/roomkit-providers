@@ -1,15 +1,6 @@
 use super::{Events, RtpVoiceBackendOptions, lock, transport::Sockets};
-use aiortp::{
-    audio::Concealer,
-    dtmf,
-    rtp::Packet,
-    sender::Sender,
-    session::{AudioKind, AudioSession},
-};
-use roomkit::{
-    ChannelError,
-    voice::{DtmfEvent, VoiceSession, VoiceSessionState},
-};
+use aiortp::{audio::Concealer, dtmf, sender::Sender, session::AudioSession};
+use roomkit::ChannelError;
 use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -18,7 +9,10 @@ use tokio::net::UdpSocket as Socket;
 use uuid::Uuid;
 
 mod codec;
+mod options;
+pub use options::SipAudioOptions;
 pub(crate) mod control;
+mod receive;
 use codec::{Decoder, Encoder};
 use control::Reports;
 
@@ -31,6 +25,7 @@ pub(super) struct Format {
     telephone: u8,
     clock_rate: u32,
     sip_session: bool,
+    options: SipAudioOptions,
 }
 
 // RFC 3551 section 4.5.2 keeps G.722 timestamps at 8 kHz for 16 kHz audio.
@@ -44,7 +39,11 @@ impl Format {
     }
 
     #[cfg(feature = "sip")]
-    pub(super) fn sip(pt: u8, dtmf: Option<u8>) -> Result<Self, ChannelError> {
+    pub(super) fn sip(
+        pt: u8,
+        dtmf: Option<u8>,
+        options: SipAudioOptions,
+    ) -> Result<Self, ChannelError> {
         let mut format = Self::new(&RtpVoiceBackendOptions {
             payload_type: pt,
             dtmf_payload_type: dtmf.unwrap_or(101),
@@ -52,6 +51,10 @@ impl Format {
         })?;
         // 255 is outside the seven-bit RTP payload type field.
         format.telephone = dtmf.unwrap_or(u8::MAX);
+        if dtmf == Some(options.cn_payload_type) {
+            return Err("SIP payload collision".into());
+        }
+        format.options = options;
         format.sip_session = true;
         Ok(format)
     }
@@ -72,6 +75,7 @@ impl Format {
             telephone,
             clock_rate: options.clock_rate,
             sip_session: false,
+            options: SipAudioOptions::direct(),
         })
     }
 }
@@ -81,12 +85,18 @@ struct Output {
     sender: Sender,
     encoder: Encoder,
     digit_ts: u32,
+    silence: Option<Instant>,
+    silence_ticks: u32,
 }
 
 impl Output {
     fn packet(&mut self, pt: u8, data: Vec<u8>, ts: u32, marker: bool) -> Result<(), ChannelError> {
         let packet = self.sender.prepare(pt, data, ts, marker)?;
         self.sockets.media.send(&packet)?;
+        if let Some(previous) = self.sender.duplicate() {
+            // Failure of the redundant send must not reuse the sequence number.
+            drop(self.sockets.media.send(previous));
+        }
         self.sender.sent(packet)?;
         Ok(())
     }
@@ -107,7 +117,13 @@ impl Transport {
     ) -> Result<(Arc<Self>, Receiver), ChannelError> {
         let id = Uuid::new_v4();
         let (ssrc, seq, _, &[a, b, c, d, ..]) = id.as_fields();
-        let mut sender = Sender::new(ssrc, seq, u32::from_be_bytes([a, b, c, d]), false, false);
+        let mut sender = Sender::new(
+            ssrc,
+            seq,
+            u32::from_be_bytes([a, b, c, d]),
+            false,
+            format.options.duplicate_tx,
+        );
         sender.increment = format.clock_rate / 50;
         let output = Output {
             sockets: Sockets {
@@ -117,6 +133,8 @@ impl Transport {
             sender,
             encoder: Encoder::new(format.audio)?,
             digit_ts: 0,
+            silence: None,
+            silence_ticks: 0,
         };
         let transport = Arc::new(Self {
             format,
@@ -128,12 +146,16 @@ impl Transport {
             media: Socket::from_std(sockets.media)?,
             reports: Reports::new(ssrc, interval, sockets.control)?,
             transport: Arc::clone(&transport),
-            session: if format.sip_session {
-                AudioSession::new(32, 0, true, format.telephone, CN)
-            } else {
-                AudioSession::new(16, 4, false, format.telephone, CN)
-            }
+            session: AudioSession::new(
+                format.options.jitter_capacity,
+                format.options.jitter_prefetch,
+                format.options.skip_audio_gaps,
+                format.telephone,
+                format.options.cn_payload_type,
+            )
             .ok_or("invalid RTP jitter configuration")?,
+            playout: receive::playout(format),
+            noise: None,
             decoder: Decoder::new(format.audio)?,
             concealer: Concealer::new(format.sample_rate(), 60),
             origin: Instant::now(),
@@ -181,9 +203,44 @@ impl Transport {
             // even for a short last packet or a synchronous write.
             out.sender.increment = u32::try_from(bytes.len())?;
         }
-        out.packet(self.format.audio, bytes, out.sender.timestamp, false)?;
+        let marker = self.format.options.cn
+            && out
+                .silence
+                .is_some_and(|t| t.elapsed() >= Duration::from_millis(40));
+        out.packet(self.format.audio, bytes, out.sender.timestamp, marker)?;
+        if self.format.options.cn {
+            out.silence = Some(Instant::now());
+            out.silence_ticks = 0;
+        }
         out.sender.advance();
         Ok(())
+    }
+
+    fn silence_tick(&self) {
+        let mut guard = lock(&self.output);
+        let Some(out) = guard.as_mut() else { return };
+        let Some(last) = out.silence else { return };
+        let ticks = u32::try_from(last.elapsed().as_millis() / 20).unwrap_or(u32::MAX);
+        let previous = out.silence_ticks;
+        if ticks < 2 || ticks <= previous {
+            return;
+        }
+        // Send one SID at the start of a pause, then refresh every three seconds.
+        let increment = self.format.clock_rate / 50;
+        // A delayed timer may skip the exact tick of a refresh.
+        if previous == 0 || (ticks - 2) / 150 > (previous - 2) / 150 {
+            drop(out.packet(
+                self.format.options.cn_payload_type,
+                vec![70],
+                out.sender.timestamp,
+                false,
+            ));
+        }
+        out.sender.timestamp = out
+            .sender
+            .timestamp
+            .wrapping_add(increment.wrapping_mul(ticks - previous));
+        out.silence_ticks = ticks;
     }
 
     pub(super) fn digit(&self, digit: char, ms: u32) -> Result<(), ChannelError> {
@@ -218,106 +275,7 @@ pub(super) struct Receiver {
     session: AudioSession,
     decoder: Decoder,
     concealer: Concealer,
+    playout: Option<aiortp::playout::Playout>,
+    noise: Option<(u8, aiortp::audio::Noise)>,
     origin: Instant,
-}
-
-impl Receiver {
-    pub(super) async fn run(mut self, call: Arc<VoiceSession>, events: Arc<Events>) {
-        let mut buffer = vec![0; 65536];
-        let mut control = vec![0; 65536];
-        // A callback may close its own session while more packets are ready.
-        // Task cancellation alone only takes effect at a suspension point.
-        while call.state() != VoiceSessionState::Ended {
-            tokio::select! {
-                result=self.media.recv(&mut buffer)=>{
-                    if let Ok(n)=result && let Some(data)=buffer.get(..n){
-                        self.receive(data,&call,&events).await;
-                    }
-                }
-                result=self.reports.socket.recv(&mut control)=>{
-                    if let Ok(n)=result && let Some(data)=control.get(..n){
-                        self.reports.receive(data);
-                    }
-                }
-                ()=tokio::time::sleep_until(self.reports.next)=>{
-                    self.reports.send(&self.transport,&mut self.session.source);
-                }
-            }
-        }
-    }
-
-    async fn receive(&mut self, data: &[u8], call: &Arc<VoiceSession>, events: &Events) {
-        let Ok(packet) = Packet::parse(data) else {
-            return;
-        };
-        let format = self.transport.format;
-        if ![format.audio, format.telephone, CN].contains(&packet.payload_type) {
-            return;
-        }
-        let ticks =
-            self.origin.elapsed().as_nanos() * u128::from(format.clock_rate) / 1_000_000_000;
-        let previous = self.session.source.ssrc;
-        let Ok(output) = self.session.receive(
-            &packet,
-            u32::try_from(ticks & u128::from(u32::MAX)).unwrap_or_default(),
-        ) else {
-            return;
-        };
-        #[cfg(feature = "sip")]
-        if format.sip_session {
-            *lock(&self.transport.last_media) = Some(tokio::time::Instant::now());
-        }
-        if previous.is_some_and(|ssrc| ssrc != packet.ssrc) {
-            self.decoder.reset();
-            self.concealer = Concealer::new(format.sample_rate(), 60);
-        }
-        if let Some(frame) = output.frame {
-            self.frame(frame, call, events).await;
-        }
-        if let AudioKind::Telephone(Some(event)) = output.kind {
-            let digit = DIGITS.chars().nth(usize::from(event.code)).unwrap_or('?');
-            let ms = f64::from(event.duration) * 1000.0 / f64::from(format.clock_rate);
-            for callback in events.digits.snapshot() {
-                if call.state() == VoiceSessionState::Ended {
-                    return;
-                }
-                callback(Arc::clone(call), DtmfEvent::new(digit.to_string(), ms));
-            }
-        }
-    }
-
-    async fn frame(
-        &mut self,
-        frame: aiortp::jitter::Frame,
-        call: &Arc<VoiceSession>,
-        events: &Events,
-    ) {
-        let Some(pcm) = self.decoder.decode(&frame.data) else {
-            return;
-        };
-        // Never allocate unbounded silence for an arbitrary sequence jump.
-        if frame.lost > 0 {
-            let count = frame
-                .lost
-                .saturating_mul(self.concealer.frame_samples())
-                .min(self.transport.format.sample_rate() as usize);
-            if count > 0 {
-                deliver(events, call, self.concealer.conceal(count)).await;
-            }
-        }
-        self.concealer.update(&pcm);
-        deliver(events, call, pcm).await;
-    }
-}
-
-async fn deliver(events: &Events, call: &Arc<VoiceSession>, pcm: Vec<u8>) {
-    let data = bytes::Bytes::from(pcm);
-    for callback in events.audio.snapshot() {
-        if call.state() == VoiceSessionState::Ended {
-            return;
-        }
-        if callback(Arc::clone(call), data.clone()).await.is_err() {
-            tracing::warn!("RTP audio callback failed");
-        }
-    }
 }

@@ -77,7 +77,15 @@ async fn shared_call_sends_and_receives_fragmented_access_units() -> Result {
     assert!(picture.keyframe);
     assert_eq!(picture.data.len(), 3601);
     assert_eq!(picture.data.first(), Some(&0x65));
+    let (done, mut ends) = mpsc::unbounded_channel();
+    let off = phone
+        .on_client_disconnected(Arc::new(move |session| drop(done.send(session))))
+        .ok_or("missing end callback")?;
     video.disconnect(&track).await?;
+    phone.disconnect(&call).await?;
+    assert!(Arc::ptr_eq(&ends.try_recv()?, &call));
+    assert!(ends.try_recv().is_err());
+    off();
     assert_eq!(call.state(), VoiceSessionState::Ended);
     assert_eq!(*track.state.borrow(), VideoSessionState::Ended);
     assert!(phone.get_session(&call.id).is_none());

@@ -10,6 +10,12 @@ use std::{
 /// Configuration shared by all calls on one SIP socket.
 #[derive(Clone)]
 pub struct SipVoiceBackendOptions {
+    /// Audio transport configuration.
+    pub audio: super::SipAudioOptions,
+    /// Optional User-Agent header on responses.
+    pub user_agent: Option<String>,
+    /// Local SDP session name.
+    pub server_name: String,
     /// Local signaling address. Port zero selects an ephemeral port.
     pub local_sip_addr: SocketAddr,
     /// Local RTP interface. An unspecified IP follows the route to the SIP peer.
@@ -43,6 +49,9 @@ pub struct SipVoiceBackendOptions {
 impl Default for SipVoiceBackendOptions {
     fn default() -> Self {
         Self {
+            audio: super::SipAudioOptions::default(),
+            user_agent: None,
+            server_name: "-".into(),
             local_sip_addr: (Ipv4Addr::LOCALHOST, 5060).into(),
             local_rtp_ip: Ipv4Addr::UNSPECIFIED.into(),
             advertised_ip: None,
@@ -64,6 +73,16 @@ impl SipVoiceBackendOptions {
     pub(super) fn validate(&self) -> Result<(), ChannelError> {
         if !super::auth::valid_field(&self.auth_realm) {
             return Err("invalid SIP authentication realm".into());
+        }
+        self.audio.validate(self.dtmf_payload_type)?;
+        if self.server_name.is_empty()
+            || self.server_name.chars().any(char::is_control)
+            || self
+                .user_agent
+                .as_ref()
+                .is_some_and(|s| s.chars().any(char::is_control))
+        {
+            return Err("invalid SIP user agent or SDP session name".into());
         }
         self.validate_addresses()?;
         if self.supported_codecs.is_empty()

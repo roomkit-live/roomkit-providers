@@ -39,6 +39,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[derive(Default)]
 struct Events {
     ready: Arc<Subscribers<Ready>>,
+    ended: Arc<Subscribers<Ready>>,
     audio: Arc<Subscribers<AudioReceivedCallback>>,
     digits: Arc<Subscribers<Digit>>,
 }
@@ -120,12 +121,13 @@ impl RtpVoiceBackend {
         participant_id: &ParticipantId,
         channel_id: &ChannelId,
         mut metadata: Metadata,
+        ports: (Option<u16>, Option<u16>),
     ) -> Result<Arc<VoiceSession>, ChannelError> {
         let video = match self.video.get() {
-            Some(support) => Some(support.direct(&mut metadata).await?),
+            Some(support) => Some(support.direct(&mut metadata, ports.1).await?),
             None => None,
         };
-        let (transport, receiver) = self.options.open(&mut metadata).await?;
+        let (transport, receiver) = self.options.open(&mut metadata, ports.0).await?;
         let session = Arc::new(VoiceSession::new(
             Uuid::new_v4().to_string(),
             room_id.clone(),
@@ -217,6 +219,7 @@ impl VoiceBackend for RtpVoiceBackend {
             participant_id,
             channel_id,
             metadata.unwrap_or_default(),
+            (None, None),
         ))
     }
     fn on_session_ready(&self, callback: Ready) -> Option<Unsubscribe> {
@@ -297,6 +300,9 @@ impl VoiceBackend for RtpVoiceBackend {
             };
             if let Some(call) = call {
                 call.disconnect().await;
+                for callback in self.events.ended.snapshot() {
+                    callback(Arc::clone(&call.session));
+                }
             }
             Ok(())
         })
@@ -306,6 +312,9 @@ impl VoiceBackend for RtpVoiceBackend {
             let calls = std::mem::take(&mut *lock(&self.calls));
             for call in calls.into_values() {
                 call.disconnect().await;
+                for callback in self.events.ended.snapshot() {
+                    callback(Arc::clone(&call.session));
+                }
             }
             Ok(())
         })

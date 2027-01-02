@@ -181,6 +181,8 @@ crate find and download the weights: see [local model files](python.md#local-mod
 
 ## Voice and conference transports
 
+The combined Python video backends use the Rust RTP and SIP engines included
+in the wheel. The SIP extra supplies Python request objects for invite filters.
 Choose the call transport independently of the speech model. The SIP extra
 includes RTP. Use standalone RTP when a gateway already handles signaling.
 The Rust Twilio and Buzz crates handle messaging.

@@ -34,6 +34,7 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 roomkit-providers-opentelemetry = { path = "../../crates/roomkit-providers-opentelemetry" }
 roomkit-providers-postgres = { path = "../../crates/roomkit-providers-postgres" }
 roomkit-providers-redis = { path = "../../crates/roomkit-providers-redis" }
+roomkit-providers-rtp = { path = "../../crates/roomkit-providers-rtp", features = ["sip"] }
 roomkit-providers-sqlite = { path = "../../crates/roomkit-providers-sqlite" }
 roomkit-providers-soniox = { path = "../../crates/roomkit-providers-soniox" }
 roomkit-providers-elevenlabs = { path = "../../crates/roomkit-providers-elevenlabs" }

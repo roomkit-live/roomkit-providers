@@ -42,7 +42,11 @@ impl Support {
         }
     }
 
-    pub(crate) async fn direct(&self, metadata: &mut Metadata) -> Result<Pending, ChannelError> {
+    pub(crate) async fn direct(
+        &self,
+        metadata: &mut Metadata,
+        port: Option<u16>,
+    ) -> Result<Pending, ChannelError> {
         let options = match &self.config {
             Config::Direct(options) => options,
             #[cfg(feature = "sip")]
@@ -64,6 +68,7 @@ impl Support {
             &options.video_local_addr,
             &remote,
             options.video_port_allocator,
+            port,
         )
         .await?;
         let metadata = Metadata::from_iter([

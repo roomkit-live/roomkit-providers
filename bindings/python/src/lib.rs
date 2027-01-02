@@ -17,6 +17,7 @@ use pyo3::prelude::*;
 mod agc;
 mod agent_media;
 mod audio_telemetry;
+mod av;
 mod buzz;
 mod buzz_vendor;
 mod classifier;
@@ -87,6 +88,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     runtime::install(module)?;
     local_models::install(module)?;
     module.add_class::<agc::GainController>()?;
+    av::add_classes(module)?;
     module.add_class::<wake::Detector>()?;
     module.add_class::<duplex::DuplexCpp>()?;
     module.add_class::<audio_telemetry::Track>()?;

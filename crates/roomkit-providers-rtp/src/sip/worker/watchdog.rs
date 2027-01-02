@@ -32,7 +32,7 @@ impl Worker {
             .collect();
         for (session, reason) in expired {
             lock(&session.metadata).insert("disconnect_reason".into(), reason.into());
-            if self.hangup(&session).await.is_err() {
+            if self.hangup(&session, None).await.is_err() {
                 tracing::debug!("Failed to send BYE after call timeout");
             }
             for callback in self.events.disconnected.snapshot() {

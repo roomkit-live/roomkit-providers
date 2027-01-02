@@ -3380,6 +3380,7 @@
     "name": ["property"],
     "on_audio_received": ["def", "callback"],
     "on_barge_in": ["def", "callback"],
+    "on_client_disconnected": ["def", "callback"],
     "on_dtmf_received": ["def", "callback"],
     "on_session_ready": ["def", "callback"],
     "send_audio": ["async def", "session", "audio"],

@@ -122,6 +122,9 @@ class RTPVoiceBackend(VoiceBackend):
         rtcp_interval: Seconds between RTCP sender reports.
     """
 
+    def _load_transport(self) -> None:
+        self._aiortp = _import_aiortp()
+
     def __init__(
         self,
         *,
@@ -133,7 +136,7 @@ class RTPVoiceBackend(VoiceBackend):
         rtcp_interval: float = 5.0,
         port_allocator: Any | None = None,
     ) -> None:
-        self._aiortp = _import_aiortp()
+        self._load_transport()
 
         self._local_addr = local_addr
         self._remote_addr = remote_addr

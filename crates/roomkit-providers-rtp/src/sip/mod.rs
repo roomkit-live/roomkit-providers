@@ -1,4 +1,5 @@
 //! SIP calls over UDP and G.711 or G.722 media for direct calls and PBX extensions.
+pub use crate::media::SipAudioOptions;
 mod auth;
 pub use auth::{AuthResolver, SipDigestAuth};
 mod media;
@@ -46,7 +47,11 @@ enum Command {
     Dial(Box<Dial>),
     Transfer(transfer::Request),
     Register(Box<registration::Account>),
-    Hangup(Arc<VoiceSession>, oneshot::Sender<Result<(), ChannelError>>),
+    Hangup(
+        Arc<VoiceSession>,
+        Option<String>,
+        oneshot::Sender<Result<(), ChannelError>>,
+    ),
     Close,
 }
 
@@ -56,9 +61,21 @@ struct Server {
     task: JoinHandle<()>,
 }
 
+/// Nonblocking credential lookup. A missing password permits static lookup.
+/// A failed lookup rejects the request.
+pub type AsyncAuthResolver =
+    Arc<dyn Fn(String) -> VoiceFuture<'static, Option<String>> + Send + Sync>;
+
+/// Inspect a new INVITE after authentication and before opening media.
+/// The bytes contain the SIP request without authorization headers. Return
+/// no decision to accept or a 4xx/5xx status and reason to decline.
+pub type InviteFilter =
+    Arc<dyn Fn(SocketAddr, Vec<u8>) -> VoiceFuture<'static, Option<(u16, String)>> + Send + Sync>;
+
 #[derive(Default)]
 struct Events {
-    resolver: Mutex<Option<AuthResolver>>,
+    resolver: Mutex<Option<AsyncAuthResolver>>,
+    filter: Mutex<Option<InviteFilter>>,
     calls: Arc<Subscribers<Ready>>,
     disconnected: Arc<Subscribers<Ready>>,
     realtime: realtime::Adapters,
@@ -109,7 +126,21 @@ impl SipVoiceBackend {
 
     /// Look up inbound accounts at call time. A missing result falls back to the static table.
     pub fn set_auth_resolver(&self, resolver: Option<AuthResolver>) {
+        self.set_async_auth_resolver(resolver.map(|lookup| -> AsyncAuthResolver {
+            Arc::new(
+                move |user: String| -> VoiceFuture<'static, Option<String>> {
+                    Box::pin(std::future::ready(Ok(lookup(&user))))
+                },
+            )
+        }));
+    }
+    /// Set or replace the credential lookup, including the synchronous one.
+    pub fn set_async_auth_resolver(&self, resolver: Option<AsyncAuthResolver>) {
         *lock(&self.events.resolver) = resolver;
+    }
+    /// Replace the pre-answer filter. A failed or timed-out filter rejects the call.
+    pub fn set_invite_filter(&self, filter: Option<InviteFilter>) {
+        *lock(&self.events.filter) = filter;
     }
     /// Whether inbound calls require a Digest response.
     pub fn has_auth(&self) -> bool {
@@ -124,6 +155,31 @@ impl SipVoiceBackend {
     /// Register a remote hangup callback.
     pub fn on_call_disconnected(&self, callback: Ready) -> Unsubscribe {
         self.events.disconnected.add(callback)
+    }
+
+    /// End this dialog, optionally including an RFC 3326 Reason header on BYE.
+    pub fn disconnect_with_reason<'a>(
+        &'a self,
+        session: &'a VoiceSession,
+        reason: Option<String>,
+    ) -> VoiceFuture<'a> {
+        Box::pin(async move {
+            if reason
+                .as_ref()
+                .is_some_and(|s| s.is_empty() || s.chars().any(char::is_control))
+            {
+                return Err("invalid SIP Reason header".into());
+            }
+            let Some(active) = self.rtp.call(session) else {
+                return Ok(());
+            };
+            let (done, rx) = oneshot::channel();
+            self.commands()?
+                .send(Command::Hangup(Arc::clone(&active.session), reason, done))
+                .await
+                .map_err(|_| "SIP backend is stopped")?;
+            rx.await?
+        })
     }
 
     fn commands(&self) -> Result<mpsc::Sender<Command>, ChannelError> {
@@ -251,17 +307,7 @@ impl VoiceBackend for SipVoiceBackend {
         })
     }
     fn disconnect<'a>(&'a self, session: &'a VoiceSession) -> VoiceFuture<'a> {
-        Box::pin(async move {
-            let Some(active) = self.rtp.call(session) else {
-                return Ok(());
-            };
-            let (done, rx) = oneshot::channel();
-            self.commands()?
-                .send(Command::Hangup(Arc::clone(&active.session), done))
-                .await
-                .map_err(|_| "SIP backend is stopped")?;
-            rx.await?
-        })
+        self.disconnect_with_reason(session, None)
     }
     fn close(&self) -> VoiceFuture<'_> {
         Box::pin(async move {

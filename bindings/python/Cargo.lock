@@ -96,6 +96,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aiortp"
+version = "0.8.0"
+source = "git+https://github.com/anganyAI/aiortp?rev=e1fbfcab24ac07a263bab38abc046b09d9561730#e1fbfcab24ac07a263bab38abc046b09d9561730"
+
+[[package]]
+name = "aiosipua"
+version = "0.7.1"
+source = "git+https://github.com/anganyAI/aiosipua?rev=e5efbb9e7fd136d8c049edf6db5236fc3ab0fc94#e5efbb9e7fd136d8c049edf6db5236fc3ab0fc94"
+
+[[package]]
 name = "aligned"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4308,6 +4318,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "nanoaudio-core"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "22ff788a8aae291c8eba3697cacac1666b86cdb702bd342b41b4c5d58baeffb5"
+
+[[package]]
+name = "nanoaudio-g722"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2a1ab29be09216dcd7e687f519470cc8795db9707410a5fa541f249c5f324c73"
+dependencies = [
+ "nanoaudio-core",
+ "wide",
+]
+
+[[package]]
 name = "ndarray"
 version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6862,6 +6888,7 @@ dependencies = [
  "roomkit-providers-qwen",
  "roomkit-providers-redis",
  "roomkit-providers-rime",
+ "roomkit-providers-rtp",
  "roomkit-providers-sendgrid",
  "roomkit-providers-sherpa-onnx",
  "roomkit-providers-sinch",
@@ -6952,6 +6979,25 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-tungstenite",
+ "uuid",
+]
+
+[[package]]
+name = "roomkit-providers-rtp"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "aiortp",
+ "aiosipua",
+ "bytes",
+ "futures-util",
+ "md-5 0.11.0",
+ "nanoaudio-g722",
+ "roomkit",
+ "serde_json",
+ "sha2 0.11.3",
+ "subtle",
+ "tokio",
+ "tracing",
  "uuid",
 ]
 
@@ -9995,6 +10041,15 @@ dependencies = [
  "objc2-system-configuration",
  "wasite",
  "web-sys",
+]
+
+[[package]]
+name = "wide"
+version = "1.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbd369bff78f02972ae98b7c4f78e737b626266f55d779fb1e40e91babb72a09"
+dependencies = [
+ "bytemuck",
 ]
 
 [[package]]

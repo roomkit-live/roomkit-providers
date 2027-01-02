@@ -30,6 +30,9 @@ impl Worker {
             }
             return self.reinvite(&id, peer, msg);
         }
+        if self.awaiting(&id, peer, &msg)? {
+            return Ok(());
+        }
         let mut call = IncomingCall::new(msg, &signaling::token())?;
         if call.dialog.remote_tag.is_empty() || signaling::tag(&call.invite).is_some() {
             return self
@@ -37,13 +40,23 @@ impl Worker {
                 .send(peer, &call.reject(481, "Call Does Not Exist")?);
         }
         let resolver = crate::lock(&self.events.resolver).clone();
-        if let Some(reply) =
-            self.challenges
-                .check(&self.endpoint.options, resolver.as_ref(), peer, &mut call)?
-        {
+        let auth = self
+            .challenges
+            .check(&self.endpoint.options, resolver, peer, &mut call)?;
+        if let super::super::auth::Decision::Reply(reply) = auth {
             return self.endpoint.send(peer, &reply);
         }
         strip_credentials(&mut call.invite);
+        self.admit(id, peer, call, auth)
+    }
+
+    pub(super) fn accept_admitted(
+        &mut self,
+        id: String,
+        peer: SocketAddr,
+        mut call: IncomingCall,
+        trying_sent: bool,
+    ) -> Result<(), ChannelError> {
         if self.full() {
             return self
                 .endpoint
@@ -60,7 +73,7 @@ impl Worker {
         {
             return self.endpoint.send(peer, &call.reject(486, "Busy Here")?);
         }
-        self.answer(id, peer, call)
+        self.answer(id, peer, call, trying_sent)
     }
 
     fn answer(
@@ -68,6 +81,7 @@ impl Worker {
         id: String,
         peer: SocketAddr,
         mut call: IncomingCall,
+        trying_sent: bool,
     ) -> Result<(), ChannelError> {
         let options = &self.endpoint.options;
         let route = self.endpoint.route(peer)?;
@@ -92,7 +106,9 @@ impl Worker {
                 .send(peer, &call.reject(488, "Not Acceptable Here")?);
         };
         call.contact = Some(route.contact());
-        self.endpoint.send(peer, &call.trying())?;
+        if !trying_sent {
+            self.endpoint.send(peer, &call.trying())?;
+        }
         let answer = call.accept(Some(&sdp))?;
         self.endpoint.send(peer, &answer)?;
         self.answering.insert(

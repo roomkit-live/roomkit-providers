@@ -353,3 +353,36 @@ async fn roomkit_bridges_video_between_two_admitted_sip_calls() -> Result {
     kit.close().await?;
     phone.close().await
 }
+
+#[tokio::test]
+async fn filter_refuses_before_publication_and_errors_fail_closed() -> Result {
+    let desk = desk();
+    let peer = Peer::new(desk.start().await?).await?;
+    let (tx, mut calls) = mpsc::unbounded_channel();
+    let _observe = desk.on_call(Arc::new(move |s| drop(tx.send(s))));
+    desk.set_invite_filter(Some(Arc::new(|_, bytes| {
+        Box::pin(async move {
+            assert!(
+                !String::from_utf8_lossy(&bytes)
+                    .to_lowercase()
+                    .contains("authorization:")
+            );
+            tokio::task::yield_now().await;
+            Ok(Some((403, "Not provisioned".into())))
+        })
+    })));
+    let mut rejected = invitation(&peer, &offer(25000, 25002, "H264"), "reject")?;
+    rejected.invite.set("Proxy-Authorization", "redacted");
+    peer.send(&rejected.invite).await?;
+    peer.response(100).await?;
+    peer.response(403).await?;
+    desk.set_invite_filter(Some(Arc::new(|_, _| {
+        Box::pin(async { Err("lookup unavailable".into()) })
+    })));
+    let failed = invitation(&peer, &offer(25000, 25002, "H264"), "failed")?;
+    peer.send(&failed.invite).await?;
+    peer.response(100).await?;
+    peer.response(500).await?;
+    assert!(calls.try_recv().is_err());
+    desk.close().await
+}

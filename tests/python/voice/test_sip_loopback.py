@@ -6,9 +6,10 @@ import asyncio
 import os
 import secrets
 import socket
-from contextlib import AsyncExitStack, ExitStack
+from contextlib import AsyncExitStack
 
 import pytest
+from call_ports import LOCAL, udp_ports
 from roomkit.video import VideoFrame
 from roomkit.voice import AudioChunk, VoiceSession
 from roomkit_providers.voice import (
@@ -19,35 +20,6 @@ from roomkit_providers.voice import (
     SIPVideoBackend,
     SIPVoiceBackend,
 )
-
-LOCAL = "127.0.0.1"
-
-
-def udp_ports(*sizes: int) -> list[int]:
-    """Find disjoint loopback ranges for SIP and adjacent RTP/RTCP sockets."""
-
-    def reserve(sockets: ExitStack, size: int) -> int:
-        for _ in range(64):
-            with ExitStack() as attempt:
-                sock = attempt.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
-                sock.bind((LOCAL, 0))
-                port = sock.getsockname()[1]
-                if port % 2 or port + size > 65536:
-                    continue
-                try:
-                    for offset in range(1, size):
-                        extra = attempt.enter_context(
-                            socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                        )
-                        extra.bind((LOCAL, port + offset))
-                except OSError:
-                    continue
-                sockets.enter_context(attempt.pop_all())
-                return port
-        raise RuntimeError("No free loopback port range")
-
-    with ExitStack() as sockets:
-        return [reserve(sockets, size) for size in sizes]
 
 
 def endpoints(password: str) -> tuple[SIPVoiceBackend, SIPVoiceBackend, int]:
@@ -101,16 +73,15 @@ async def exchange_media(
         ),
     ],
 )
+@pytest.mark.parametrize("backend", [SIPVoiceBackend, SIPVideoBackend])
 async def test_close_answers_registrar_challenge_before_stopping_udp(
-    bind: str, advertised: str | None
+    backend, bind: str, advertised: str | None
 ) -> None:
     sip = pytest.importorskip("aiosipua")
     loop = asyncio.get_running_loop()
     (port,) = udp_ports(1)
     public = advertised or LOCAL
-    phone = SIPVoiceBackend(
-        local_sip_addr=(bind, port), local_rtp_ip=bind, advertised_ip=advertised
-    )
+    phone = backend(local_sip_addr=(bind, port), local_rtp_ip=bind, advertised_ip=advertised)
 
     async def registrar(sock: socket.socket) -> None:
         for expires, challenge in (("300", False), ("0", True), ("0", False)):
@@ -148,11 +119,12 @@ async def test_close_answers_registrar_challenge_before_stopping_udp(
             await phone.close()
 
 
-async def test_advertised_address_applies_to_invite_headers_and_sdp() -> None:
+@pytest.mark.parametrize("backend", [SIPVoiceBackend, SIPVideoBackend])
+async def test_advertised_address_applies_to_invite_headers_and_sdp(backend) -> None:
     sip = pytest.importorskip("aiosipua")
     port, media = udp_ports(1, 2)
     public = "192.0.2.33"
-    phone = SIPVoiceBackend(
+    phone = backend(
         local_sip_addr=(LOCAL, port),
         local_rtp_ip=LOCAL,
         advertised_ip=public,
@@ -334,10 +306,11 @@ async def test_inbound_video_shares_the_sip_call() -> None:
 @pytest.mark.parametrize("codec", [PT_PCMU, PT_PCMA, PT_G722])
 @pytest.mark.parametrize("incoming", [False, True])
 @pytest.mark.parametrize("authenticated", [False, True])
-async def test_rust_phone(codec: int, incoming: bool, authenticated: bool) -> None:
+@pytest.mark.parametrize("backend", [SIPVoiceBackend, SIPVideoBackend])
+async def test_rust_phone(backend, codec: int, incoming: bool, authenticated: bool) -> None:
     from aiosipua import SipDigestAuth
 
-    if codec == PT_G722:
+    if backend is SIPVoiceBackend and codec == PT_G722:
         pytest.importorskip("G722")
     expected_rate = 16000 if codec == PT_G722 else 8000
     password = secrets.token_hex(16) if authenticated else None
@@ -346,7 +319,7 @@ async def test_rust_phone(codec: int, incoming: bool, authenticated: bool) -> No
     if password:
         env["ROOMKIT_TEST_SIP_PASSWORD"] = password
     sip, media = udp_ports(1, 2)
-    caller = SIPVoiceBackend(
+    caller = backend(
         local_sip_addr=(LOCAL, sip),
         local_rtp_ip=LOCAL,
         rtp_port_start=media,

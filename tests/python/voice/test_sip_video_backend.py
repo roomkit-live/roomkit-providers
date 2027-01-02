@@ -1,573 +1,318 @@
-"""Tests for SIPVideoBackend."""
+"""SIP admission, audio options and call-owned video on loopback."""
 
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field
-from unittest.mock import AsyncMock, MagicMock, patch
+import secrets
+import socket
+from contextlib import AsyncExitStack
+from copy import copy
+from typing import Any
 
 import pytest
-from roomkit.video.base import VideoChunk, VideoSession, VideoSessionState
-from roomkit.video.video_frame import VideoFrame
-from roomkit.voice.base import VoiceSession
+from call_ports import LOCAL, udp_ports
+from roomkit.voice import AudioChunk
+from roomkit_providers.voice import SIPVideoBackend
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+sip = pytest.importorskip("aiosipua")
 
 
-def _make_sdp_offer(*, has_video: bool = True) -> MagicMock:
-    """Build a mock SDP offer with audio and optionally video."""
-    audio_media = MagicMock(media="audio")
-    video_media = MagicMock(media="video") if has_video else None
-
-    offer = MagicMock()
-    offer.audio = audio_media
-    offer.video = video_media
-    offer.rtp_address = ("10.0.0.1", 20000)
-    offer.video_rtp_address = ("10.0.0.1", 20002) if has_video else None
-    offer.media = [audio_media] + ([video_media] if video_media else [])
-    return offer
+def phone(port: int, media: int, slots: int = 4, **kwargs: Any) -> SIPVideoBackend:
+    return SIPVideoBackend(
+        local_sip_addr=(LOCAL, port),
+        local_rtp_ip=LOCAL,
+        rtp_port_start=media,
+        rtp_port_end=media + slots,
+        **kwargs,
+    )
 
 
-def _mock_aiosipua() -> MagicMock:
-    """Build a mock aiosipua module with transport, UAS, UAC."""
-    mock = MagicMock()
-    mock.UdpSipTransport.return_value = MagicMock()
-    mock.SipUAS.return_value = MagicMock(start=AsyncMock())
-    mock.SipUAC.return_value = MagicMock()
-    return mock
+async def start(stack: AsyncExitStack, desk: SIPVideoBackend) -> None:
+    stack.push_async_callback(desk.close)
+    await desk.start()
 
 
-def _mock_rtp_bridge(av_offer) -> MagicMock:
-    """Build a mock rtp_bridge module with CallSession."""
-    mock = MagicMock()
-
-    # Audio CallSession
-    audio_cs = MagicMock()
-    audio_cs.sdp_answer = MagicMock()
-    audio_cs.sdp_answer.media = [MagicMock(media="audio")]
-    audio_cs.sdp_answer.version = 0
-    audio_cs.sdp_answer.origin = MagicMock(address="10.0.0.5")
-    audio_cs.sdp_answer.session_name = "-"
-    audio_cs.sdp_answer.connection = MagicMock(address="10.0.0.5")
-    audio_cs.sdp_answer.bandwidths = []
-    audio_cs.sdp_answer.timing = MagicMock()
-    audio_cs.sdp_answer.attributes = {}
-    audio_cs.codec_sample_rate = 8000
-    audio_cs.clock_rate = 8000
-    audio_cs.remote_addr = ("10.0.0.1", 20000)
-    audio_cs.start = AsyncMock()
-    audio_cs.close = AsyncMock()
-    mock.CallSession.return_value = audio_cs
-
-    return mock
+def udp(stack: AsyncExitStack, port: int) -> socket.socket:
+    sock = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+    sock.bind((LOCAL, port))
+    sock.setblocking(False)
+    return sock
 
 
-def _mock_video_bridge() -> MagicMock:
-    """Build a mock video_bridge module with VideoCallSession."""
-    mock = MagicMock()
-
-    video_cs = MagicMock()
-    video_media = MagicMock(media="video")
-    video_cs.sdp_answer = MagicMock()
-    video_cs.sdp_answer.video = video_media
-    video_cs.remote_addr = ("10.0.0.1", 20002)
-    video_cs.start = AsyncMock()
-    video_cs.close = AsyncMock()
-    mock.VideoCallSession.return_value = video_cs
-
-    return mock
+def invite(src: int, audio: int, video: int, host: str = LOCAL) -> bytes:
+    sdp = sip.build_sdp(host, audio, 0, "PCMU")
+    sdp.media.append(sip.build_video_sdp(host, video).video)
+    body = sip.serialize_sdp(sdp)
+    return (
+        "INVITE sip:desk@localhost SIP/2.0\r\n"
+        f"Via: SIP/2.0/UDP {LOCAL}:{src};branch=z9hG4bK{secrets.token_hex(8)};rport\r\n"
+        "From: <sip:caller@localhost>;tag=one\r\nTo: <sip:desk@localhost>\r\n"
+        f"Call-ID: {secrets.token_hex(10)}\r\nCSeq: 1 INVITE\r\n"
+        f"Max-Forwards: 70\r\nContact: <sip:caller@{LOCAL}:{src}>\r\n"
+        f"Content-Type: application/sdp\r\nContent-Length: {len(body)}\r\n\r\n{body}"
+    ).encode()
 
 
-@dataclass
-class _FakeCall:
-    """Minimal fake IncomingCall for testing."""
-
-    call_id: str = "test-call-1"
-    sdp_offer: MagicMock | None = None
-    caller: str = "sip:alice@example.com"
-    callee: str = "sip:bot@example.com"
-    room_id: str | None = "room-1"
-    session_id: str | None = "session-1"
-    x_headers: dict[str, str] = field(default_factory=dict)
-    source_addr: tuple[str, int] = ("10.0.0.1", 5060)
-    invite: MagicMock = field(default_factory=lambda: MagicMock(from_addr=None))
-    dialog: MagicMock = field(default_factory=MagicMock)
-
-    def ringing(self) -> None:
-        pass
-
-    def accept(self, sdp_answer: object) -> None:
-        self._accepted_sdp = sdp_answer
-
-    def reject(self, code: int, reason: str) -> None:
-        self._rejected = (code, reason)
+async def final(sock: socket.socket) -> Any:
+    while True:
+        packet = await asyncio.get_running_loop().sock_recv(sock, 8192)
+        response = sip.SipMessage.parse(packet)
+        if response.status_code >= 200:
+            return response
 
 
-@pytest.fixture
-def av_offer():
-    return _make_sdp_offer(has_video=True)
+def test_never_implicitly_relatch_media() -> None:
+    with pytest.raises(ValueError, match="symmetric_rtp.*trusted_media_ips"):
+        SIPVideoBackend(symmetric_rtp=True)
 
 
-@pytest.fixture
-def audio_only_offer():
-    return _make_sdp_offer(has_video=False)
+@pytest.mark.parametrize("kind", ["deny", "error", "challenge", "busy", "invalid"])
+async def test_refusal_never_publishes_either_leg(kind: str) -> None:
+    src, dst, a, v, media = udp_ports(1, 1, 2, 2, 4)
+    peer = phone(
+        dst, media, auth_users={"test": secrets.token_hex(12)} if kind == "challenge" else None
+    )
+    ready, tracks, filtered = [], [], []
+    peer.on_session_ready(ready.append)
+    peer.video.on_session_ready(tracks.append)
 
+    def check(call):
+        filtered.append(call)
+        if kind == "error":
+            raise RuntimeError("routing unavailable")
+        if kind == "deny":
+            return (486, "Busy Here")
+        if kind == "invalid":
+            return (200, "OK")
+        return None
 
-@pytest.fixture
-def mock_aiosipua():
-    return _mock_aiosipua()
-
-
-@pytest.fixture
-def mock_rtp_bridge(av_offer):
-    return _mock_rtp_bridge(av_offer)
-
-
-@pytest.fixture
-def mock_video_bridge():
-    return _mock_video_bridge()
-
-
-@pytest.fixture
-def backend(mock_aiosipua, mock_rtp_bridge, mock_video_bridge):
-    with (
-        patch("roomkit_providers.voice._sip.import_aiosipua", return_value=mock_aiosipua),
-        patch(
-            "roomkit_providers.voice._sip.import_rtp_bridge",
-            return_value=mock_rtp_bridge,
-        ),
-        patch(
-            "roomkit_providers.voice._sip_video._import_video_bridge",
-            return_value=mock_video_bridge,
-        ),
-    ):
-        from roomkit_providers.voice._sip_video import SIPVideoBackend
-
-        return SIPVideoBackend(
-            local_sip_addr=("127.0.0.1", 5060),
-            local_rtp_ip="10.0.0.5",
-            rtp_port_start=10000,
-            rtp_port_end=10100,
+    peer.set_invite_filter(check)
+    async with AsyncExitStack() as stack, asyncio.timeout(4):
+        sock = udp(stack, src)
+        if kind == "busy":
+            udp(stack, media)
+            udp(stack, media + 2)
+        await start(stack, peer)
+        sock.sendto(invite(src, a, v), (LOCAL, dst))
+        status = (await final(sock)).status_code
+        assert (
+            status
+            == {"error": 500, "invalid": 500, "deny": 486, "busy": 503, "challenge": 401}[kind]
         )
+        assert len(filtered) == (0 if kind == "challenge" else 1)
+        assert not ready and not tracks
 
 
-class TestCallSetup:
-    async def test_no_port_refuses_audio(self, backend, audio_only_offer):
-        backend._available_ports.clear()
-        call = _FakeCall(sdp_offer=audio_only_offer)
-        await backend._handle_invite(call)
-        assert call._rejected == (503, "Service Unavailable")
-        assert not backend._reserved_session_ids
+async def test_pending_filter_retransmission_cancel_and_other_caller() -> None:
+    src, other, dst, a, v, media = udp_ports(1, 1, 1, 2, 2, 4)
+    peer = phone(dst, media)
+    entered, release = asyncio.Event(), asyncio.Event()
+    seen, ready = [], []
 
-    async def test_not_enough_ports_keeps_the_last_port_for_audio(
-        self, backend, av_offer, audio_only_offer
-    ):
-        backend._available_ports = {10000}
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
+    async def check(call):
+        seen.append(call.source_addr)
+        if call.source_addr[1] == src:
+            entered.set()
+            await release.wait()
+            return None
+        return (403, "Forbidden")
 
-        assert call._rejected == (503, "Service Unavailable")
-        assert backend._available_ports == {10000}
-        assert not backend._allocated_ports
-        assert not backend._reserved_session_ids
+    peer.set_invite_filter(check)
+    peer.on_session_ready(ready.append)
+    async with AsyncExitStack() as stack, asyncio.timeout(4):
+        sock, second = udp(stack, src), udp(stack, other)
+        await start(stack, peer)
+        target = (LOCAL, dst)
+        wire = invite(src, a, v)
+        sock.sendto(wire, target)
+        await entered.wait()
+        trying = await asyncio.get_running_loop().sock_recv(sock, 8192)
+        assert sip.SipMessage.parse(trying).status_code == 100
+        sock.sendto(wire, target)
+        second.sendto(invite(other, a, v), target)
+        assert (await final(second)).status_code == 403
+        cancel = (
+            wire.split(b"Content-Type:")[0].replace(b"INVITE", b"CANCEL")
+            + b"Content-Length: 0\r\n\r\n"
+        )
+        sock.sendto(cancel, target)
+        assert (await final(sock)).status_code == 200
+        assert (await final(sock)).status_code == 487
+        release.set()
+        sock.sendto(wire, target)
+        assert (await final(sock)).status_code == 487
+        assert seen == [(LOCAL, src), (LOCAL, other)]
+        assert not ready
 
-        audio_call = _FakeCall(sdp_offer=audio_only_offer)
-        await backend._handle_invite(audio_call)
-        assert backend.get_session("session-1") is not None
-        await backend.close()
-        assert backend._available_ports == {10000}
 
-    async def test_video_uses_configured_audio_playout(self, backend, av_offer, mock_rtp_bridge):
-        backend._jitter_capacity = 64
-        backend._playout = True
-        await backend._handle_invite(_FakeCall(sdp_offer=av_offer))
-        options = mock_rtp_bridge.CallSession.call_args.kwargs
-        assert options["jitter_capacity"] == 64
-        assert options["playout"] is True
-        await backend.close()
+@pytest.mark.parametrize("lookup", ["resolver", "static"])
+async def test_digest_then_async_filter_audio_only_and_clocked_playout(lookup: str) -> None:
+    src, dst, a, b = udp_ports(1, 1, 2, 2)
+    password = secrets.token_hex(12)
+    caller = phone(src, a, 2)
+    desk = phone(
+        dst,
+        b,
+        2,
+        playout=True,
+        jitter_capacity=64,
+        jitter_prefetch=1,
+        auth_users={"caller": password} if lookup == "static" else None,
+    )
+    names, filtered, tracks, ended = [], [], [], []
+    incoming, pcm = asyncio.Queue(), asyncio.Queue()
+    traces = []
+    caller.set_trace_emitter(traces.append)
+    ended_at_caller = asyncio.Queue()
+    caller.on_client_disconnected(ended_at_caller.put_nowait)
 
-    @pytest.mark.parametrize("failure", ["audio", "video", "cancel"])
-    async def test_failed_media_start_releases_both_legs(
-        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer, failure
-    ):
-        audio = mock_rtp_bridge.CallSession.return_value
-        video = mock_video_bridge.VideoCallSession.return_value
-        backend._uac = MagicMock()
-        ready = MagicMock()
-        backend.on_session_ready(ready)
-        call = _FakeCall(sdp_offer=av_offer)
-        original_ports = backend._available_ports.copy()
-        if failure == "cancel":
-            video.start.side_effect = asyncio.CancelledError()
-            with pytest.raises(asyncio.CancelledError):
-                await backend._handle_invite(call)
+    def resolve(user):
+        names.append(user)
+        return password if lookup == "resolver" else None
+
+    async def check(call):
+        await asyncio.sleep(0)
+        filtered.append(call)
+
+    desk.set_auth_resolver(resolve)
+    desk.set_invite_filter(check)
+    desk.on_call(incoming.put_nowait)
+    desk.on_client_disconnected(ended.append)
+    desk.video.on_session_ready(tracks.append)
+    desk.on_audio_received(lambda session, frame: pcm.put_nowait((session, frame)))
+    async with AsyncExitStack() as stack, asyncio.timeout(6):
+        await start(stack, desk)
+        await start(stack, caller)
+        session = await caller.dial(
+            "sip:desk@localhost",
+            "sip:caller@localhost",
+            (LOCAL, dst),
+            auth=sip.SipDigestAuth("caller", password),
+            timeout=3,
+        )
+        other = await incoming.get()
+        assert names == ["caller"] and len(filtered) == 1
+        assert filtered[0].invite.get_header("Authorization") is None
+        assert not tracks and desk.video.get_session(other.id) is None
+        await caller.send_audio(session, b"\x00\x10" * 1600)
+        caller.end_of_response(session)
+        owner, frame = await pcm.get()
+        assert owner is other and frame.sample_rate == 8000 and any(frame.data)
+        await desk.disconnect(other, cause=16, text="Done")
+        assert ended == [other]
+        assert await ended_at_caller.get() is session
+        assert session.metadata["bye_reason"] == {"cause": 16, "text": "Done"}
+        assert [trace.summary for trace in traces] == ["INVITE", "200 OK", "BYE"]
+        assert traces[-1].direction == "inbound" and all(not t.raw for t in traces)
+    assert ended == [other]
+
+
+@pytest.mark.parametrize("video_enabled", [True, False])
+async def test_sdp_video_lifecycle_user_agent_duplicate_audio_and_reason(
+    video_enabled: bool,
+) -> None:
+    src, dst, a, v, media = udp_ports(1, 1, 2, 2, 4)
+    desk = phone(
+        dst,
+        media,
+        user_agent="RoomKitTest",
+        server_name="test call",
+        duplicate_tx=True,
+        cn=True,
+        cn_payload_type=105,
+        supported_video_codecs=["H264"] if video_enabled else ["VP9"],
+    )
+    ready, ended, tracks, gone = [], [], [], []
+    live = asyncio.Event()
+    desk.on_session_ready(lambda _: live.set())
+    desk.on_session_ready(ready.append)
+    desk.on_client_disconnected(ended.append)
+    desk.video.on_session_ready(tracks.append)
+    desk.video.on_client_disconnected(gone.append)
+    async with AsyncExitStack() as stack, asyncio.timeout(5):
+        sock, audio, video = udp(stack, src), udp(stack, a), udp(stack, v)
+        await start(stack, desk)
+        target = (LOCAL, dst)
+        wire = invite(src, a, v)
+        sock.sendto(wire, target)
+        answer = await final(sock)
+        assert answer.status_code == 200
+        assert answer.get_header("User-Agent") == "RoomKitTest"
+        assert "s=test call" in answer.text
+        assert ("m=video 0 " not in answer.text) == video_enabled
+        ack = wire.split(b"Content-Type:")[0].replace(b"INVITE", b"ACK")
+        sock.sendto(
+            ack.replace(b"<sip:desk@localhost>", answer.get_header("To").encode())
+            + b"Content-Length: 0\r\n\r\n",
+            target,
+        )
+        await live.wait()
+        (call,) = ready
+        assert call.metadata.get("has_video", False) == video_enabled
+        assert len(tracks) == int(video_enabled)
+        loop = asyncio.get_running_loop()
+        # A stale handle with the same ID must never write to this call.
+        desk.send_audio_sync(copy(call), AudioChunk(data=bytes(320)))
+        for n in (1, 2):
+            desk.send_audio_sync(call, AudioChunk(data=bytes((0, n)) * 160))
+        packets = [await loop.sock_recv(audio, 2048) for _ in range(4)]
+        assert packets[0] == packets[2] and packets[0] != packets[1]
+        assert packets[3][1] & 127 == 105
+        if video_enabled:
+            (track,) = tracks
+            assert track.id == call.id
+            await desk.video.send_video(track, b"\x65abc")
+            assert (await loop.sock_recv(video, 2048))[12:] == b"\x65abc"
+            await desk.video.disconnect(track)
         else:
-            media = audio if failure == "audio" else video
-            media.start.side_effect = OSError("cannot bind")
-            await backend._handle_invite(call)
-
-        ready.assert_not_called()
-        backend._uac.send_bye.assert_called_once_with(call.dialog, call.source_addr)
-        audio.close.assert_awaited_once()
-        video.close.assert_awaited_once()
-        assert not backend._allocated_ports
-        assert backend._available_ports == original_ports
-        assert not backend._reserved_session_ids
-        assert not backend._video_call_sessions
-        assert not backend._video_rtp_ports
-        assert not backend.list_sessions("room-1")
-
-    async def test_stopped_backend_does_not_publish_call(self, backend, av_offer):
-        backend._closing = True
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-        assert call._rejected == (503, "Service Unavailable")
-        assert not backend._allocated_ports
-
-
-class TestSIPVideoBackendInbound:
-    async def test_av_invite_creates_both_sessions(
-        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer
-    ):
-        """A/V INVITE creates CallSession + VideoCallSession."""
-        call = _FakeCall(sdp_offer=av_offer)
-
-        await backend._handle_invite(call)
-
-        # Audio session created
-        mock_rtp_bridge.CallSession.assert_called_once()
-        mock_rtp_bridge.CallSession.return_value.start.assert_awaited_once()
-
-        # Video session created
-        mock_video_bridge.VideoCallSession.assert_called_once()
-        mock_video_bridge.VideoCallSession.return_value.start.assert_awaited_once()
-
-    async def test_av_invite_stores_video_session(self, backend, av_offer):
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-
-        video_session = backend.video.get_session("session-1")
-        assert video_session is not None
-        assert video_session.state == VideoSessionState.ACTIVE
-
-    async def test_av_invite_fires_on_call(self, backend, av_offer):
-        called: list[VoiceSession] = []
-        backend.on_call(lambda s: called.append(s))
-
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-
-        assert len(called) == 1
-        assert called[0].metadata.get("has_video") is True
-
-    async def test_audio_only_invite_no_video(
-        self, backend, mock_rtp_bridge, mock_video_bridge, audio_only_offer
-    ):
-        """Audio-only INVITE delegates to parent (no VideoCallSession)."""
-        call = _FakeCall(sdp_offer=audio_only_offer)
-
-        await backend._handle_invite(call)
-
-        mock_rtp_bridge.CallSession.assert_called_once()
-        mock_video_bridge.VideoCallSession.assert_not_called()
-
-    async def test_video_negotiation_failure_falls_back(
-        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer
-    ):
-        """If video negotiation fails, call proceeds audio-only."""
-        mock_video_bridge.VideoCallSession.side_effect = Exception("no codec match")
-
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-
-        # Audio still works
-        mock_rtp_bridge.CallSession.return_value.start.assert_awaited_once()
-
-        # No video session
-        assert backend.video.get_session("session-1") is None
-
-
-class TestSIPVideoBackendInviteAuthorization:
-    """An ``m=video`` line must not buy a caller past the INVITE gate.
-
-    The A/V path is a separate dispatch branch from the audio-only one, so it
-    has to run the digest challenge and the invite filter itself.
-    """
-
-    async def test_av_invite_is_challenged_when_auth_configured(
-        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer
-    ):
-        backend._auth_users = {"alice": "pass123"}
-        backend._transport = MagicMock()
-        call = _FakeCall(sdp_offer=av_offer)
-        call.invite.get_header.return_value = None
-
-        await backend._handle_invite(call)
-
-        # Challenged, and nothing committed before the caller authenticates.
-        backend._transport.send_reply.assert_called_once()
-        mock_rtp_bridge.CallSession.assert_not_called()
-        mock_video_bridge.VideoCallSession.assert_not_called()
-        assert backend._allocated_ports == set()
-
-    async def test_av_invite_runs_invite_filter(
-        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer
-    ):
-        backend._invite_filter = lambda _call: (403, "Forbidden")
-        call = _FakeCall(sdp_offer=av_offer)
-
-        await backend._handle_invite(call)
-
-        assert call._rejected == (403, "Forbidden")
-        mock_rtp_bridge.CallSession.assert_not_called()
-        mock_video_bridge.VideoCallSession.assert_not_called()
-        assert backend._allocated_ports == set()
-
-    async def test_authenticated_av_invite_proceeds(
-        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer
-    ):
-        """The gate must not break the happy path once auth passes."""
-        backend._auth_users = {"alice": "pass123"}
-        backend._transport = MagicMock()
-        call = _FakeCall(sdp_offer=av_offer)
-        with patch.object(backend, "_validate_invite_auth", return_value=True):
-            await backend._handle_invite(call)
-
-        mock_rtp_bridge.CallSession.assert_called_once()
-        mock_video_bridge.VideoCallSession.assert_called_once()
-
-
-class TestSIPVideoBackendVideoCallbacks:
-    async def test_inbound_video_frame(self, backend, mock_rtp_bridge, mock_video_bridge, av_offer):
-        received: list[VideoFrame] = []
-        backend.video.on_video_received(lambda _s, f: received.append(f))
-
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-
-        # Simulate inbound video frame from VideoCallSession
-        video_cs = mock_video_bridge.VideoCallSession.return_value
-        on_frame = video_cs.on_frame
-        assert on_frame is not None
-
-        on_frame(b"\x65\x00\x01", 90000, True)
-
-        assert len(received) == 1
-        assert received[0].codec == "h264"
-        assert received[0].keyframe is True
-        assert received[0].sequence == 0
-
-    async def test_video_disconnect_callback(
-        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer
-    ):
-        disconnected: list[VideoSession] = []
-        backend.video.on_client_disconnected(lambda s: disconnected.append(s))
-
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-
-        session_id = "session-1"
-        backend._cleanup_session(session_id)
-
-        # Let the close task run
-        await asyncio.sleep(0)
-
-        assert len(disconnected) == 1
-        assert disconnected[0].state == VideoSessionState.ENDED
-
-
-class TestSIPVideoBackendSendVideo:
-    async def test_send_video_bytes(self, backend, mock_rtp_bridge, mock_video_bridge, av_offer):
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-
-        video_session = backend.video.get_session("session-1")
-        video_cs = mock_video_bridge.VideoCallSession.return_value
-
-        await backend.video.send_video(video_session, b"\x65\x00\x01")
-        video_cs.send_frame.assert_called_once_with([b"\x65\x00\x01"], 0)
-
-    async def test_send_video_no_session(self, backend):
-        dummy = VideoSession(id="nonexistent", room_id="r", participant_id="p", channel_id="c")
-        await backend.video.send_video(dummy, b"\x00")  # no error
-
-
-class TestSIPVideoBackendProperties:
-    def test_name(self, backend):
-        assert backend.name == "SIP-AV"
-
-    async def test_list_video_sessions(self, backend, av_offer):
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-
-        sessions = backend.video.list_sessions("room-1")
-        assert len(sessions) == 1
-
-    async def test_disconnect_closes_video(
-        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer
-    ):
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-
-        state = backend._session_states.get("session-1")
-        assert state is not None
-
-        await backend.disconnect(state.session)
-
-        # Video close runs as a fire-and-forget task via _cleanup_session —
-        # yield to the event loop so the task completes.
-        await asyncio.sleep(0)
-
-        video_cs = mock_video_bridge.VideoCallSession.return_value
-        video_cs.close.assert_awaited_once()
-
-
-class TestSIPVideoBackendVideoTap:
-    async def test_add_video_tap(self, backend, mock_rtp_bridge, mock_video_bridge, av_offer):
-        """Video taps receive frames alongside the primary callback."""
-        received_primary: list[VideoFrame] = []
-        received_tap: list[VideoFrame] = []
-        backend.video.on_video_received(lambda _s, f: received_primary.append(f))
-        backend.video.add_video_tap(lambda _s, f: received_tap.append(f))
-
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-
-        video_cs = mock_video_bridge.VideoCallSession.return_value
-        video_cs.on_frame(b"\x65\x00\x01", 90000, True)
-
-        assert len(received_primary) == 1
-        assert len(received_tap) == 1
-        assert received_tap[0].codec == "h264"
-
-    async def test_tap_works_without_primary_callback(
-        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer
-    ):
-        """Video taps fire even when no primary callback is set."""
-        received_tap: list[VideoFrame] = []
-        backend.video.add_video_tap(lambda _s, f: received_tap.append(f))
-
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-
-        video_cs = mock_video_bridge.VideoCallSession.return_value
-        video_cs.on_frame(b"\x65\x00\x01", 90000, True)
-
-        assert len(received_tap) == 1
-
-    async def test_multiple_taps(self, backend, mock_rtp_bridge, mock_video_bridge, av_offer):
-        """Multiple taps all receive frames."""
-        counts = [0, 0]
-
-        def make_tap(idx):
-            def tap(_s, _f):
-                counts[idx] += 1
-
-            return tap
-
-        backend.video.add_video_tap(make_tap(0))
-        backend.video.add_video_tap(make_tap(1))
-
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-
-        video_cs = mock_video_bridge.VideoCallSession.return_value
-        video_cs.on_frame(b"\x65\x00", 90000, True)
-        video_cs.on_frame(b"\x41\x00", 93600, False)
-
-        assert counts == [2, 2]
-
-
-class TestSIPVideoBackendReinvite:
-    async def test_reinvite_uses_combined_answer(
-        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer
-    ):
-        call = _FakeCall(sdp_offer=av_offer)
-        await backend._handle_invite(call)
-
-        # Simulate re-INVITE
-        reinvite_call = _FakeCall(
-            call_id="test-call-1",
-            sdp_offer=av_offer,
-        )
-        backend._handle_reinvite(reinvite_call)
-
-        # Should have accepted with some SDP (combined answer)
-        assert hasattr(reinvite_call, "_accepted_sdp")
-
-
-class TestSIPVideoBackendAnswerMirrorsTheOffer:
-    """RMK-353: the answer has one m-line per offered stream (RFC 3264 §6).
-
-    aiosipua answers audio with the offer's video line refused (port 0); the
-    backend appended the negotiated video after it, so a softphone got three
-    m-lines for a two-stream offer and saw its video refused.
-    """
-
-    async def test_the_negotiated_video_replaces_the_refused_stub(
-        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer
-    ):
-        audio_answer = mock_rtp_bridge.CallSession.return_value.sdp_answer
-        stub = MagicMock(media="video", port=0)
-        audio_answer.media = [MagicMock(media="audio"), stub]
-        call = _FakeCall(sdp_offer=av_offer)
-
-        await backend._handle_invite(call)
-
-        negotiated = mock_video_bridge.VideoCallSession.return_value.sdp_answer.video
-        media = call._accepted_sdp.media
-        assert [m.media for m in media] == ["audio", "video"]
-        assert media[1] is negotiated
-
-    async def test_an_answer_without_a_stub_gets_the_video_appended(
-        self, backend, mock_rtp_bridge, mock_video_bridge, av_offer
-    ):
-        call = _FakeCall(sdp_offer=av_offer)
-
-        await backend._handle_invite(call)
-
-        negotiated = mock_video_bridge.VideoCallSession.return_value.sdp_answer.video
-        assert [m.media for m in call._accepted_sdp.media] == ["audio", "video"]
-        assert call._accepted_sdp.media[1] is negotiated
-
-
-class TestSIPVideoBackendSendsWholeFrames:
-    """RMK-353: an Annex B frame, as a VideoChunk or a VideoFrame, is sent as one frame."""
-
-    @pytest.mark.parametrize("sync", [False, True], ids=["send_video", "send_video_sync"])
-    async def test_an_annex_b_frame_is_one_frame_of_several_nal_units(
-        self, backend, mock_video_bridge, av_offer, sync
-    ):
-        await backend._handle_invite(_FakeCall(sdp_offer=av_offer))
-        video_session = backend.video.get_session("session-1")
-        video_cs = mock_video_bridge.VideoCallSession.return_value
-        data = b"\x00\x00\x00\x01\x67\x42\x00\x00\x00\x01\x68\xce\x00\x00\x01\x65\x88"
-
-        async def frames():
-            yield VideoChunk(data=data, keyframe=True, timestamp_ms=0)
-
-        if sync:
-            frame = VideoFrame(data=data, keyframe=True, timestamp_ms=0)
-            backend.video.send_video_sync(video_session, frame)
-            await asyncio.sleep(0)
-        else:
-            await backend.video.send_video(video_session, frames())
-
-        video_cs.send_frame.assert_called_once_with(
-            [b"\x67\x42", b"\x68\xce", b"\x65\x88"], 0, True
-        )
-
-    async def test_a_frame_time_past_the_32_bit_clock_wraps(
-        self, backend, mock_video_bridge, av_offer
-    ):
-        await backend._handle_invite(_FakeCall(sdp_offer=av_offer))
-        video_session = backend.video.get_session("session-1")
-        video_cs = mock_video_bridge.VideoCallSession.return_value
-
-        late = VideoFrame(data=b"\x41\x9a", timestamp_ms=(2**32 + 900) / 90)
-        backend.video.send_video_sync(video_session, late)
-        await asyncio.sleep(0)
-
-        video_cs.send_frame.assert_called_once_with([b"\x41\x9a"], 900, False)
+            await desk.disconnect(call, cause=16, text="Done")
+        bye = sip.SipMessage.parse(await loop.sock_recv(sock, 4096))
+        assert bye.method == "BYE"
+        if not video_enabled:
+            assert "cause=16" in bye.get_header("Reason")
+    assert gone == tracks and ended == ready
+
+
+@pytest.mark.parametrize("allowed", [False, True])
+async def test_media_relay_requires_explicit_permission(allowed: bool) -> None:
+    src, dst, a, v, media = udp_ports(1, 1, 2, 2, 4)
+    relay = "127.0.0.2"
+    desk = phone(dst, media, trusted_media_ips=[relay] if allowed else None)
+    async with AsyncExitStack() as stack, asyncio.timeout(4):
+        sock = udp(stack, src)
+        await start(stack, desk)
+        sock.sendto(invite(src, a, v, relay), (LOCAL, dst))
+        assert (await final(sock)).status_code == (200 if allowed else 488)
+
+
+async def test_late_dial_result_cannot_reopen_a_call_after_bye() -> None:
+    src, dst, a, b = udp_ports(1, 1, 2, 2)
+    caller, desk = phone(src, a, 2), phone(dst, b, 2)
+    ready, ended = [], []
+    departed = asyncio.Event()
+    incoming = asyncio.Queue()
+    caller.on_call(ready.append)
+    caller.on_client_disconnected(ended.append)
+    caller.on_client_disconnected(lambda _: departed.set())
+    desk.on_call(incoming.put_nowait)
+    transport = caller._calls.transport
+
+    class DelayedResult:
+        def __getattr__(self, key):
+            return getattr(transport, key)
+
+        async def dial(self, options):
+            handle = await transport.dial(options)
+            await desk.disconnect(await incoming.get())
+            await departed.wait()
+            return handle
+
+    async with AsyncExitStack() as stack, asyncio.timeout(5):
+        await start(stack, desk)
+        await start(stack, caller)
+        # The SIP reader sees ready and BYE before the dial coroutine resumes.
+        caller._calls.transport = DelayedResult()
+        with pytest.raises(RuntimeError, match="ended"):
+            await caller.dial("sip:desk@localhost", "sip:caller@localhost", (LOCAL, dst))
+        assert len(ready) == 1 and ended == ready
+        assert caller.get_session(ready[0].id) is None
