@@ -30,7 +30,7 @@ livekit-token = "0.6.1"
 livekit-protocol = "0.11"
 prost = "0.14"
 hound = "3.5"
-ptts = { version = "=0.9.0", default-features = false }
+ptts = { version = "=0.10.2", default-features = false }
 # The participant-side WebRTC peer, its media types and the Opus PCM codec.
 webrtc = { version = "0.21.5", default-features = false, features = ["runtime-tokio", "crypto-ring"] }
 rtc = { version = "0.21.5", default-features = false, features = ["crypto-ring"] }
