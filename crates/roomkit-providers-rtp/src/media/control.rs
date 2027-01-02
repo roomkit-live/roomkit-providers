@@ -4,6 +4,7 @@ use aiortp::{
         Block, pack_sdes,
         report::{ReceiverInfo, Report, SenderInfo},
     },
+    sender::Sender,
     session::Source,
 };
 use std::net::UdpSocket;
@@ -11,7 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::time::Instant;
 use uuid::Uuid;
 
-pub(super) struct Reports {
+pub(crate) struct Reports {
     pub socket: Socket,
     pub next: Instant,
     interval: Duration,
@@ -33,7 +34,7 @@ fn ntp() -> u64 {
 }
 
 impl Reports {
-    pub(super) fn new(ssrc: u32, interval: Duration, socket: UdpSocket) -> std::io::Result<Self> {
+    pub(crate) fn new(ssrc: u32, interval: Duration, socket: UdpSocket) -> std::io::Result<Self> {
         Ok(Self {
             ssrc,
             socket: Socket::from_std(socket)?,
@@ -43,7 +44,7 @@ impl Reports {
         })
     }
 
-    pub(super) fn receive(&mut self, bytes: &[u8]) {
+    pub(crate) fn receive(&mut self, bytes: &[u8]) {
         let Ok(blocks) = Block::parse_compound(bytes) else {
             return;
         };
@@ -56,19 +57,21 @@ impl Reports {
         }
     }
 
-    pub(super) fn send(&mut self, transport: &Transport, source: &mut Source) {
+    pub(crate) fn send(&mut self, transport: &Transport, source: &mut Source) {
+        let guard = lock(&transport.output);
+        if let Some(output) = guard.as_ref() {
+            self.report(&output.sender, source, &output.sockets.control);
+        }
+    }
+
+    pub(crate) fn report(&mut self, sender: &Sender, source: &mut Source, control: &UdpSocket) {
         self.next = schedule(self.interval);
         let last = self
             .last
             .filter(|(id, _, _)| Some(*id) == source.ssrc)
             .map(|(_, ts, time)| (ts, time.elapsed()));
         let receiver = ReceiverInfo::sample(source, last);
-        let guard = lock(&transport.output);
-        let Some(output) = guard.as_ref() else {
-            return;
-        };
-        let sender =
-            (output.sender.packets_sent != 0).then(|| SenderInfo::snapshot(&output.sender, ntp()));
+        let sender = (sender.packets_sent != 0).then(|| SenderInfo::snapshot(sender, ntp()));
         if sender.is_none() && receiver.is_none() {
             return;
         }
@@ -79,7 +82,7 @@ impl Reports {
         };
         let result = compound(&report)
             .ok()
-            .and_then(|data| output.sockets.control.send(&data).ok());
+            .and_then(|data| control.send(&data).ok());
         if result.is_none() {
             tracing::debug!("RTP control report unavailable");
         }
@@ -98,7 +101,7 @@ fn compound(report: &Report) -> Result<Vec<u8>, &'static str> {
     Ok(data)
 }
 
-pub(super) fn bye(socket: &UdpSocket, ssrc: u32) {
+pub(crate) fn bye(socket: &UdpSocket, ssrc: u32) {
     let block = Block {
         kind: 203,
         count: 1,

@@ -119,6 +119,7 @@ impl Worker {
             inc.media.session,
             inc.media.transport,
             inc.media.receiver,
+            None,
             self.events.calls.snapshot(),
         )?;
         self.active.insert(

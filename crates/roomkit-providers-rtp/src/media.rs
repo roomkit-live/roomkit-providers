@@ -18,7 +18,7 @@ use tokio::net::UdpSocket as Socket;
 use uuid::Uuid;
 
 mod codec;
-mod control;
+pub(crate) mod control;
 use codec::{Decoder, Encoder};
 use control::Reports;
 

@@ -81,18 +81,50 @@ pub(super) struct Sockets {
 }
 
 impl Sockets {
+    pub(super) async fn open(
+        addr: &(String, u16),
+        remote: &(String, u16),
+        allocator: Option<PortAllocator>,
+    ) -> Result<Self, ChannelError> {
+        let local = lookup_host((addr.0.as_str(), addr.1))
+            .await?
+            .next()
+            .ok_or("cannot resolve local RTP address")?;
+        let peer = lookup_host((remote.0.as_str(), remote.1))
+            .await?
+            .find(|addr| addr.is_ipv4() == local.is_ipv4())
+            .ok_or("cannot resolve remote RTP address")?;
+        let sockets = if let Some(ports) = allocator {
+            ports.bind(local.ip())?
+        } else {
+            Sockets::bind(local)?
+        };
+        sockets.connect(peer)?;
+        Ok(sockets)
+    }
+
     fn bind(local: SocketAddr) -> io::Result<Self> {
-        let mut control = local;
-        if local.port() != 0 {
-            control.set_port(local.port().checked_add(1).ok_or_else(|| {
-                io::Error::new(io::ErrorKind::InvalidInput, "invalid local RTP port")
-            })?);
+        // A peer derives RTCP from the actual media port even if the
+        // caller let the OS select it. Keep both sockets bound throughout.
+        for _ in 0..64 {
+            let media = UdpSocket::bind(local)?;
+            let mut addr = media.local_addr()?;
+            let Some(next) = addr.port().checked_add(1) else {
+                if local.port() == 0 {
+                    continue;
+                }
+                return Err(io::ErrorKind::InvalidInput.into());
+            };
+            addr.set_port(next);
+            let control = match UdpSocket::bind(addr) {
+                Err(e) if local.port() == 0 && e.kind() == io::ErrorKind::AddrInUse => continue,
+                result => result?,
+            };
+            media.set_nonblocking(true)?;
+            control.set_nonblocking(true)?;
+            return Ok(Self { media, control });
         }
-        let media = UdpSocket::bind(local)?;
-        let control = UdpSocket::bind(control)?;
-        media.set_nonblocking(true)?;
-        control.set_nonblocking(true)?;
-        Ok(Self { media, control })
+        Err(io::ErrorKind::AddrInUse.into())
     }
 
     pub(super) fn connect(&self, remote: SocketAddr) -> io::Result<()> {
@@ -127,20 +159,7 @@ impl RtpVoiceBackendOptions {
         if matches!(remote.1, 0 | u16::MAX) {
             return Err("invalid remote RTP port".into());
         }
-        let local = lookup_host((self.local_addr.0.as_str(), self.local_addr.1))
-            .await?
-            .next()
-            .ok_or("cannot resolve local RTP address")?;
-        let peer = lookup_host((remote.0.as_str(), remote.1))
-            .await?
-            .find(|addr| addr.is_ipv4() == local.is_ipv4())
-            .ok_or("cannot resolve remote RTP address")?;
-        let sockets = if let Some(ports) = self.port_allocator {
-            ports.bind(local.ip())?
-        } else {
-            Sockets::bind(local)?
-        };
-        sockets.connect(peer)?;
+        let sockets = Sockets::open(&self.local_addr, &remote, self.port_allocator).await?;
         metadata.insert("remote_addr".into(), json!(remote));
         metadata.insert("payload_type".into(), json!(self.payload_type));
         metadata.insert("clock_rate".into(), json!(self.clock_rate));

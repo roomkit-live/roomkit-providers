@@ -6,6 +6,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ### SIP and RTP calls
 
+- Rust `RtpVideoBackend` adds H.264 to standalone audio calls. Ephemeral
+  RTP sockets now reserve the adjacent port for RTCP feedback.
 - Rust `SipRealtimeTransport` connects established calls to a realtime voice
   channel, reports the negotiated PCM rate and tracks interrupted playback.
 - Rust applications can use `RtpVoiceBackend` for standalone RTP audio with

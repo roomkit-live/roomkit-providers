@@ -191,7 +191,7 @@ The Rust Twilio and Buzz crates handle messaging.
 | [WebRTC calls](python.md#browser-calls), extra `fastrtc` | `voice.FastRTCVoiceBackend`, `voice.FastRTCVideoBackend`, `voice.FastRTCRealtimeTransport` | [`webrtc`](../crates/roomkit-providers-webrtc/README.md) |
 | [WebSocket audio](python.md#voice-transports), extra `websocket` | `voice.WebSocketRealtimeTransport` | [`websocket`](../crates/roomkit-providers-websocket/README.md) |
 | [SIP calls](python.md#check-a-sip-call-locally), extra `sip` | `voice.SIPVoiceBackend`, `voice.SIPVideoBackend`, `voice.SIPRealtimeTransport` | [Direct calls and PBX registration](../crates/roomkit-providers-rtp/README.md#sip-calls) with the `sip` feature. [Realtime audio](../crates/roomkit-providers-rtp/README.md#realtime-voice) in both languages. SIP video in Python only |
-| [Standalone RTP](python.md#voice-transports), extra `rtp` | `voice.RTPVoiceBackend`, `voice.RTPVideoBackend` | [`rtp`](../crates/roomkit-providers-rtp/README.md) for audio, video in Python only |
+| [Standalone RTP](python.md#voice-transports), extra `rtp` | `voice.RTPVoiceBackend`, `voice.RTPVideoBackend` | [`rtp`](../crates/roomkit-providers-rtp/README.md) for audio and [H.264 video](../crates/roomkit-providers-rtp/README.md#standalone-video) |
 | [Twilio Media Streams](python.md#voice-transports) | `voice.TwilioWebSocketBackend` | Python only |
 | [WebTransport](python.md#voice-transports), extra `webtransport` | `voice.WebTransportBackend` | Python only |
 | [Buzz huddles](python.md#voice-transports), extra `buzz` | `voice.BuzzHuddleBackend` | Python only |

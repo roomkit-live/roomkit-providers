@@ -1,16 +1,16 @@
-# RoomKit voice over RTP
+# RoomKit audio and video over RTP
 
-RTP carries the audio. You can use it without SIP. Choose the backend based
+RTP carries the media. You can use it without SIP. Choose the backend based
 on who sets up the call.
 
 | What your application knows | Backend | Cargo feature |
 | --- | --- | --- |
 | A gateway already supplied the destination IP, UDP port and codec | `RtpVoiceBackend` | None |
+| Your gateway supplies audio and H.264 destinations | `RtpVideoBackend` | None |
 | Your application needs to dial a number, accept a call or register with a PBX | `sip::SipVoiceBackend` | `sip` |
 
-Both use the same RTP engine. Only the optional SIP module depends on
-`aiosipua` and handles SIP Digest authentication. Neither backend encrypts
-the audio. Use a protected network for private calls.
+The backends share the same RTP engine. Only the optional SIP module depends on
+`aiosipua` and handles SIP Digest authentication. Audio and video are unencrypted. Use a protected network for private calls.
 
 ## Standalone RTP
 
@@ -59,6 +59,47 @@ payload type 101 and RTCP reports average five seconds apart by default.
 The standalone backend takes no credentials. It sends plain audio RTP and
 does not support SRTP or video. Treat the addresses and session metadata
 provided by the application as private.
+
+### Standalone video
+
+`RtpVideoBackend` adds an H.264 track to each audio call. The video
+destination can also come from `video_remote_addr` in session metadata.
+Both socket pairs must open before the call becomes visible. Disconnecting
+either side ends the entire call.
+
+```rust
+use roomkit::{video::AudioVideoBackend, voice::VoiceBackend};
+use roomkit_providers_rtp::{RtpVideoBackend, RtpVideoBackendOptions, RtpVoiceBackendOptions};
+
+# async fn run() -> Result<(), roomkit::ChannelError> {
+let backend = RtpVideoBackend::new(RtpVideoBackendOptions {
+    voice: RtpVoiceBackendOptions {
+        local_addr: ("127.0.0.1".into(), 40200),
+        remote_addr: Some(("127.0.0.1".into(), 40400)),
+        ..Default::default()
+    },
+    video_local_addr: ("127.0.0.1".into(), 40202),
+    video_remote_addr: Some(("127.0.0.1".into(), 40402)),
+    ..Default::default()
+});
+let video = backend.video();
+video.on_video_received(std::sync::Arc::new(|track, frame| {
+    println!("{} received {} bytes", track.id, frame.data.len());
+}));
+let call = backend.connect(
+    &"room".try_into()?, &"caller".try_into()?, &"av".try_into()?, None,
+).await?;
+let track = video.for_call(&call)?.ok_or("missing video")?;
+video.disconnect(&track).await?;
+# Ok(())
+# }
+```
+
+Payload type 96 and a 90 kHz clock are the defaults. The video output
+accepts a raw NAL unit or one Annex B access unit per chunk. Only its last
+packet carries the marker bit. Incoming frames contain individual NAL units
+without start codes. Use separate port allocators for concurrent calls or
+let the OS choose the ports. The track metadata includes `video_local_addr`.
 
 ## SIP calls
 

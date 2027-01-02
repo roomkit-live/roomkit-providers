@@ -1,4 +1,4 @@
-//! RoomKit voice sessions over UDP with RTP media and RTCP reports.
+//! RoomKit audio and video calls over UDP with RTP media and RTCP reports.
 #![doc = include_str!("../README.md")]
 mod callbacks;
 mod media;
@@ -6,6 +6,8 @@ mod playback;
 #[cfg(feature = "sip")]
 pub mod sip;
 mod transport;
+mod video;
+pub use video::{RtpVideoBackend, RtpVideoBackendOptions};
 
 use callbacks::Subscribers;
 use media::Transport;
@@ -45,11 +47,12 @@ struct Call {
     session: Arc<VoiceSession>,
     transport: Arc<Transport>,
     playback: playback::Playback,
+    video: Option<video::Track>,
     receiver: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl Call {
-    fn stop(&self) -> Option<JoinHandle<()>> {
+    fn stop(&self) -> [Option<JoinHandle<()>>; 2] {
         self.playback.close();
         self.transport.close();
         let receiver = lock(&self.receiver).take();
@@ -59,14 +62,14 @@ impl Call {
             task.abort();
         }
         drop(self.session.set_state(VoiceSessionState::Ended));
-        receiver
+        [receiver, self.video.as_ref().and_then(video::Track::stop)]
     }
 
     async fn disconnect(&self) {
-        if let Some(task) = self.stop()
-            && Some(task.id()) != tokio::task::try_id()
-        {
-            drop(task.await);
+        for task in self.stop().into_iter().flatten() {
+            if Some(task.id()) != tokio::task::try_id() {
+                drop(task.await);
+            }
         }
     }
 }
@@ -81,6 +84,7 @@ impl Drop for Call {
 #[derive(Default)]
 pub struct RtpVoiceBackend {
     options: RtpVoiceBackendOptions,
+    video: std::sync::OnceLock<video::Support>,
     calls: Mutex<BTreeMap<String, Arc<Call>>>,
     events: Arc<Events>,
 }
@@ -117,6 +121,10 @@ impl RtpVoiceBackend {
         channel_id: &ChannelId,
         mut metadata: Metadata,
     ) -> Result<Arc<VoiceSession>, ChannelError> {
+        let video = match self.video.get() {
+            Some(support) => Some(support.direct(&mut metadata).await?),
+            None => None,
+        };
         let (transport, receiver) = self.options.open(&mut metadata).await?;
         let session = Arc::new(VoiceSession::new(
             Uuid::new_v4().to_string(),
@@ -129,7 +137,7 @@ impl RtpVoiceBackend {
                 ..VoiceSessionOptions::default()
             },
         ));
-        self.install(session, transport, receiver, Vec::new())
+        self.install(session, transport, receiver, video, Vec::new())
     }
 
     fn install(
@@ -137,9 +145,19 @@ impl RtpVoiceBackend {
         session: Arc<VoiceSession>,
         transport: Arc<Transport>,
         receiver: media::Receiver,
+        pending: Option<video::Pending>,
         on_call: Vec<Ready>,
     ) -> Result<Arc<VoiceSession>, ChannelError> {
+        let video = pending
+            .map(|pending| {
+                self.video
+                    .get()
+                    .ok_or("video is disabled")?
+                    .attach(&session, pending)
+            })
+            .transpose()?;
         let call = Arc::new(Call {
+            video,
             session: Arc::clone(&session),
             transport,
             playback: playback::Playback::default(),
@@ -168,6 +186,9 @@ impl RtpVoiceBackend {
         for ready in self.events.ready.snapshot() {
             ready(Arc::clone(&session));
         }
+        if let Some(video) = &call.video {
+            video.ready();
+        }
         let _ = activate.send(());
         Ok(session)
     }
@@ -175,7 +196,11 @@ impl RtpVoiceBackend {
 
 impl VoiceBackend for RtpVoiceBackend {
     fn name(&self) -> &'static str {
-        "RTP"
+        if self.video.get().is_some() {
+            "RTP-AV"
+        } else {
+            "RTP"
+        }
     }
     fn capabilities(&self) -> VoiceCapability {
         VoiceCapability::INTERRUPTION | VoiceCapability::DTMF_SIGNALING

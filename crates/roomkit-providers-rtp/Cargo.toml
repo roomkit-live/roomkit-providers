@@ -1,6 +1,6 @@
 [package]
 name = "roomkit-providers-rtp"
-description = "RoomKit voice transport over RTP and RTCP"
+description = "RoomKit audio and video transport over RTP and RTCP"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

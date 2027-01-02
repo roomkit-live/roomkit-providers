@@ -155,6 +155,7 @@ impl Worker {
                     media.session,
                     media.transport,
                     media.receiver,
+                    None,
                     self.events.calls.snapshot(),
                 )
             });
