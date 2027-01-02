@@ -410,3 +410,50 @@ async def test_rust_phone(codec: int, incoming: bool, authenticated: bool) -> No
             if process.returncode is None:
                 process.kill()
                 await process.wait()
+
+
+@pytest.mark.skipif(
+    "ROOMKIT_SIP_PEER" not in os.environ, reason="run via the Rust python_interop test"
+)
+@pytest.mark.parametrize("signaling", [False, True])
+async def test_rust_video(signaling: bool) -> None:
+    """Send and receive a fragmented H.264 picture on a direct or negotiated stream."""
+    sip = pytest.importorskip("aiosipua")
+    rtp = pytest.importorskip("aiortp")
+    src, audio, video = udp_ports(1, 2, 2)
+    async with asyncio.timeout(8), AsyncExitStack() as stack:
+        process = await asyncio.create_subprocess_exec(
+            os.environ["ROOMKIT_SIP_PEER"],
+            "video",
+            *([] if signaling else [str(video)]),
+            stdout=asyncio.subprocess.PIPE,
+        )
+        try:
+            assert process.stdout is not None
+            port = int(await process.stdout.readline())
+            remote = (LOCAL, port)
+            if signaling:
+                transport = sip.UdpSipTransport(local_addr=(LOCAL, src))
+                caller = sip.SipUAC(transport)
+                phone = sip.SipUAS(transport, uac=caller)
+                await phone.start()
+                stack.push_async_callback(phone.stop)
+                offer = sip.build_sdp(LOCAL, audio, PT_PCMU, "PCMU")
+                offer.media.append(sip.build_video_sdp(LOCAL, video).video)
+                call = caller.send_invite(f"sip:caller@{LOCAL}", f"sip:peer@{LOCAL}", remote, offer)
+                await call.wait_answered(timeout=3)
+                remote = call.sdp_answer.video_rtp_address
+            sender = await rtp.VideoRTPSession.create((LOCAL, video), remote)
+            stack.push_async_callback(sender.close)
+            received: asyncio.Queue[tuple[bytes, int, bool]] = asyncio.Queue()
+            sender.on_frame = lambda data, ts, key: received.put_nowait((data, ts, key))
+            nal = b"\x65" + b"\x27" * 3600
+            sender.send_frame([nal], timestamp=9000, keyframe=True)
+            assert await received.get() == (nal, 9000, True)
+            if signaling:
+                call.hangup(caller)
+            assert await process.wait() == 0
+        finally:
+            if process.returncode is None:
+                process.kill()
+                await process.wait()

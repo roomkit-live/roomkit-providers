@@ -72,6 +72,17 @@ impl Wire {
         ))
     }
 
+    #[cfg(feature = "sip")]
+    pub(super) fn retarget(&self, peer: std::net::SocketAddr) -> Result<(), ChannelError> {
+        let guard = lock(&self.io);
+        guard
+            .as_ref()
+            .ok_or("video call ended")?
+            .sockets
+            .retarget(peer)?;
+        Ok(())
+    }
+
     pub(super) fn close(&self) {
         if let Some(media) = lock(&self.io).take() {
             control::bye(&media.sockets.control, media.sender.ssrc);

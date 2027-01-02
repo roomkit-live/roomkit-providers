@@ -88,7 +88,7 @@ impl Worker {
             .ok_or("missing media session")?;
         let accepted = msg.body.is_empty()
             || msg.sdp().ok().flatten().is_some_and(|sdp| {
-                media::update(&self.endpoint.options, peer, &sdp, &call.transport).is_ok()
+                media::update(&self.endpoint.options, peer, &sdp, &call).is_ok()
             });
         let reply = if accepted {
             active.answer_refresh(&self.endpoint, &msg, &call.transport)?
@@ -134,7 +134,7 @@ impl Worker {
                 .rtp
                 .call(&active.session)
                 .ok_or("missing media session")?;
-            media::update(&self.endpoint.options, peer, &answer, &call.transport)?;
+            media::update(&self.endpoint.options, peer, &answer, &call)?;
         }
         Ok(())
     }

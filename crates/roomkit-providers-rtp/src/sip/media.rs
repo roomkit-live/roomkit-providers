@@ -70,6 +70,7 @@ pub(super) struct Media {
     pub session: Arc<VoiceSession>,
     pub transport: Arc<Transport>,
     pub receiver: Receiver,
+    pub video: Option<crate::video::Pending>,
 }
 
 impl Media {
@@ -78,6 +79,7 @@ impl Media {
         call: &IncomingCall,
         peer: SocketAddr,
         sockets: Sockets,
+        video: Option<super::video::Reservation>,
     ) -> Result<(Self, SdpMessage), ChannelError> {
         let offer = call.offer.as_ref().ok_or("no SDP offer")?;
         let mut audio = Audio::new(sockets.media.local_addr()?.port().into());
@@ -89,13 +91,20 @@ impl Media {
             .collect();
         let dtmf = telephone(offer);
         audio.dtmf = i64::from(dtmf.unwrap_or(0));
-        let agreed = local(options, &sockets)?.negotiate(offer, Some(&audio), None)?;
+        let agreed = local(options, &sockets)?.negotiate(
+            offer,
+            Some(&audio),
+            video.as_ref().map(|v| &v.settings),
+        )?;
         let pt = u8::try_from(agreed.audio.ok_or("missing audio offer")?)?;
         let session = incoming_session(call, pt)?;
-        Ok((
-            Self::open(options, session, sockets, offer, peer, pt, dtmf)?,
-            agreed.answer,
-        ))
+        let mut media = Self::open(options, session, sockets, offer, peer, pt, dtmf)?;
+        if let Some(video) = video {
+            media.video = video.finish(options, peer, offer, agreed.video, &call.dialog.call_id)?;
+            crate::lock(&media.session.metadata)
+                .insert("has_video".into(), json!(media.video.is_some()));
+        }
+        Ok((media, agreed.answer))
     }
 
     pub(super) fn outgoing(
@@ -148,6 +157,7 @@ impl Media {
             session,
             transport,
             receiver,
+            video: None,
         })
     }
 }
@@ -218,13 +228,13 @@ fn incoming_session(call: &IncomingCall, pt: u8) -> Result<Arc<VoiceSession>, Ch
     )))
 }
 
-fn destination(
+pub(super) fn peer_address(
     options: &SipVoiceBackendOptions,
     peer: SocketAddr,
     sdp: &SdpMessage,
-    pt: u8,
+    kind: &str,
 ) -> Result<SocketAddr, ChannelError> {
-    let (host, port) = sdp.rtp_address("audio").ok_or("missing media address")?;
+    let (host, port) = sdp.rtp_address(kind).ok_or("missing media address")?;
     let ip = host.parse::<IpAddr>()?;
     let port = u16::try_from(port)?;
     // A valid SIP credential does not authorize redirection to arbitrary third parties.
@@ -235,6 +245,15 @@ fn destination(
     if (ip != peer.ip() && !relay) || matches!(port, 0 | u16::MAX) {
         return Err("invalid SIP media destination".into());
     }
+    Ok(SocketAddr::new(ip, port))
+}
+
+fn destination(
+    options: &SipVoiceBackendOptions,
+    peer: SocketAddr,
+    sdp: &SdpMessage,
+    pt: u8,
+) -> Result<SocketAddr, ChannelError> {
     let audio = sdp.media("audio").ok_or("missing audio stream")?;
     let expected = codec(pt)?;
     if !audio.proto.eq_ignore_ascii_case("RTP/AVP")
@@ -249,7 +268,7 @@ fn destination(
     {
         return Err("invalid SIP audio mapping".into());
     }
-    Ok(SocketAddr::new(ip, port))
+    peer_address(options, peer, sdp, "audio")
 }
 
 /// The original outbound offer may list telephone events the peer declined.
@@ -277,16 +296,34 @@ pub(super) fn update(
     options: &SipVoiceBackendOptions,
     peer: SocketAddr,
     sdp: &SdpMessage,
-    transport: &Transport,
+    call: &crate::Call,
 ) -> Result<(), ChannelError> {
-    let (pt, dtmf) = transport.payloads();
+    // Validate both destinations before changing either connected socket.
+    let video = if let Some(track) = &call.video {
+        super::video::destination(options, peer, sdp, track)?.map(|addr| (track, addr))
+    } else {
+        None
+    };
+    let (pt, dtmf) = call.transport.payloads();
     let (host, port) = sdp.rtp_address("audio").ok_or("missing media address")?;
-    // A hold marker does not supply a new destination.
-    if port == 0 || host.parse::<IpAddr>()?.is_unspecified() {
-        return Ok(());
+    let previous = if port == 0 || host.parse::<IpAddr>()?.is_unspecified() {
+        None
+    } else {
+        if dtmf.is_some() && telephone(sdp) != dtmf {
+            return Err("cannot change the negotiated telephone-event mapping".into());
+        }
+        Some(
+            call.transport
+                .retarget(destination(options, peer, sdp, pt)?)?,
+        )
+    };
+    if let Some((track, addr)) = video
+        && let Err(error) = track.retarget(addr)
+    {
+        if let Some(previous) = previous {
+            call.transport.retarget(previous)?;
+        }
+        return Err(error);
     }
-    if dtmf.is_some() && telephone(sdp) != dtmf {
-        return Err("cannot change the negotiated telephone-event mapping".into());
-    }
-    transport.retarget(destination(options, peer, sdp, pt)?)
+    Ok(())
 }

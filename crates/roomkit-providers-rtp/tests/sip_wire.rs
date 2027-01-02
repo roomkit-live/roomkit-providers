@@ -21,6 +21,8 @@ use tokio::{net::UdpSocket, sync::mpsc, time::timeout};
 
 #[path = "sip_wire/dialog.rs"]
 mod dialog;
+#[path = "sip_wire/video.rs"]
+mod video;
 
 type Result<T = ()> = std::result::Result<T, ChannelError>;
 const LOCAL: Ipv4Addr = Ipv4Addr::LOCALHOST;

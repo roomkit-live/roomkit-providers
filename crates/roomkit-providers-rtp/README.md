@@ -8,9 +8,11 @@ on who sets up the call.
 | A gateway already supplied the destination IP, UDP port and codec | `RtpVoiceBackend` | None |
 | Your gateway supplies audio and H.264 destinations | `RtpVideoBackend` | None |
 | Your application needs to dial a number, accept a call or register with a PBX | `sip::SipVoiceBackend` | `sip` |
+| An incoming SIP call may carry audio and video | `sip::SipVideoBackend` | `sip` |
 
 The backends share the same RTP engine. Only the optional SIP module depends on
-`aiosipua` and handles SIP Digest authentication. Audio and video are unencrypted. Use a protected network for private calls.
+`aiosipua` and handles SIP Digest authentication. Audio and video are unencrypted.
+Use a protected network for private calls.
 
 ## Standalone RTP
 
@@ -42,8 +44,8 @@ backend.disconnect(&call).await?;
 Use `remote_addr` in session metadata as a JSON array such as
 `["127.0.0.1", 40002]` to override the default peer. Provide a local port
 for a single session or a `PortAllocator` for a range of even RTP ports.
-The adjacent port carries RTCP. With local port zero the OS chooses the
-two ports independently. The remote endpoint must send from its configured
+The adjacent port carries RTCP. With local port zero the OS selects an RTP
+port and the backend reserves the next port for RTCP. The remote endpoint must send from its configured
 ports. Use trusted signaling to choose that endpoint.
 
 RoomKit receives and sends signed mono PCM16 in little-endian order. The wire
@@ -56,8 +58,8 @@ Streaming playback
 joins partial samples and pads the last packet to 20 ms. Telephone events use
 payload type 101 and RTCP reports average five seconds apart by default.
 
-The standalone backend takes no credentials. It sends plain audio RTP and
-does not support SRTP or video. Treat the addresses and session metadata
+The standalone backends take no credentials. They use plain RTP and
+do not support SRTP. Treat the addresses and session metadata
 provided by the application as private.
 
 ### Standalone video
@@ -105,7 +107,55 @@ let the OS choose the ports. The track metadata includes `video_local_addr`.
 
 Enable the `sip` feature to set up calls over UDP. SIP establishes and ends
 the call. The SDP offer and answer describe the media addresses and codecs.
-Audio then travels over RTP. For video, use the Python SIP provider.
+Media then travels over RTP.
+
+### Receiving SIP video
+
+Use `SipVideoBackend` for incoming offers with optional video. Configure
+authentication, trusted peers and media relay addresses on `voice` as for
+the audio backend. Each accepted video call uses two RTP/RTCP pairs from
+the same port range. Leave at least four consecutive ports starting at an
+even port. A call that needs a second pair when none is available receives
+503. A peer offering only unsupported video codecs can still use audio.
+
+```rust
+# #[cfg(feature = "sip")]
+# async fn listen() -> Result<(), roomkit::ChannelError> {
+use roomkit::{video::AudioVideoBackend, voice::VoiceBackend};
+use roomkit_providers_rtp::sip::{SipVideoBackend, SipVideoBackendOptions, SipVoiceBackendOptions};
+use std::sync::Arc;
+
+let phone = SipVideoBackend::new(SipVideoBackendOptions {
+    voice: SipVoiceBackendOptions {
+        local_sip_addr: ([127, 0, 0, 1], 0).into(),
+        ..Default::default()
+    },
+    ..Default::default()
+});
+let tracks = phone.video();
+let unsubscribe = phone.on_call(Arc::new(move |call| {
+    if let Some(track) = tracks.get_session(&call.id) {
+        println!("Negotiated video codec {}", track.metadata["video_codec"]);
+    }
+}));
+let address = phone.start().await?;
+// Keep the listener alive while serving calls at this address.
+# let _ = address;
+unsubscribe();
+phone.close().await?;
+# Ok(())
+# }
+```
+
+H.264 is enabled by default. Add `"VP8"` or `"VP9"` to
+`supported_video_codecs` to receive complete encoded frames in those formats.
+The transport does no transcoding. The video track is available to
+`on_call` before the voice and video ready notifications. The two tracks
+retain the original SIP session ID when admitted to a room.
+
+An in-dialog INVITE can move the media to another approved address.
+Both destinations are validated before either changes. A rejected update
+leaves the call running. As in Python, `dial` originates audio calls.
 
 ### Direct call on one machine
 
@@ -302,7 +352,9 @@ this checkout's Python package, the SIP extra, pytest and pytest-asyncio.
 Follow the [Python setup for PCMA](../../guide/python.md#check-python-calls-against-rust)
 to get the A-law fix missing from the published `aiortp` 0.8.0 wheel.
 Install Python's optional `G722` package to include wideband calls. The test
-exchanges audio and keypad events in both directions without a PBX.
+exchanges audio and keypad events in both directions without a PBX. It
+also sends a fragmented H.264 picture from Python to Rust and back over
+standalone RTP and a SIP call.
 
 ```sh
 ROOMKIT_PYTHON=/path/to/python cargo test -p roomkit-providers-rtp --features sip --test python_interop

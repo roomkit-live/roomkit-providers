@@ -6,6 +6,9 @@ User-visible changes in the Python package and Rust workspace.
 
 ### SIP and RTP calls
 
+- Rust `SipVideoBackend` accepts incoming audio and video calls, negotiates
+  H.264 by default, and can also negotiate VP8 and VP9. A shared SIP
+  dialog controls both tracks.
 - Rust `RtpVideoBackend` adds H.264 to standalone audio calls. Ephemeral
   RTP sockets now reserve the adjacent port for RTCP feedback.
 - Rust `SipRealtimeTransport` connects established calls to a realtime voice

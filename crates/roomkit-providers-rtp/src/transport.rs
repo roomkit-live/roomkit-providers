@@ -127,6 +127,18 @@ impl Sockets {
         Err(io::ErrorKind::AddrInUse.into())
     }
 
+    #[cfg(feature = "sip")]
+    pub(super) fn retarget(&self, peer: SocketAddr) -> io::Result<SocketAddr> {
+        let previous = self.media.peer_addr()?;
+        if peer != previous
+            && let Err(error) = self.connect(peer)
+        {
+            self.connect(previous)?;
+            return Err(error);
+        }
+        Ok(previous)
+    }
+
     pub(super) fn connect(&self, remote: SocketAddr) -> io::Result<()> {
         self.media.connect(remote)?;
         let mut control = remote;

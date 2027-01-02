@@ -1,5 +1,7 @@
 //! The two socket pairs share one call lifetime, even when setup fails.
 mod backend;
+#[cfg(feature = "sip")]
+pub(crate) use backend::Combined;
 mod output;
 mod wire;
 pub use backend::{RtpVideoBackend, RtpVideoBackendOptions};
@@ -17,6 +19,8 @@ use wire::{Receiver, Wire};
 
 pub(crate) enum Config {
     Direct(RtpVideoBackendOptions),
+    #[cfg(feature = "sip")]
+    Sip(Vec<String>),
 }
 
 pub(crate) struct Support {
@@ -39,7 +43,11 @@ impl Support {
     }
 
     pub(crate) async fn direct(&self, metadata: &mut Metadata) -> Result<Pending, ChannelError> {
-        let Config::Direct(options) = &self.config;
+        let options = match &self.config {
+            Config::Direct(options) => options,
+            #[cfg(feature = "sip")]
+            Config::Sip(_) => return Err("SIP calls require signaling".into()),
+        };
         let remote: (String, u16) = match metadata.remove("video_remote_addr") {
             Some(v) if !v.is_null() => {
                 serde_json::from_value(v).map_err(|_| "video_remote_addr must be [host, port]")?
@@ -190,6 +198,16 @@ pub(crate) struct Track {
 }
 
 impl Track {
+    #[cfg(feature = "sip")]
+    pub(crate) fn format(&self) -> (u8, Codec) {
+        (self.link.wire.pt, self.link.wire.codec)
+    }
+
+    #[cfg(feature = "sip")]
+    pub(crate) fn retarget(&self, peer: std::net::SocketAddr) -> Result<(), ChannelError> {
+        self.link.wire.retarget(peer)
+    }
+
     pub(crate) fn ready(&self) {
         self.link.facet.ready(&self.link.session);
         if let Some(start) = lock(&self.activate).take() {

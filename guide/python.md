@@ -246,7 +246,9 @@ The eight G.711 cases cover calls in each direction with PCMU or PCMA, with
 and without Digest authentication. Install the optional Python codec with
 `python -m pip install G722` before running the command to include four more
 calls using G.722. Each call checks PCM rate, audio polarity, repeated
-keypad events and hangup.
+keypad events and hangup. Two further cases send a fragmented H.264
+picture from Python to Rust and compare the returned data, timestamp
+and keyframe flag over standalone RTP and SIP.
 
 ### Browser calls
 

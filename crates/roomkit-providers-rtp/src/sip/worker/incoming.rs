@@ -76,7 +76,17 @@ impl Worker {
                 .endpoint
                 .send(peer, &call.reject(503, "Service Unavailable")?);
         };
-        let Ok((media, sdp)) = Media::incoming(options, &call, peer, sockets) else {
+        let Ok(video) = super::super::video::Reservation::reserve(
+            options,
+            self.rtp.video.get(),
+            call.offer.as_ref(),
+            route.media_bind,
+        ) else {
+            return self
+                .endpoint
+                .send(peer, &call.reject(503, "Service Unavailable")?);
+        };
+        let Ok((media, sdp)) = Media::incoming(options, &call, peer, sockets, video) else {
             return self
                 .endpoint
                 .send(peer, &call.reject(488, "Not Acceptable Here")?);
@@ -119,7 +129,7 @@ impl Worker {
             inc.media.session,
             inc.media.transport,
             inc.media.receiver,
-            None,
+            inc.media.video,
             self.events.calls.snapshot(),
         )?;
         self.active.insert(

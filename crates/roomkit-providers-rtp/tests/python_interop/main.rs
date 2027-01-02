@@ -17,9 +17,14 @@ use std::{
 };
 use tokio::{sync::mpsc, time::timeout};
 
+mod video;
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), ChannelError> {
     if env::var_os("ROOMKIT_SIP_PEER").is_some() {
+        if env::args().nth(1).as_deref() == Some("video") {
+            return timeout(Duration::from_secs(6), video::run()).await?;
+        }
         return timeout(Duration::from_secs(6), check()).await?;
     }
     let Some(python) = env::var_os("ROOMKIT_PYTHON") else {
@@ -40,6 +45,7 @@ async fn main() -> Result<(), ChannelError> {
             "-p",
             "no:cacheprovider",
             "tests/python/voice/test_sip_loopback.py::test_rust_phone",
+            "tests/python/voice/test_sip_loopback.py::test_rust_video",
         ])
         .env("ROOMKIT_SIP_PEER", env::current_exe()?)
         .status()?;

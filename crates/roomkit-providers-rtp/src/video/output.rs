@@ -48,13 +48,14 @@ impl VideoBackend for Output {
                     loop {
                         tokio::select! {
                             biased;
-                            _=state.wait_for(|s| *s==super::VideoSessionState::Ended)=>return Ok(()),
-                            next=stream.next()=>{
-                                let Some(chunk)=next else {return Ok(())};
-                                let chunk=chunk?;
-                                link.wire.send(&chunk.data,chunk.timestamp_ms,chunk.keyframe)?;
+                            _ = state.wait_for(|s| *s == super::VideoSessionState::Ended) => return Ok(()),
+                            next = stream.next() => {
+                                let Some(chunk) = next else { return Ok(()) };
+                                let chunk = chunk?;
+                                link.wire.send(&chunk.data, chunk.timestamp_ms, chunk.keyframe)?;
                             }
                         }
+                        tokio::task::yield_now().await;
                     }
                 }
             }
@@ -66,7 +67,7 @@ impl VideoBackend for Output {
                 .wire
                 .send(&frame.data, frame.timestamp_ms, frame.keyframe)
         {
-            tracing::warn!(%error,"video relay failed");
+            tracing::warn!(%error, "video relay failed");
         }
     }
     fn request_keyframe(&self, session: &VideoSession) {

@@ -12,6 +12,8 @@ pub use registration::RegisterOptions;
 mod signaling;
 mod transfer;
 pub use transfer::TransferOptions;
+mod video;
+pub use video::{SipVideoBackend, SipVideoBackendOptions};
 mod worker;
 
 use super::{Digit, Ready, RtpVoiceBackend, Subscribers, Unsubscribe, lock};
@@ -161,7 +163,11 @@ impl SipVoiceBackend {
 
 impl VoiceBackend for SipVoiceBackend {
     fn name(&self) -> &'static str {
-        "SIP"
+        if self.rtp.video.get().is_some() {
+            "SIP-AV"
+        } else {
+            "SIP"
+        }
     }
     fn capabilities(&self) -> VoiceCapability {
         self.rtp.capabilities()

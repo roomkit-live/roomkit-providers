@@ -147,19 +147,15 @@ impl Transport {
     }
 
     #[cfg(feature = "sip")]
-    pub(super) fn retarget(&self, peer: std::net::SocketAddr) -> Result<(), ChannelError> {
+    pub(super) fn retarget(
+        &self,
+        peer: std::net::SocketAddr,
+    ) -> Result<std::net::SocketAddr, ChannelError> {
         // The receive handles are clones of the same connected UDP sockets.
         // Keep the bound ports, codec history and media clock across an update.
         let guard = lock(&self.output);
         let sockets = &guard.as_ref().ok_or("RTP session has ended")?.sockets;
-        let previous = sockets.media.peer_addr()?;
-        if peer != previous
-            && let Err(error) = sockets.connect(peer)
-        {
-            sockets.connect(previous)?;
-            return Err(error.into());
-        }
-        Ok(())
+        Ok(sockets.retarget(peer)?)
     }
 
     pub(super) fn close(&self) {
