@@ -166,7 +166,7 @@ least two even RTP ports for each such call and leave the adjacent ports
 available for RTCP. For a gateway that negotiates media elsewhere, use
 `RTPVoiceBackend` or `RTPVideoBackend` directly.
 
-Both combined backends use the Rust transport in the installed wheel.
+The four backends and realtime SIP playback use the Rust transport in the wheel.
 Keep the existing imports and constructors. No extra process is needed.
 Use the `sip` extra when a Python invite filter needs an `aiosipua.IncomingCall`.
 The hook receives a parsed request without authorization headers and no
@@ -208,12 +208,17 @@ session ID. Disconnecting either ends the call. The corresponding
 Protocol observers receive SIP call summaries without raw packets.
 A remote Q.850 Reason is available in `session.metadata["bye_reason"]`.
 
-The combined backends include G.722. For the Python voice-only backends,
-install the optional codec with `python -m pip install G722`.
+All four backends include G.722. The `rtp` extra remains available for
+existing installations. Use the `sip` extra for Python Digest credentials.
 Use `codec=9` when dialing with SIP. For standalone RTP, pass
 `payload_type=9` and keep `clock_rate=8000`. Provide 16 kHz mono PCM16
 in both cases. A 20 ms frame holds 320 samples and advances the RTP clock
 by 160 ticks. The standalone backend rejects any other clock for payload 9.
+
+The voice session metadata includes `packets_lost` for confirmed gaps
+and `concealed_frames` for synthesized replacements. The counters start at
+zero, are cumulative per call and remain available at disconnect. A sender
+pause alone does not imply a missing RTP sequence number.
 
 A SIP deployment can restrict which endpoints exchange signaling and where
 SDP can direct audio or video. For example, this phone accepts SIP from one
@@ -232,14 +237,12 @@ phone = SIPVoiceBackend(
 Use literal IP addresses. The peer list matches both the IP and UDP port,
 including for dialing and registration. An empty peer list blocks all SIP
 peers. Omitting the list leaves signaling unrestricted. With either list
-configured, SDP destinations must match the signaling IP or an additional
-relay IP. Use `trusted_media_ips=[]` to allow only the signaling IP.
-The voice-only Python backend retains its prior routing when both lists
-are absent. The **combined SIP backend always checks both media destinations**,
-including on an in-dialog INVITE. Even if both lists are absent, only the
-signaling peer's IP is accepted. List additional media relays explicitly in
-`trusted_media_ips`. `SIPVideoBackend(symmetric_rtp=True)` raises `ValueError`
-at construction because an incoming packet cannot authorize a new destination.
+configured, the same destination checks apply. **Both SIP backends check
+media destinations** on initial and in-dialog INVITEs. Even if both lists
+are absent, only the signaling peer's IP is accepted. List additional media
+relays explicitly in `trusted_media_ips`. Both SIP constructors raise
+`ValueError` for `symmetric_rtp=True` because an incoming packet cannot
+authorize a new destination.
 
 Configure `auth_users` or the
 authentication callback separately to challenge incoming SIP requests.
@@ -252,20 +255,14 @@ that address or remap ports. Forward the SIP port and the configured
 RTP/RTCP range if needed. Always await `phone.close()` so the phone can
 answer an authentication challenge when removing its registration.
 
-For the Python voice-only backend, use an explicit nonzero SIP port with the published `aiosipua` 0.7.1 wheel.
-When asked for a dynamic port, that build sends zero in Contact. To use
-`local_sip_addr=("127.0.0.1", 0)`, build the revision below with Rust
-in the environment where you installed the SIP extra.
-
-```sh
-python -m pip install --force-reinstall --no-deps 'aiosipua @ git+https://github.com/anganyAI/aiosipua@e5efbb9e7fd136d8c049edf6db5236fc3ab0fc94'
-```
+To request an ephemeral port, use `local_sip_addr=("127.0.0.1", 0)`.
+The native transport advertises the actual bound port.
 
 From a checkout with the matching Python package installed, run the loopback
 tests without a phone number, microphone, camera or external SIP service.
 
 ```sh
-python -m pip install 'roomkit-providers[sip]' pytest pytest-asyncio
+python -m pip install 'roomkit-providers[sip]>=0.34.0' aiortp pytest pytest-asyncio
 python -I -m pytest -q tests/python/voice/test_sip_loopback.py
 ```
 
@@ -277,22 +274,15 @@ The video test checks packet delivery. It does not decode images.
 
 ### Check Python calls against Rust
 
-The `aiortp` 0.8.0 wheel on PyPI reverses A-law sample polarity. A pair of
-Python phones using that wheel can reproduce the original audio because
-both ends reverse the sign. The PCMA check against Rust catches this.
-For PCMA, install the corrected source revision used in the Rust workspace.
-Its version number is unchanged, so force a reinstall in your test environment.
-This build requires Rust. PCMU works with the released wheel.
+The video tests use an independent Python `aiortp` peer. Only the test
+environment needs that package.
 
 ```sh
-python -m pip install --force-reinstall --no-deps 'aiortp @ git+https://github.com/anganyAI/aiortp@e1fbfcab24ac07a263bab38abc046b09d9561730'
 ROOMKIT_PYTHON="$(python -c 'import sys; print(sys.executable)')" cargo test --locked -p roomkit-providers-rtp --features sip --test python_interop
 ```
 
 The probe calls both Python backends in each direction with PCMU, PCMA
-and G.722, with and without Digest authentication. The combined backend
-includes G.722. Install the optional Python codec with
-`python -m pip install G722` for the four wideband voice-only cases.
+and G.722, with and without Digest authentication. Both backends include G.722.
 Each of the 24 audio calls checks PCM rate, audio polarity, repeated
 keypad events and hangup. Two further cases send a fragmented H.264
 picture from Python to Rust and compare the returned data, timestamp

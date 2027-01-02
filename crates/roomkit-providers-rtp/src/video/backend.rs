@@ -66,7 +66,7 @@ impl RtpVideoBackend {
         ports: (Option<u16>, Option<u16>),
     ) -> Result<Arc<VoiceSession>, ChannelError> {
         self.phone
-            .open(room, participant, channel, metadata, ports)
+            .connect_with_ports(room, participant, channel, metadata, ports)
             .await
     }
 

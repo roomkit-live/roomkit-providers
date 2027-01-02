@@ -7,21 +7,16 @@ from unittest.mock import AsyncMock
 
 import pytest
 from roomkit.channels.realtime_voice import RealtimeVoiceChannel
-from roomkit.voice.base import VoiceSession
 from roomkit.voice.realtime.mock import MockRealtimeProvider
 from roomkit_providers.voice._sip_transport import SIPRealtimeTransport
-from roomkit_providers.voice._sip_types import SIPSessionState
-from test_voice_session_lifecycle import sip  # noqa: F401
+from test_voice_session_lifecycle import phones  # noqa: F401
 
 
 @pytest.mark.parametrize("rate", [8000, 16000])
 @pytest.mark.parametrize("generation_ended", [False, True])
 @pytest.mark.parametrize("local_vad", [False, True])
-async def test_sip_barge_in_uses_paced_position(sip, rate, generation_ended, local_vad) -> None:  # noqa: F811
-    backend, media = sip
-    carrier = VoiceSession(id="sip", room_id="r", participant_id="p", channel_id="sip")
-    state = SIPSessionState(session=carrier, call_session=media, codec_rate=rate, clock_rate=8000)
-    backend._session_states[carrier.id] = state
+async def test_sip_barge_in_uses_paced_position(phones, rate, generation_ended, local_vad) -> None:  # noqa: F811
+    backend, carrier, peer, _ = phones
     provider = MockRealtimeProvider()
     truncated, sent = asyncio.Event(), asyncio.Event()
     provider.truncate_audio = AsyncMock(side_effect=lambda *a: truncated.set())
@@ -34,11 +29,13 @@ async def test_sip_barge_in_uses_paced_position(sip, rate, generation_ended, loc
         if frames >= 10:
             sent.set()
 
-    media.send_audio_pcm.side_effect = packet
+    assert backend.get_codec_rate(carrier.id) == rate
+    transport = SIPRealtimeTransport(backend)
+    transport.on_audio_played(packet)
     channel = RealtimeVoiceChannel(
         "rt",
         provider=provider,
-        transport=SIPRealtimeTransport(backend),
+        transport=transport,
         input_sample_rate=rate,
         output_sample_rate=rate,
     )
@@ -70,11 +67,8 @@ async def test_sip_barge_in_uses_paced_position(sip, rate, generation_ended, loc
         await backend.close()
 
 
-async def test_sip_drain_completes_partial_packet_and_ends_playback(sip) -> None:  # noqa: F811
-    backend, media = sip
-    carrier = VoiceSession(id="sip", room_id="r", participant_id="p", channel_id="sip")
-    state = SIPSessionState(session=carrier, call_session=media)
-    backend._session_states[carrier.id] = state
+async def test_sip_drain_completes_partial_packet_and_ends_playback(phones) -> None:  # noqa: F811
+    backend, carrier, peer, _ = phones
     provider = MockRealtimeProvider()
     provider.truncate_audio = AsyncMock()
     transport = SIPRealtimeTransport(backend)
@@ -93,10 +87,8 @@ async def test_sip_drain_completes_partial_packet_and_ends_playback(sip) -> None
         await provider.simulate_audio(active, b"\x01\x00" * 240)  # 30 ms -> two RTP packets
         await provider.simulate_response_end(active)
         await channel.wait_idle("r", timeout=1)
-        assert state.pacer is not None
-        await asyncio.wait_for(state.pacer.wait_for_response_done(), 1)
-        assert media.send_audio_pcm.call_count == 2
-        assert not state.send_buffer
+        assert await asyncio.wait_for(transport.wait_playback(active), 1)
+        assert len([f for _, f in played if f.data]) == 2
         assert not backend.is_playing(carrier)
         assert sum(f.metadata["played_bytes"] for _, f in played) == 480
         assert played[-1][1].metadata["playback_ended"]
@@ -110,11 +102,8 @@ async def test_sip_drain_completes_partial_packet_and_ends_playback(sip) -> None
         await backend.close()
 
 
-async def test_sip_idle_silence_does_not_create_assistant_playback(sip) -> None:  # noqa: F811
-    backend, _ = sip
-    carrier = VoiceSession(id="sip", room_id="r", participant_id="p", channel_id="sip")
-    state = SIPSessionState(session=carrier)
-    backend._session_states[carrier.id] = state
+async def test_sip_idle_silence_does_not_create_assistant_playback(phones) -> None:  # noqa: F811
+    backend, carrier, peer, _ = phones
     provider = MockRealtimeProvider()
     provider.truncate_audio = AsyncMock()
     channel = RealtimeVoiceChannel("rt", provider=provider, transport=SIPRealtimeTransport(backend))
@@ -170,14 +159,11 @@ async def test_pacer_old_drain_cannot_complete_a_new_response() -> None:
         await pacer.stop()
 
 
-async def test_sip_playback_feeds_aec_once_for_paced_and_bridged_audio(sip) -> None:  # noqa: F811
+async def test_sip_playback_feeds_aec_once_for_paced_and_bridged_audio(phones) -> None:  # noqa: F811
     from roomkit.voice.base import AudioChunk
     from roomkit.voice.pipeline import AudioPipelineConfig, MockAECProvider
 
-    backend, media = sip
-    carrier = VoiceSession(id="sip", room_id="r", participant_id="p", channel_id="sip")
-    state = SIPSessionState(session=carrier, call_session=media)
-    backend._session_states[carrier.id] = state
+    backend, carrier, peer, _ = phones
     provider, aec = MockRealtimeProvider(), MockAECProvider()
     channel = RealtimeVoiceChannel(
         "rt",
@@ -193,7 +179,7 @@ async def test_sip_playback_feeds_aec_once_for_paced_and_bridged_audio(sip) -> N
         await provider.simulate_audio(active, b"\x01\x00" * 320)
         await provider.simulate_response_end(active)
         await channel.wait_idle("r", timeout=1)
-        await asyncio.wait_for(state.pacer.wait_for_response_done(), 1)
+        assert await backend.wait_playback(carrier)
         assert sum(len(frame.data) for frame in aec.reference_frames) == 640
         backend.send_audio_sync(carrier, AudioChunk(data=b"\x02\x00" * 160, sample_rate=8000))
         assert sum(len(frame.data) for frame in aec.reference_frames) == 960
@@ -202,12 +188,13 @@ async def test_sip_playback_feeds_aec_once_for_paced_and_bridged_audio(sip) -> N
         await backend.close()
 
 
-async def test_sip_failed_final_packet_releases_drain_and_preserves_sender(sip) -> None:  # noqa: F811
-    backend, media = sip
-    carrier = VoiceSession(id="sip", room_id="r", participant_id="p", channel_id="sip")
-    state = SIPSessionState(session=carrier, call_session=media)
-    backend._session_states[carrier.id] = state
-    media.send_audio_pcm.side_effect = [None, ConnectionError("media failed"), None, None]
+async def test_sip_failed_final_packet_releases_drain_and_preserves_sender(phones) -> None:  # noqa: F811
+    backend, carrier, peer, _ = phones
+    from unittest.mock import Mock
+
+    state = backend._session_states[carrier.id]
+    media = state.call_session
+    media.send_pcm = Mock(side_effect=[None, ConnectionError("media failed"), None, None])
     try:
         await backend.send_audio(carrier, b"\x01\x00" * 240)
         backend.end_of_response(carrier)
@@ -217,7 +204,7 @@ async def test_sip_failed_final_packet_releases_drain_and_preserves_sender(sip) 
         await backend.send_audio(carrier, b"\x02\x00" * 320)
         backend.end_of_response(carrier)
         await asyncio.wait_for(state.pacer.wait_for_response_done(), 1)
-        assert media.send_audio_pcm.call_count == 4
+        assert media.send_pcm.call_count == 4
         assert not state.is_playing
     finally:
         await backend.close()

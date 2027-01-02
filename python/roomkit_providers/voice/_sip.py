@@ -1,37 +1,12 @@
-"""SIP voice backend using aiosipua + aiortp.
-
-This backend listens for incoming SIP calls (INVITE), negotiates codecs
-via SDP, creates RTP sessions for audio streaming, and handles the full
-call lifecycle (BYE, CANCEL).  Calls are routed to roomkit rooms using
-X-headers (X-Room-ID, X-Session-ID) set by the PBX/proxy.
-
-Requires the ``aiosipua[rtp]`` optional dependency::
-
-    pip install roomkit-providers[sip]
-
-Usage::
-
-    from roomkit_providers.voice import SIPVoiceBackend
-
-    backend = SIPVoiceBackend(
-        local_sip_addr=("0.0.0.0", 5060),
-        local_rtp_ip="10.0.0.5",
-        rtp_port_start=10000,
-    )
-    @backend.on_call
-    async def handle_call(session):
-        await kit.process_inbound(parse_voice_session(session, channel_id="voice"))
-
-    await backend.start()
-"""
+"""SIP voice calls on the native UDP listener."""
 
 from __future__ import annotations
 
 import asyncio
-import math
 from collections.abc import Callable
 from typing import Any
 
+from roomkit.models import ProtocolTrace
 from roomkit.voice import (
     AudioReceivedCallback,
     BargeInCallback,
@@ -44,7 +19,7 @@ from roomkit.voice import (
 from roomkit_providers.voice._sip_audio import SIPAudioMixin
 from roomkit_providers.voice._sip_auth import SIPAuthMixin
 from roomkit_providers.voice._sip_calling import SIPCallingMixin
-from roomkit_providers.voice._sip_policy import SipPolicy, restricted_udp
+from roomkit_providers.voice._sip_policy import SipPolicy
 from roomkit_providers.voice._sip_types import (
     PT_G722,
     PT_PCMA,
@@ -52,17 +27,15 @@ from roomkit_providers.voice._sip_types import (
     CallCallback,
     DTMFReceivedCallback,
     SIPSessionState,
-    import_aiosipua,
-    import_rtp_bridge,
     logger,
     wrap_async,
 )
 
+from ._call_media import Calls, Media
+from ._sip_types import parse_bye_reason
 from ._support import (
     AudioPlayedCallback,
     TransportDisconnectCallback,
-    cancel_and_wait,
-    log_task_exception,
     subscribe_callback,
 )
 
@@ -75,13 +48,7 @@ __all__ = [
 
 
 class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend):
-    """VoiceBackend that handles incoming SIP calls with full lifecycle.
-
-    Listens for SIP INVITE requests, negotiates codecs via SDP, creates
-    RTP sessions for audio streaming, and handles BYE/CANCEL for call
-    teardown.  Incoming calls are auto-accepted; an ``on_call`` callback
-    lets the application route the session to a room.
-
+    """SIP listener for incoming and outgoing audio calls.
     Args:
         local_sip_addr: ``(host, port)`` to bind the SIP listener.
         local_rtp_ip: IP address for RTP media binding.
@@ -92,8 +59,8 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         trusted_peers: Optional list of allowed SIP (IP, UDP port) pairs.
             An empty list blocks every peer. Digest checks still apply.
         trusted_media_ips: Extra IPs allowed in SDP besides the signaling peer.
-            Setting either list enables these media checks and requires
-            IP literals and symmetric_rtp=False. Omit both for legacy routing.
+            Both SIP backends check media destinations even when the lists
+            are omitted. Use IP literals.
         rtp_port_start: First RTP port to allocate.
         rtp_port_end: Last RTP port in the allocation range.
         supported_codecs: List of payload type numbers to accept
@@ -109,17 +76,17 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         skip_audio_gaps: When ``True`` (default), gaps in the RTP stream
             are skipped rather than stalling the jitter buffer.
         plc: When ``True`` (default), packets confirmed lost are replaced
-            with concealment PCM (native Opus PLC, or last-frame repetition
+            with concealment PCM (last-frame repetition
             fading to silence), keeping the inbound stream temporally
             continuous for the pipeline (recorder duration, AEC alignment).
             Effective only with ``skip_audio_gaps``.  The per-session
-            ``concealed_frames`` counter is exposed in the audio stats.
+            ``concealed_frames`` counter is exposed in session metadata.
         cn: When ``True``, outbound silence carries RFC 3389 comfort noise
-            instead of dead air (via aiortp).  Default ``False``.
+            instead of dead air.  Default ``False``.
         cn_payload_type: RTP payload type for comfort noise (default 13,
             the static CN assignment).
         playout: When ``True``, inbound audio is delivered on a steady
-            clock through aiortp's adaptive playout buffer — depth tracks
+            clock through the adaptive playout buffer — depth tracks
             the measured network jitter (EWMA), with deadline-based
             concealment.  The inbound defense for jittery links (WiFi
             callers, congested paths).  ``jitter_prefetch`` only applies
@@ -128,28 +95,10 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
             the most latency playout may add to absorb jitter (default 200).
         duplicate_tx: When ``True``, every outbound RTP datagram is sent
             twice — the duplicate rides the next frame's send, ~20 ms
-            later (via aiortp).  Receivers dedupe by sequence number, so
+            later.  Receivers dedupe by sequence number, so
             no negotiation is needed; bandwidth doubles.  The outbound
             defense for lossy links.  Default ``False``.
-        symmetric_rtp: When ``True``, follow the remote RTP address from the
-            packets that actually arrive (RFC 4961 latching, via aiortp)
-            instead of trusting the address in the SDP for the whole call.
-            Requires ``aiosipua>=0.7.1``.
-
-            Two things it buys.  It is the ordinary fix for a caller behind
-            NAT, whose advertised address is not the one its packets come
-            from.  And it limits media redirection: an offer pointing at a
-            third party stops being followed the moment the caller sends
-            anything of its own.
-
-            What it does **not** do is stop a caller that stays silent.
-            Latching only fires on an inbound packet, so an INVITE that
-            advertises someone else's address and then sends nothing keeps
-            the stream aimed there.  ``rtp_establishment_timeout`` is what
-            bounds that one, and authentication is what prevents it.
-
-            Default ``False``, matching aiortp and aiosipua, so enabling it
-            is a deliberate change to how media is addressed mid-call.
+        symmetric_rtp: Must be false. Use trusted_media_ips for known relays.
         rtp_inactivity_timeout: Seconds of RTP silence before forcing
             session disconnect (safety net for missed BYE).  Set to 0
             to disable.  Default 30.
@@ -165,7 +114,7 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
             no limit.  Default 0 — deployments behind a trusted PBX are
             already bounded by it; set this whenever the port is reachable
             more widely.
-        auth_users: Optional mapping of ``username → password`` for
+        auth_users: Optional snapshot of ``username → password`` for
             inbound digest authentication.  When set, incoming INVITEs
             without valid credentials are challenged with 401.  For
             multi-tenant or large credential stores prefer
@@ -202,10 +151,7 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
     """
 
     _sip_policy: SipPolicy | None = None
-
-    def _load_transport(self) -> None:
-        self._aiosipua = import_aiosipua()
-        self._rtp_bridge = import_rtp_bridge()
+    _supported_video_codecs: list[str] = []
 
     def __init__(
         self,
@@ -241,8 +187,10 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         pacer_prebuffer_ms: float = 80,
         pacer_jitter_headroom_ms: float = 60,
     ) -> None:
-        self._load_transport()
-
+        if symmetric_rtp:
+            raise ValueError(
+                "symmetric_rtp is unsupported. Set trusted_media_ips for known relays."
+            )
         if trusted_peers is not None or trusted_media_ips is not None:
             self._sip_policy = SipPolicy(
                 local_sip_addr, trusted_peers, trusted_media_ips, symmetric_rtp
@@ -265,7 +213,6 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         self._playout = playout
         self._playout_max_delay_ms = playout_max_delay_ms
         self._duplicate_tx = duplicate_tx
-        self._symmetric_rtp = symmetric_rtp
         self._rtp_inactivity_timeout = rtp_inactivity_timeout
         self._rtp_establishment_timeout = rtp_establishment_timeout
         self._max_sessions = max_sessions
@@ -275,48 +222,12 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         self._pacer_jitter_headroom_ms = pacer_jitter_headroom_ms
 
         # Inbound authentication
-        self._auth_users = auth_users
+        self._auth_users = dict(auth_users) if auth_users is not None else None
         self._auth_realm = auth_realm
-        self._auth_nonces: dict[str, float] = {}
-        # Optional callback-based credential lookup. Takes precedence over
-        # ``auth_users`` when set. Returning ``None`` allows a static lookup.
-        # Installed at runtime via ``set_auth_resolver``.
-        self._auth_resolver: Callable[[str], str | None] | None = None
-        # Optional pre-accept filter. Runs after auth challenge, before
-        # SDP / 200 OK. Returning a (status, reason) tuple rejects the
-        # INVITE with that 4xx; returning None accepts. Installed at
-        # runtime via ``set_invite_filter``.
-        self._invite_filter: Callable[..., Any] | None = None
-
-        # Outbound registration state
-        self._registration: Any = None
-        self._registration_task: asyncio.Task[None] | None = None
-        self._registered = False
-
-        # SIP components (created in start())
-        self._transport: Any = None
-        self._uas: Any = None
-        self._uac: Any = None
-
-        # Per-session state
+        self._auth_resolver = None
+        self._invite_filter = None
         self._session_states: dict[str, SIPSessionState] = {}
-        self._call_to_session: dict[str, str] = {}
-        # call_id -> expiry monotonic timestamp. Populated by
-        # _cleanup_session and consumed by _handle_bye to downgrade
-        # log-level for the carrier-retransmit / cross-BYE race that
-        # would otherwise produce noisy "BYE for unknown call_id"
-        # warnings. Bounded by an opportunistic eviction in cleanup.
-        self._recently_ended_call_ids: dict[str, float] = {}
-        self._pending_reinvite_calls: dict[str, Any] = {}
-        # Session ids claimed by an INVITE that is still being set up. The id
-        # comes from the caller's X-Session-ID, so two INVITEs can name the
-        # same one; this reserves it across the awaits in _handle_invite so
-        # the second is refused rather than silently overwriting the first.
-        self._reserved_session_ids: set[str] = set()
-        # Strong references to in-flight INVITE tasks; a bare create_task()
-        # result can be garbage-collected mid-flight.
         self._invite_tasks: set[asyncio.Task[None]] = set()
-        self._setup_tasks: set[asyncio.Task[Any]] = set()
         self._closing = False
         self._close_task: asyncio.Task[None] | None = None
 
@@ -330,17 +241,42 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         self._on_call_callback: CallCallback | None = None
         self._disconnect_callbacks: list[CallCallback] = []
 
-        # Background tasks
-        self._stats_task: asyncio.Task[None] | None = None
-
-        # Protocol trace emitter
         self._trace_emitter: Callable[..., Any] | None = None
-
-        # Port allocator
-        self._available_ports: set[int] = set(range(rtp_port_start, rtp_port_end, 2))
-        self._allocated_ports: set[int] = set()
-
-        self._transport_addr_resolved = False
+        options = {
+            key: getattr(self, "_" + key)
+            for key in (
+                "local_sip_addr",
+                "local_rtp_ip",
+                "advertised_ip",
+                "rtp_port_start",
+                "rtp_port_end",
+                "supported_codecs",
+                "dtmf_payload_type",
+                "max_sessions",
+                "rtp_establishment_timeout",
+                "rtp_inactivity_timeout",
+                "auth_realm",
+                "supported_video_codecs",
+                "user_agent",
+                "server_name",
+                "jitter_capacity",
+                "jitter_prefetch",
+                "skip_audio_gaps",
+                "plc",
+                "cn",
+                "cn_payload_type",
+                "playout",
+                "playout_max_delay_ms",
+                "duplicate_tx",
+            )
+        }
+        options.update(
+            auth_users=self._auth_users or {},
+            trusted_peers=trusted_peers,
+            trusted_media_ips=trusted_media_ips,
+        )
+        self._calls = Calls(self, "sip" if self._supported_video_codecs else "sip_voice", options)
+        self._stopping: set[asyncio.Task[None]] = set()
 
     @property
     def name(self) -> str:
@@ -350,181 +286,71 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
     def capabilities(self) -> VoiceCapability:
         return VoiceCapability.DTMF_SIGNALING | VoiceCapability.INTERRUPTION
 
-    # -------------------------------------------------------------------------
-    # Lifecycle
-    # -------------------------------------------------------------------------
-
-    def _spawn_invite_handler(self, call: Any) -> None:
-        """Run ``_handle_invite`` as a task, and never lose its failures.
-
-        aiosipua calls this synchronously from the transport, so the work has
-        to be handed to a task. Without a done-callback the task's exception —
-        an exhausted RTP port pool raises here — surfaced only as asyncio's
-        "Task exception was never retrieved" at garbage-collection time, with
-        no call_id and nothing in the SIP log, while the caller waited out its
-        own timer having received no final response.
-        """
-        if self._closing:
-            call.reject(503, "Service Unavailable")
-            return
-        task = asyncio.get_running_loop().create_task(
-            self._handle_invite(call), name=f"sip_invite:{call.call_id}"
-        )
-        self._invite_tasks.add(task)
-        task.add_done_callback(self._invite_tasks.discard)
-        task.add_done_callback(log_task_exception)
-
     async def start(self) -> None:
-        """Start the SIP listener and prepare for incoming calls."""
-        self._closing = False
-        self._close_task = None
-        transport_cls = self._aiosipua.UdpSipTransport
-        uas_cls = self._aiosipua.SipUAS
-        uac_cls = self._aiosipua.SipUAC
+        if self._closing:
+            raise RuntimeError("SIP backend closed")
+        self._local_sip_addr = await self._calls.transport.start()
+        self._calls.start()
 
-        if self._sip_policy is not None and self._sip_policy.peers is not None:
-            self._transport = restricted_udp(transport_cls, self._local_sip_addr, self._sip_policy)
-        else:
-            self._transport = transport_cls(local_addr=self._local_sip_addr)
-        self._uac = uac_cls(self._transport)
-        self._uas = uas_cls(self._transport, user_agent=self._user_agent, uac=self._uac)
-
-        self._uas.on_invite = self._spawn_invite_handler
-        self._uas.on_reinvite = self._dispatch_reinvite
-        self._uas.on_bye = self._handle_bye
-        if hasattr(self._uas, "on_transfer_progress"):
-            self._uas.on_transfer_progress = self._handle_transfer_progress
-        # aiosipua releases its own state when a 2xx goes unacknowledged; this
-        # is how we hear about it and release ours (RFC 3261 §13.3.1.4).
-        # Without it, answering and never ACKing leaks a session and its port.
-        self._uas.on_ack_timeout = self._handle_ack_timeout
-
-        await self._uas.start()
-        # Port zero is resolved only once the transport has bound its socket.
-        self._transport_addr_resolved = self._advertised_ip is not None
-        if self._advertised_ip is not None:
-            public = (self._advertised_ip, self._transport.local_addr[1])
-            self._uac.advertised_addr = public
-            self._uas.advertised_addr = public
-
-        self._stats_task = asyncio.get_running_loop().create_task(
-            self._audio_stats_loop(), name="sip_audio_stats"
-        )
-        logger.info(
-            "SIP backend listening on %s:%d",
-            self._transport.local_addr[0],
-            self._transport.local_addr[1],
-        )
-
-    def _handle_transfer_progress(self, call_id: str, code: int, _reason: str) -> None:
-        state = self._session_states.get(self._call_to_session.get(call_id, ""))
-        if state is not None and 200 <= code < 700:
-            result = state.transfer_result
-            if result is not None and not result.done():
-                result.set_result(code)
-
-    async def blind_transfer(
-        self,
-        session: VoiceSession,
-        target: str,
-        *,
-        timeout: float = 30.0,  # noqa: ASYNC109 - SIP transaction deadline
-    ) -> int | None:
-        """Send REFER on an established outbound call and wait for final NOTIFY.
-
-        Return the final SIP status the NOTIFY reports, or None when no final
-        NOTIFY arrived within *timeout* or the call ended first. A peer that
-        refuses the REFER itself (403, 405, 501, ...) also yields None, and only
-        once the full *timeout* has passed: the SIP stack does not report a
-        REFER's final response. None therefore means the outcome is unknown:
-        the peer may have refused the transfer, or carried it out and ended
-        the call before its final NOTIFY arrived. Only a 2xx status confirms
-        it.
-
-        The caller owns the original leg and should disconnect it on confirmed
-        success. Resolve and authorize the SIP URI before calling. One attempt
-        per dialog because the progress callback identifies only the dialog.
-        """
-        if (
-            not target.startswith(("sip:", "sips:"))
-            or not target.partition(":")[2].strip("@")
-            or not target.isascii()
-            or not target.isprintable()
-            or any(c.isspace() or c in "<>?" for c in target)
-            or not math.isfinite(timeout)
-            or timeout <= 0
-        ):
-            raise ValueError("Invalid transfer destination or timeout")
-        state = self._session_states.get(session.id)
-        if state is None or state.outgoing_call is None or self._closing:
-            raise RuntimeError("Transfer requires an active outbound call")
-        if not hasattr(self._uac, "send_refer") or not hasattr(self._uas, "on_transfer_progress"):
-            raise NotImplementedError("This SIP transport does not support REFER")
-        if state.transfer_result is not None:
-            raise RuntimeError("Transfer already requested")
-        call = state.outgoing_call
-        result: asyncio.Future[int | None] = asyncio.get_running_loop().create_future()
-        state.transfer_result = result
+    def _trace_call(self, session: VoiceSession, direction: str, summary: str) -> None:
+        if self._trace_emitter is None:
+            return
+        # Omit INVITE credentials and raw packets from protocol traces.
+        keys = ("call_id", "codec_sample_rate", "has_video", "bye_reason")
         try:
-            self._uac.send_refer(call.dialog, target, call.remote_addr)
-            async with asyncio.timeout(timeout):
-                return await result
-        except TimeoutError:
-            return None
-        finally:
-            if not result.done():
-                result.cancel()
+            self._trace_emitter(
+                ProtocolTrace(
+                    channel_id=session.channel_id,
+                    direction=direction,
+                    protocol="sip",
+                    summary=summary,
+                    session_id=session.id,
+                    room_id=session.room_id,
+                    metadata={k: session.metadata[k] for k in keys if k in session.metadata},
+                )
+            )
+        except Exception:
+            logger.warning("SIP trace callback failed")
+
+    def _attach_media(self, media: Media) -> None:
+        session = media.session
+        rate = session.metadata["codec_sample_rate"]
+        self._session_states[session.id] = SIPSessionState(
+            session=session, call_session=media, codec_rate=rate
+        )
+        outgoing = session.metadata.get("direction") == "outbound"
+        self._trace_call(session, "outbound" if outgoing else "inbound", "INVITE")
+        self._trace_call(session, "inbound" if outgoing else "outbound", "200 OK")
+
+    def _detach_media(self, session: VoiceSession) -> None:
+        header = session.metadata.pop("sip_bye_reason", None)
+        if header is not None:
+            if reason := parse_bye_reason(f"Reason: {header}"):
+                session.metadata["bye_reason"] = reason
+        self._trace_call(session, "inbound" if header is not None else "outbound", "BYE")
+        state = self._session_states.pop(session.id)
+        if state.playback_task is not None:
+            state.playback_task.cancel()
+        if state.pacer is not None:
+            state.pacer.interrupt()
+            task = asyncio.create_task(state.pacer.stop())
+            self._stopping.add(task)
+            task.add_done_callback(self._stopping.discard)
 
     async def close(self) -> None:
-        """Disconnect all sessions, unregister, and stop UAS/transport."""
         if self._close_task is None:
             self._closing = True
-            self._close_task = asyncio.create_task(self._close(), name="sip_close")
+            self._close_task = asyncio.create_task(self._stop_native())
         await asyncio.shield(self._close_task)
 
-    async def _close(self) -> None:
-        pending = self._invite_tasks | self._setup_tasks
-        for task in pending:
-            if not task.done() and not task.cancelling():
+    async def _stop_native(self) -> None:
+        try:
+            await self._calls.close()
+        finally:
+            tasks = tuple(self._invite_tasks)
+            for task in tasks:
                 task.cancel()
-        if pending:
-            await asyncio.gather(*pending, return_exceptions=True)
-        # Cancel registration renewal
-        await cancel_and_wait(self._registration_task)
-        self._registration_task = None
-
-        await self._unregister()
-
-        await cancel_and_wait(self._stats_task)
-        self._stats_task = None
-
-        errors: list[Exception] = []
-        for state in list(self._session_states.values()):
-            errors.extend(await self._shutdown_session(state))
-
-        if self._uas is not None:
-            try:
-                await self._uas.stop()
-            except Exception as exc:
-                errors.append(exc)
-        if errors:
-            raise ExceptionGroup("SIP backend shutdown failed", errors)
-        logger.info("SIP backend closed")
-
-    async def _shutdown_session(self, state: SIPSessionState) -> list[Exception]:
-        """Collect a session's failures so shutdown still releases every socket."""
-        errors: list[Exception] = []
-        try:
-            await self.disconnect(state.session)
-        except Exception as exc:
-            errors.append(exc)
-        if self._session_states.get(state.session.id) is not state:
-            return errors
-        try:
-            await self._close_session_media(state.session, state.call_session)
-        except Exception as exc:
-            errors.append(exc)
-        return errors
+            await asyncio.gather(*tasks, *self._stopping, return_exceptions=True)
 
     # -------------------------------------------------------------------------
     # Callbacks
@@ -599,3 +425,14 @@ class SIPVoiceBackend(SIPAuthMixin, SIPCallingMixin, SIPAudioMixin, VoiceBackend
         RTP inactivity timeout.
         """
         return subscribe_callback(self._disconnect_callbacks, wrap_async(callback))
+
+    async def blind_transfer(
+        self,
+        session: VoiceSession,
+        target: str,
+        *,
+        timeout: float = 30.0,  # noqa: ASYNC109
+    ) -> int | None:
+        if media := self._calls.find(session):
+            return await self._calls.transport.transfer(media.handle, target, timeout)
+        raise RuntimeError("Transfer requires an active outbound call")

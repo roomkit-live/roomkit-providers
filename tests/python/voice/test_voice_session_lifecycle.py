@@ -1,216 +1,126 @@
-"""Cancellation races across SIP call setup and realtime handshakes."""
+"""SIP attachment lifetime, including handle reuse and asynchronous cancellation."""
 
 from __future__ import annotations
 
 import asyncio
-import sys
-from types import SimpleNamespace
-from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from contextlib import AsyncExitStack
+from unittest.mock import Mock
 
 import pytest
-from roomkit.voice.base import AudioChunk, VoiceSession
-from roomkit_providers.voice._sip import SIPVoiceBackend
-from roomkit_providers.voice._sip_types import SIPSessionState
-from test_sip import (
-    _make_mock_aiosipua_module,
-    _make_mock_call_session,
-    _make_mock_incoming_call,
-    _make_mock_rtp_bridge_module,
-)
+from call_ports import LOCAL, udp_ports
+from roomkit.voice import AudioChunk, VoiceSession
+from roomkit_providers.voice import PT_G722, PT_PCMU, SIPRealtimeTransport, SIPVoiceBackend
+
+
+def desk(signal: int, media: int, **options) -> SIPVoiceBackend:
+    return SIPVoiceBackend(
+        local_sip_addr=(LOCAL, signal),
+        local_rtp_ip=LOCAL,
+        rtp_port_start=media,
+        rtp_port_end=media + 4,
+        **options,
+    )
 
 
 @pytest.fixture
-def sip() -> tuple[SIPVoiceBackend, MagicMock]:
-    media = _make_mock_call_session()
-    with (
-        patch(
-            "roomkit_providers.voice._sip.import_aiosipua",
-            return_value=_make_mock_aiosipua_module(),
-        ),
-        patch(
-            "roomkit_providers.voice._sip.import_rtp_bridge",
-            return_value=_make_mock_rtp_bridge_module(media),
-        ),
-    ):
-        backend = SIPVoiceBackend(local_rtp_ip="10.0.0.5", rtp_port_start=10000, rtp_port_end=10002)
-    return backend, media
+async def phones(request):
+    rate = getattr(request.node, "callspec", None)
+    codec = PT_G722 if rate and rate.params.get("rate") == 16000 else PT_PCMU
+    src, dst, tx, rx = udp_ports(1, 1, 4, 4)
+    phone = desk(src, tx)
+    peer = desk(dst, rx)
+    answered = asyncio.Queue()
+    peer.on_call(answered.put_nowait)
+    async with AsyncExitStack() as stack:
+        for endpoint in [phone, peer]:
+            stack.push_async_callback(endpoint.close)
+            await endpoint.start()
+        async with asyncio.timeout(3):
+            call = await phone.dial(
+                "sip:desk@localhost", "sip:caller@localhost", (LOCAL, dst), codec=codec
+            )
+            leg = await answered.get()
+        yield phone, call, peer, leg
 
 
-@pytest.mark.parametrize("stop", ["cancel", "close"])
-async def test_inbound_setup_rollback(sip: tuple[SIPVoiceBackend, MagicMock], stop: str) -> None:
-    backend, media = sip
+def session():
+    return VoiceSession(id="agent", room_id="room", participant_id="alice", channel_id="voice")
+
+
+async def test_realtime_accept_requires_original_live_call(phones):
+    phone, call, _, leg = phones
+    adapter = SIPRealtimeTransport(phone)
+    other = session()
+    other.id = call.id
+    try:
+        for wrong in [leg, other]:
+            with pytest.raises(ValueError, match="live SIP call"):
+                await adapter.accept(session(), wrong)
+        active = session()
+        await adapter.accept(active, call)
+        with pytest.raises(ValueError, match="already bound"):
+            await adapter.accept(session(), call)
+        await adapter.disconnect(active)
+        await adapter.accept(session(), call)
+        await adapter.disconnect(active)
+        assert phone.get_session(call.id) is call
+    finally:
+        await adapter.close()
+    with pytest.raises(RuntimeError, match="closed"):
+        await adapter.accept(session(), call)
+
+
+async def test_realtime_audio_isolated_and_hangup_delivered_once(phones):
+    phone, call, peer, leg = phones
+    first, second = SIPRealtimeTransport(phone), SIPRealtimeTransport(phone)
+    active = session()
+    received, ended = asyncio.Queue(), asyncio.Queue()
+    first.on_client_disconnected(ended.put_nowait)
+    first.on_audio_received(lambda s, data: received.put_nowait((s, data)))
+    unrelated = Mock()
+    second.on_audio_received(unrelated)
+    try:
+        await first.accept(active, call)
+        async with asyncio.timeout(3):
+            await peer.send_audio(leg, b"\x01\x02" * 800)
+            peer.end_of_response(leg)
+            target, pcm = await received.get()
+            assert target is active and len(pcm) == 320
+            unrelated.assert_not_called()
+            await second.close()
+            assert phone.get_session(call.id) is call
+            await peer.disconnect(leg)
+            assert await ended.get() is active
+            await first.send_audio(active, bytes(320))
+            assert not first.is_playing(active)
+            assert ended.empty()
+    finally:
+        await first.close()
+        await second.close()
+
+
+async def test_cancelled_sender_of_a_sip_stream_is_cancelled(phones):
+    phone, call, _, _ = phones
     entered = asyncio.Event()
 
-    async def start_media() -> None:
+    async def chunks():
+        yield AudioChunk(data=bytes(320), sample_rate=8000)
         entered.set()
-        await asyncio.Event().wait()
+        await asyncio.Future()
 
-    media.start.side_effect = start_media
-    await backend.start()
-    call = _make_mock_incoming_call()
-    backend._spawn_invite_handler(call)
-    task = next(iter(backend._invite_tasks))
-    await entered.wait()
-    if stop == "close":
-        await backend.close()
-    else:
-        task.cancel()
+    task = asyncio.create_task(phone.send_audio(call, chunks()))
+    await asyncio.wait_for(entered.wait(), 1)
+    task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert not backend._allocated_ports
-    assert not backend._session_states
-    assert not backend._reserved_session_ids
-    media.close.assert_awaited_once()
-    backend._uac.send_bye.assert_called_once()
-    await backend.close()
+    assert not phone.is_playing(call)
 
 
-@pytest.mark.parametrize("answered", [False, True])
-async def test_outbound_cancel_releases_resources(
-    sip: tuple[SIPVoiceBackend, MagicMock],
-    answered: bool,
-) -> None:
-    backend, media = sip
-    await backend.start()
-    entered = asyncio.Event()
-    out_call = MagicMock(call_id="out1")
-    out_call.wait_answered = AsyncMock()
-
-    async def block(**kwargs: Any) -> None:
-        entered.set()
-        await asyncio.Event().wait()
-
-    if answered:
-        media.start.side_effect = block
-    else:
-        out_call.wait_answered.side_effect = block
-    backend._uac.send_invite.return_value = out_call
-    with patch.dict(sys.modules, {"aiosipua": SimpleNamespace(build_sdp=lambda **kw: "sdp")}):
-        task = asyncio.create_task(backend.dial("sip:a@test", "sip:b@test", ("10.0.0.1", 5060)))
-        await entered.wait()
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-    assert not backend._allocated_ports
-    assert not backend._call_to_session
-    assert not backend._setup_tasks
-    backend._uac.remove_call.assert_called_once_with("out1")
-    if answered:
-        media.close.assert_awaited_once()
-        out_call.hangup.assert_called_once_with(backend._uac)
-        out_call.cancel.assert_not_called()
-    else:
-        out_call.cancel.assert_called_once_with(backend._uac)
-        out_call.hangup.assert_not_called()
-    await backend.close()
-
-
-async def test_repeated_cancel_waits_for_media_cleanup(
-    sip: tuple[SIPVoiceBackend, MagicMock],
-) -> None:
-    backend, media = sip
-    started, closing, release = asyncio.Event(), asyncio.Event(), asyncio.Event()
-
-    async def start_media() -> None:
-        started.set()
-        await asyncio.Event().wait()
-
-    async def close_media() -> None:
-        closing.set()
-        await release.wait()
-
-    media.start.side_effect, media.close.side_effect = start_media, close_media
-    task = asyncio.create_task(backend._handle_invite(_make_mock_incoming_call()))
-    await started.wait()
-    task.cancel()
-    await closing.wait()
-    task.cancel()
-    await asyncio.sleep(0)
-    assert not task.done()
-    assert backend._allocated_ports == {10000}
-    release.set()
-    with pytest.raises(asyncio.CancelledError):
-        await task
-    assert not backend._allocated_ports
-    media.close.assert_awaited_once()
-
-
-async def test_close_rejects_new_invites_and_is_shared(
-    sip: tuple[SIPVoiceBackend, MagicMock],
-) -> None:
-    backend, _ = sip
-    await backend.start()
-    await asyncio.gather(backend.close(), backend.close())
-    call = _make_mock_incoming_call()
-    backend._spawn_invite_handler(call)
-    call.reject.assert_called_once_with(503, "Service Unavailable")
-    backend._uas.stop.assert_awaited_once()
-    with pytest.raises(RuntimeError, match="closing"):
-        await backend.dial("sip:a@test", "sip:b@test", ("10.0.0.1", 5060))
-
-
-async def test_sip_adapters_unsubscribe_without_chaining_or_closing_neighbors(
-    sip: tuple[SIPVoiceBackend, MagicMock],
-) -> None:
-    from roomkit_providers.voice._sip_transport import SIPRealtimeTransport
-    from roomkit_providers.voice._sip_types import SIPSessionState
-
-    backend, media = sip
-    carrier = VoiceSession(id="carrier", room_id="r", participant_id="p", channel_id="sip")
-    realtime = VoiceSession(id="rt", room_id="r", participant_id="p", channel_id="rt")
-    backend._session_states[carrier.id] = SIPSessionState(session=carrier, call_session=media)
-    primary = MagicMock()
-    backend.on_audio_received(primary)
-    neighbor = SIPRealtimeTransport(backend)
-    received = MagicMock()
-    neighbor.on_audio_received(received)
-    await neighbor.accept(realtime, carrier)
-    for _ in range(100):
-        transient = SIPRealtimeTransport(backend)
-        await transient.close()
-        await transient.close()
-        assert len(backend._audio_subscribers) == 1
-        assert len(backend._disconnect_callbacks) == 1
-        assert len(backend._audio_played_callbacks) == 1
-    backend._make_audio_handler(carrier)(b"\x01\x00" * 160, 0)
-    primary.assert_called_once()
-    received.assert_called_once_with(realtime, b"\x01\x00" * 160)
-    await neighbor.close()
-    assert backend.audio_received_callback is primary
-    assert not backend._audio_subscribers
-    assert not backend._disconnect_callbacks
-    assert not backend._audio_played_callbacks
-
-
-async def test_a_cancelled_sender_of_a_sip_stream_is_cancelled(
-    sip: tuple[SIPVoiceBackend, MagicMock],
-) -> None:
-    """The stream feeder swallows the cancellation it relays; the
-    caller of ``send_audio`` is cancelled all the same, not resumed."""
-    backend, media = sip
-    carrier = VoiceSession(id="sip", room_id="r", participant_id="p", channel_id="sip")
-    state = SIPSessionState(session=carrier, call_session=media, codec_rate=8000, clock_rate=8000)
-    backend._session_states[carrier.id] = state
-    gate = asyncio.Event()
-    resumed = False
-
-    async def chunks() -> Any:
-        yield AudioChunk(data=b"\x00\x00" * 160, sample_rate=8000)
-        await gate.wait()  # mid-flight when the caller is cancelled
-        yield AudioChunk(data=b"\x00\x00" * 160, sample_rate=8000)
-
-    async def caller() -> None:
-        nonlocal resumed
-        await backend.send_audio(carrier, chunks())
-        resumed = True
-
-    task = asyncio.create_task(caller())
-    await asyncio.sleep(0.05)
-    task.cancel()
-    await asyncio.wait({task}, timeout=1.0)
-
-    assert task.cancelled()
-    assert not resumed
-    if state.pacer is not None:
-        await state.pacer.stop()
+async def test_shared_close_finishes_once(phones):
+    phone, call, _, _ = phones
+    stopped = []
+    phone.on_call_disconnected(stopped.append)
+    await asyncio.gather(phone.close(), phone.close())
+    assert stopped == [call]
+    with pytest.raises(RuntimeError, match="closed"):
+        await phone.start()

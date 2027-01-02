@@ -247,7 +247,14 @@ pub(super) fn peer_address(
         .trusted_media_ips
         .as_ref()
         .is_some_and(|ips| ips.contains(&ip));
-    if (ip != peer.ip() && !relay) || matches!(port, 0 | u16::MAX) {
+    if ip != peer.ip() && !relay {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "untrusted SIP media destination",
+        )
+        .into());
+    }
+    if matches!(port, 0 | u16::MAX) {
         return Err("invalid SIP media destination".into());
     }
     Ok(SocketAddr::new(ip, port))

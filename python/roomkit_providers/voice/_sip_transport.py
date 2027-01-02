@@ -9,24 +9,26 @@ Audio passes through without resampling — sample-rate conversion is
 handled by :class:`RealtimeVoiceChannel` via its ``transport_sample_rate``
 parameter.
 
-Requires ``roomkit-providers[sip]``.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 from roomkit.voice import (
     AudioChunk,
+    AudioFrame,
     AudioReceivedCallback,
     VoiceBackend,
     VoiceSession,
     VoiceSessionState,
 )
 
+from ._sip import SIPVoiceBackend
 from ._support import (
     AudioPlayedCallback,
     TransportDisconnectCallback,
@@ -73,6 +75,13 @@ class SIPRealtimeTransport(VoiceBackend):
 
     def __init__(self, backend: Any) -> None:
         self._backend = backend
+        self._routes = (
+            backend._calls.transport.realtime() if isinstance(backend, SIPVoiceBackend) else None
+        )
+        self._handles: dict[str, Any] = {}
+        self._reader: asyncio.Task[None] | None = None
+        self._lifecycle = asyncio.Lock()
+        self._closed = False
 
         # Mapping: realtime_session_id -> VoiceSession (SIP session)
         self._voice_sessions: dict[str, Any] = {}
@@ -86,9 +95,10 @@ class SIPRealtimeTransport(VoiceBackend):
         self._disconnect_callbacks: list[TransportDisconnectCallback] = []
 
         self._unsubscribers = [
-            backend.subscribe_audio_received(self._on_sip_audio),
             backend.on_client_disconnected(self._on_sip_disconnect),
         ]
+        if self._routes is None:
+            self._unsubscribers.append(backend.subscribe_audio_received(self._on_sip_audio))
         if self.supports_playback_callback:
             self._unsubscribers.append(backend.on_audio_played(self._on_sip_playback))
 
@@ -100,13 +110,24 @@ class SIPRealtimeTransport(VoiceBackend):
     def supports_playback_callback(self) -> bool:
         return bool(getattr(self._backend, "supports_playback_callback", False))
 
+    def _handle(self, session: VoiceSession) -> Any:
+        if self._rt_sessions.get(session.id) is session:
+            return self._handles.get(session.id)
+        return None
+
     async def wait_playback(self, session: VoiceSession) -> bool:
+        if self._routes is not None:
+            handle = self._handle(session)
+            return handle is None or await self._routes.wait(handle)
         voice_session = self._voice_sessions.get(session.id)
         if voice_session is None:
             return True
         return await self._backend.wait_playback(voice_session)
 
     def is_playing(self, session: VoiceSession) -> bool:
+        if self._routes is not None:
+            handle = self._handle(session)
+            return handle is not None and self._routes.playing(handle)
         voice_session = self._voice_sessions.get(session.id)
         return voice_session is not None and self._backend.is_playing(voice_session)
 
@@ -116,7 +137,7 @@ class SIPRealtimeTransport(VoiceBackend):
     def _on_sip_playback(self, voice_session: VoiceSession, frame: Any) -> None:
         rt_id = self._voice_to_rt.get(voice_session.id)
         session = self._rt_sessions.get(rt_id) if rt_id is not None else None
-        if session is None:
+        if session is None or self._voice_sessions.get(session.id) is not voice_session:
             return
         for callback in tuple(self._playback_callbacks):
             try:
@@ -134,33 +155,81 @@ class SIPRealtimeTransport(VoiceBackend):
             session: The :class:`VoiceSession` created by the channel.
             connection: The :class:`VoiceSession` from the SIP backend.
         """
-        voice_session = connection
-        self._voice_sessions[session.id] = voice_session
-        self._rt_sessions[session.id] = session
-        self._voice_to_rt[voice_session.id] = session.id
+        async with self._lifecycle:
+            if self._closed:
+                raise RuntimeError("SIP realtime transport is closed")
+            if session.id in self._rt_sessions or connection.id in self._voice_to_rt:
+                raise ValueError("SIP call or realtime session already bound")
+            if self._routes is not None:
+                await self._attach(session, connection)
+            elif hasattr(self._backend, "get_codec_rate"):
+                session.metadata["transport_sample_rate"] = self._backend.get_codec_rate(
+                    connection.id
+                )
+            else:
+                session.metadata["transport_sample_rate"] = 8000
+            self._voice_sessions[session.id] = connection
+            self._rt_sessions[session.id] = session
+            self._voice_to_rt[connection.id] = session.id
 
-        # Expose the negotiated codec sample rate so the channel can
-        # create resamplers at the correct rate (16 kHz for G.722, 8 kHz
-        # for G.711) instead of relying on a static transport_sample_rate.
-        codec_rate = (
-            self._backend.get_codec_rate(voice_session.id)
-            if hasattr(self._backend, "get_codec_rate")
-            else 8000
-        )
-        session.metadata["transport_sample_rate"] = codec_rate
+    async def _attach(self, session: VoiceSession, connection: VoiceSession) -> None:
+        media = self._backend._calls.find(connection)
+        if media is None or session.state == VoiceSessionState.ENDED:
+            raise ValueError("expected a live SIP call on this backend")
+        ids = (session.id, session.room_id, session.participant_id, session.channel_id)
+        opening = self._routes.accept(media.handle, ids)
+        try:
+            handle = await asyncio.shield(opening)
+        except asyncio.CancelledError:
+            await self._routes.disconnect(await opening)
+            raise
+        if self._backend._calls.find(connection) is not media or media.handle.ended():
+            await self._routes.disconnect(handle)
+            raise ValueError("SIP call ended during attachment")
+        session.metadata["transport_sample_rate"] = json.loads(handle.describe())["metadata"][
+            "transport_sample_rate"
+        ]
+        self._handles[session.id] = handle
+        if self._reader is None:
+            self._reader = asyncio.create_task(self._read(), name="roomkit-sip-realtime")
 
-        logger.info(
-            "SIP realtime transport: accepted session %s (SIP %s, codec_rate=%d)",
-            session.id,
-            voice_session.id,
-            codec_rate,
-        )
+    async def _read(self) -> None:
+        while (event := await self._routes.receive()) is not None:
+            try:
+                # Serialize publication with accept. A peer can send audio
+                # while the binding is returning the new session handle.
+                async with self._lifecycle:
+                    sid = event.id()
+                    handle = self._handles.get(sid)
+                    if handle is None or not event.belongs(handle):
+                        continue
+                    session = self._rt_sessions[sid]
+                    if event.kind() == "audio":
+                        self._fire_audio_callbacks(session, event.data())
+                    elif event.kind() == "played":
+                        frame = AudioFrame(
+                            data=event.data(),
+                            sample_rate=session.metadata["transport_sample_rate"],
+                            channels=1,
+                            sample_width=2,
+                            metadata=json.loads(event.playback()),
+                        )
+                        self._on_sip_playback(self._voice_sessions[sid], frame)
+                    # The SIP listener reports both local and remote hangup.
+            except Exception:
+                logger.exception("SIP realtime notification failed")
+            finally:
+                del event
 
     async def send_audio(
         self, session: VoiceSession, audio: bytes | AsyncIterator[AudioChunk]
     ) -> None:
         """Delegate audio delivery to the SIP backend's session pacer."""
         if not isinstance(audio, bytes):
+            return
+        if self._routes is not None:
+            if handle := self._handle(session):
+                await self._routes.play(handle, audio)
             return
         voice_session = self._voice_sessions.get(session.id)
         # A SIP BYE can finish the leg while the realtime provider still
@@ -173,12 +242,20 @@ class SIPRealtimeTransport(VoiceBackend):
 
     def end_of_response(self, session: VoiceSession) -> None:
         """Signal end of AI response to the backend pacer."""
+        if self._routes is not None:
+            if handle := self._handle(session):
+                self._routes.finish(handle)
+            return
         voice_session = self._voice_sessions.get(session.id)
         if voice_session is not None:
             self._backend.end_of_response(voice_session)
 
     def interrupt(self, session: VoiceSession) -> None:
         """Signal interruption — delegate to backend cancel_audio."""
+        if self._routes is not None:
+            if handle := self._handle(session):
+                self._routes.interrupt(handle)
+            return
         voice_session = self._voice_sessions.get(session.id)
         if voice_session is not None:
             task = asyncio.get_running_loop().create_task(self._backend.cancel_audio(voice_session))
@@ -186,11 +263,16 @@ class SIPRealtimeTransport(VoiceBackend):
 
     async def disconnect(self, session: VoiceSession) -> None:
         """Disconnect a realtime session (does not send SIP BYE)."""
-        voice_session = self._voice_sessions.pop(session.id, None)
-        self._rt_sessions.pop(session.id, None)
-        if voice_session is not None:
-            self._voice_to_rt.pop(voice_session.id, None)
-        logger.info("SIP realtime transport: disconnected session %s", session.id)
+        async with self._lifecycle:
+            if self._rt_sessions.get(session.id) is session:
+                if handle := self._forget(session):
+                    await self._routes.disconnect(handle)
+
+    def _forget(self, session: VoiceSession) -> Any:
+        voice_session = self._voice_sessions.pop(session.id)
+        self._rt_sessions.pop(session.id)
+        self._voice_to_rt.pop(voice_session.id)
+        return self._handles.pop(session.id, None)
 
     def on_audio_received(self, callback: AudioReceivedCallback) -> Callable[[], None]:
         return subscribe_callback(self._audio_callbacks, callback)
@@ -205,14 +287,20 @@ class SIPRealtimeTransport(VoiceBackend):
 
     async def close(self) -> None:
         """Disconnect owned sessions and detach from the shared SIP listener."""
-        for unsubscribe in self._unsubscribers:
-            if unsubscribe is not None:
-                unsubscribe()
-        self._unsubscribers.clear()
-        for session_id in list(self._rt_sessions.keys()):
-            session = self._rt_sessions.get(session_id)
-            if session:
-                await self.disconnect(session)
+        async with self._lifecycle:
+            self._closed = True
+            for unsubscribe in self._unsubscribers:
+                if unsubscribe is not None:
+                    unsubscribe()
+            self._unsubscribers.clear()
+            for session in list(self._rt_sessions.values()):
+                self._forget(session)
+            if self._reader is not None:
+                self._reader.cancel()
+                await asyncio.gather(self._reader, return_exceptions=True)
+                self._reader = None
+            if self._routes is not None:
+                await self._routes.close()
 
     # -- Internal --
 
@@ -234,7 +322,8 @@ class SIPRealtimeTransport(VoiceBackend):
         if rt_session_id is None:
             return
         rt_session = self._rt_sessions.get(rt_session_id)
-        if rt_session is not None:
+        if rt_session is not None and self._voice_sessions.get(rt_session.id) is voice_session:
+            self._forget(rt_session)
             logger.info(
                 "SIP disconnect → realtime session %s (SIP %s)",
                 rt_session.id,

@@ -83,7 +83,9 @@ impl History {
             ack: None,
         });
         drop(out.sockets);
-        drop(out.dial.result.send(Err("SIP invitation timed out".into())));
+        drop(out.dial.result.send(Err(
+            std::io::Error::new(std::io::ErrorKind::TimedOut, "SIP invitation timed out").into(),
+        )));
     }
 
     pub(super) fn expire(&mut self, now: Instant) {

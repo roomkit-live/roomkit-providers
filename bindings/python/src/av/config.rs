@@ -1,7 +1,8 @@
 use super::{Backend, SipVoiceBackend, invalid};
 use pyo3::{exceptions::PyValueError, prelude::*};
 use roomkit_providers_rtp::{
-    PortAllocator, RtpVideoBackend, RtpVideoBackendOptions, RtpVoiceBackendOptions,
+    PortAllocator, RtpVideoBackend, RtpVideoBackendOptions, RtpVoiceBackend,
+    RtpVoiceBackendOptions,
     sip::{SipAudioOptions, SipVideoBackend, SipVideoBackendOptions, SipVoiceBackendOptions},
 };
 use serde::Deserialize;
@@ -17,10 +18,15 @@ struct Direct {
     dtmf_payload_type: u8,
     rtcp_interval: f64,
     port_allocator: Option<(u16, u16)>,
+    #[serde(default)]
     video_local_addr: (String, u16),
+    #[serde(default)]
     video_remote_addr: Option<(String, u16)>,
+    #[serde(default)]
     video_payload_type: u8,
+    #[serde(default)]
     video_clock_rate: u32,
+    #[serde(default)]
     video_port_allocator: Option<(u16, u16)>,
 }
 impl Direct {
@@ -125,23 +131,38 @@ impl Sip {
 }
 
 pub(super) enum Control {
-    Rtp(Arc<RtpVideoBackend>),
+    Rtp(Arc<RtpVoiceBackend>),
+    Realtime,
     Sip(Arc<SipVoiceBackend>),
 }
-pub(super) fn make(kind: &str, raw: &str) -> PyResult<(Backend, Control)> {
+pub(super) fn make(kind: &str, raw: &str) -> PyResult<(Arc<Backend>, Control)> {
     let bad = |_: serde_json::Error| PyValueError::new_err("invalid call transport options");
     match kind {
-        "rtp" => {
-            let phone = Arc::new(RtpVideoBackend::new(
-                serde_json::from_str::<Direct>(raw).map_err(bad)?.options(),
-            ));
-            Ok((Arc::<RtpVideoBackend>::clone(&phone), Control::Rtp(phone)))
+        "rtp" | "rtp_voice" => {
+            let options = serde_json::from_str::<Direct>(raw).map_err(bad)?.options();
+            if kind == "rtp_voice" {
+                let phone = Arc::new(RtpVoiceBackend::new(options.voice));
+                return Ok((
+                    Backend::audio(Arc::<RtpVoiceBackend>::clone(&phone)),
+                    Control::Rtp(phone),
+                ));
+            }
+            let combined = RtpVideoBackend::new(options);
+            let phone = Arc::clone(&combined);
+            Ok((Backend::combined(Arc::new(combined)), Control::Rtp(phone)))
         }
-        "sip" => {
-            let sip =
-                SipVideoBackend::new(serde_json::from_str::<Sip>(raw).map_err(bad)?.options()?);
+        "sip" | "sip_voice" => {
+            let options = serde_json::from_str::<Sip>(raw).map_err(bad)?.options()?;
+            if kind == "sip_voice" {
+                let phone = Arc::new(SipVoiceBackend::new(options.voice));
+                return Ok((
+                    Backend::audio(Arc::<SipVoiceBackend>::clone(&phone)),
+                    Control::Sip(phone),
+                ));
+            }
+            let sip = SipVideoBackend::new(options);
             let voice = Arc::clone(&sip);
-            Ok((Arc::new(sip), Control::Sip(voice)))
+            Ok((Backend::combined(Arc::new(sip)), Control::Sip(voice)))
         }
         _ => Err(PyValueError::new_err("unknown call transport")),
     }

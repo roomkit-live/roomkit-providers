@@ -9,7 +9,6 @@ import pytest
 from roomkit_providers.voice import SIPVoiceBackend
 
 sip = pytest.importorskip("aiosipua")
-pytest.importorskip("aiortp")
 
 LOCAL = "127.0.0.1"
 

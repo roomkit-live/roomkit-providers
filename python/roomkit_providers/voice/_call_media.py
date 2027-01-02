@@ -32,12 +32,12 @@ class Media:
         self.session = session
         self.receive: Callable[[bytes, int], None] | None = None
 
+    def update_loss(self) -> None:
+        counters = self.session.metadata
+        counters["packets_lost"], counters["concealed_frames"] = self.handle.loss()
+
     def send_pcm(self, pcm: bytes) -> None:
         self.transport.audio(self.handle, pcm)
-
-    def send_audio_pcm(self, pcm: bytes, timestamp: int) -> None:
-        # The native sender owns the RTP clock, including the G.722 half rate.
-        self.send_pcm(pcm)
 
     def send_dtmf(self, digit: str, duration_ms: int) -> None:
         self.transport.digit(self.handle, digit, duration_ms)
@@ -48,12 +48,12 @@ class Video(CallVideoBackend):
 
     def __init__(self, owner: AudioVideoBackend, calls: Calls) -> None:
         super().__init__(owner)
-        self._calls = calls
+        self._native_calls = calls
 
     def _media(self, session: VideoSession) -> Media | None:
         if self.get_session(session.id) is not session:
             return None
-        return self._calls.active.get(session.id)
+        return self._native_calls.active.get(session.id)
 
     async def send_video(
         self, session: VideoSession, video: bytes | AsyncIterator[VideoChunk]
@@ -78,8 +78,8 @@ class Video(CallVideoBackend):
             media.transport.keyframe(media.handle)
 
     def set_video_passthrough(self, session_id: str, enabled: bool = True) -> None:
-        if session_id in self._calls.active:
-            self._calls.transport.passthrough(session_id, enabled)
+        if session_id in self._native_calls.active:
+            self._native_calls.transport.passthrough(session_id, enabled)
 
 
 def notify(callbacks: list[Callable[..., Any]], *args: Any) -> None:
@@ -124,6 +124,8 @@ class Calls:
         session = VoiceSession(**fields, state=VoiceSessionState.ACTIVE)
         media = Media(self.transport, handle, session)
         self.active[sid] = media
+        # The video facet binds to the original voice session during _add.
+        self.owner._attach_media(media)
         if video is not None:
             for key in ("video_local_addr", "video_remote_addr"):
                 video[key] = tuple(video[key])
@@ -137,7 +139,6 @@ class Calls:
                     metadata=video,
                 )
             )
-        self.owner._attach_media(media)
         media.receive = self.owner._make_audio_handler(session)
         if callback := getattr(self.owner, "_on_call_callback", None):
             notify([callback], session)
@@ -150,6 +151,7 @@ class Calls:
         session = media.session
         if self.find(session) is not media:
             return
+        media.update_loss()
         self.active.pop(session.id)
         self.owner._detach_media(session)
         session.state = VoiceSessionState.ENDED
@@ -189,6 +191,7 @@ class Calls:
                     media.session.metadata[key] = details[key]
             self.end(media)
         elif kind == "audio" and media.receive is not None:
+            media.update_loss()
             media.receive(event.data(), 0)
         elif kind == "digit":
             digit, duration = event.digit()

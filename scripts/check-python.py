@@ -61,6 +61,7 @@ TESTING = "pyo3/extension-module,testing"
 # aic-sdk lets the denoiser tests hold their fake to its signatures: they
 # create no enhancer, which needs a license.
 TEST_REQUIREMENTS = (
+    "aiortp>=0.8.0",  # Independent RTP video peer for the loopback tests.
     "aic-sdk>=4,<5",
     "msgpack>=1.0",
     "websockets>=15",

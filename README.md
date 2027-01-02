@@ -102,7 +102,7 @@ uses.
 ```toml
 [dependencies]
 roomkit-ai = { git = "https://github.com/roomkit-live/roomkit-rs", rev = "ed3f142f2fc3da66251974d44c822520dee9302c" }
-roomkit-providers-openai = { git = "https://github.com/roomkit-live/roomkit-providers", tag = "v0.33.0" }
+roomkit-providers-openai = { git = "https://github.com/roomkit-live/roomkit-providers", tag = "v0.34.0" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from ipaddress import IPv6Address, ip_address
-from typing import Any
 
 Address = tuple[str, int]
 
@@ -61,45 +60,3 @@ class SipPolicy:
     def require_peer(self, addr: Address) -> None:
         if not self.permits(addr):
             raise ValueError("SIP peer is not permitted")
-
-    def allows_media(self, sdp: Any, peer: Address, *, refresh: bool = False) -> bool:
-        if sdp is None:
-            return True
-        for address in (sdp.rtp_address, sdp.video_rtp_address):
-            if address is None:
-                continue
-            host, port = address
-            # A hold during a refresh keeps the previous destination.
-            if refresh and (port == 0 or host in ("0.0.0.0", "::")):
-                continue
-            if not 0 < port < 65535:
-                return False
-            try:
-                ip = self._ip(host)
-                if ip not in self._relays and ip != self._ip(peer[0]):
-                    return False
-            except ValueError:
-                return False
-        return True
-
-
-def restricted_udp(transport_cls: Any, local_addr: Address, policy: SipPolicy) -> Any:
-    """Filter requests and responses before delivery to either SIP agent."""
-
-    class RestrictedUDP(transport_cls):
-        async def start(self) -> None:
-            # SipUAS installs the handler just before starting the listener.
-            receive = self.on_message
-
-            def dispatch(message: Any, addr: Address) -> None:
-                if policy.permits(addr):
-                    receive(message, addr)
-
-            self.on_message = dispatch
-            await super().start()
-
-        def send(self, message: Any, addr: Address) -> None:
-            policy.require_peer(addr)
-            super().send(message, addr)
-
-    return RestrictedUDP(local_addr=local_addr)

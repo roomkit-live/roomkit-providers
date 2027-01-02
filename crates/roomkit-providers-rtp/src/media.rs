@@ -85,6 +85,7 @@ struct Output {
     sender: Sender,
     encoder: Encoder,
     digit_ts: u32,
+    sent_until: Option<Instant>,
     silence: Option<Instant>,
     silence_ticks: u32,
 }
@@ -133,6 +134,7 @@ impl Transport {
             sender,
             encoder: Encoder::new(format.audio)?,
             digit_ts: 0,
+            sent_until: None,
             silence: None,
             silence_ticks: 0,
         };
@@ -156,6 +158,7 @@ impl Transport {
             .ok_or("invalid RTP jitter configuration")?,
             playout: receive::playout(format),
             noise: None,
+            loss: receive::Loss::default(),
             decoder: Decoder::new(format.audio)?,
             concealer: Concealer::new(format.sample_rate(), 60),
             origin: Instant::now(),
@@ -207,7 +210,19 @@ impl Transport {
             && out
                 .silence
                 .is_some_and(|t| t.elapsed() >= Duration::from_millis(40));
-        out.packet(self.format.audio, bytes, out.sender.timestamp, marker)?;
+        // The SIP pacer can send ahead. Only add the part of a real pause
+        // not already covered by transmitted PCM. Comfort noise has its own clock.
+        let mut timestamp = out.sender.timestamp;
+        let next = if self.format.sip_session && !self.format.options.cn {
+            let (gap, end) = sip_clock(out.sent_until, Instant::now());
+            timestamp = timestamp.wrapping_add(gap);
+            Some(end)
+        } else {
+            None
+        };
+        out.packet(self.format.audio, bytes, timestamp, marker)?;
+        out.sent_until = next;
+        out.sender.timestamp = timestamp;
         if self.format.options.cn {
             out.silence = Some(Instant::now());
             out.silence_ticks = 0;
@@ -275,7 +290,35 @@ pub(super) struct Receiver {
     session: AudioSession,
     decoder: Decoder,
     concealer: Concealer,
+    loss: receive::Loss,
     playout: Option<aiortp::playout::Playout>,
     noise: Option<(u8, aiortp::audio::Noise)>,
     origin: Instant,
+}
+
+// All negotiated SIP codecs use an 8 kHz RTP clock and 20 ms packets.
+fn sip_clock(previous: Option<Instant>, now: Instant) -> (u32, Instant) {
+    let end = previous.unwrap_or(now);
+    let elapsed = now.saturating_duration_since(end);
+    let gap = if elapsed > Duration::from_millis(100) {
+        let ticks = (elapsed.as_nanos() + 62_500) / 125_000;
+        u32::try_from(ticks & u128::from(u32::MAX)).unwrap_or_default()
+    } else {
+        0
+    };
+    (gap, now.max(end) + Duration::from_millis(20))
+}
+
+#[test]
+fn sip_clock_counts_only_uncovered_silence() {
+    let now = Instant::now();
+    let mut end = None;
+    for _ in 0..10 {
+        let (gap, next) = sip_clock(end, now);
+        assert_eq!(gap, 0);
+        end = Some(next);
+    }
+    assert_eq!(sip_clock(end, now + Duration::from_millis(180)).0, 0);
+    assert_eq!(sip_clock(end, now + Duration::from_millis(250)).0, 0);
+    assert_eq!(sip_clock(end, now + Duration::from_millis(500)).0, 2400);
 }

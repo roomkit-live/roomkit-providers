@@ -1,6 +1,9 @@
-use super::{Call, Inner, Leg, failure, get, invalid};
+use super::{Call, Inner, Leg, get, invalid};
+use crate::errors::Failure;
 use crate::{fork::Kept, runtime};
-use pyo3::{exceptions::PyValueError, prelude::*};
+use pyo3::exceptions::{PyRuntimeError, PyTimeoutError, PyValueError};
+use pyo3::prelude::*;
+use roomkit_ai::{ProviderError, ProviderErrorOptions};
 use roomkit_providers_rtp::sip::{
     DialOptions, RegisterOptions, SipDigestAuth, SipVoiceBackend, TransferOptions,
 };
@@ -25,7 +28,9 @@ impl Inner {
     pub(super) fn sip(&self) -> PyResult<Arc<SipVoiceBackend>> {
         match &self.control {
             super::config::Control::Sip(phone) => Ok(Arc::clone(phone)),
-            super::config::Control::Rtp(_) => Err(PyValueError::new_err("SIP is disabled")),
+            super::config::Control::Rtp(_) | super::config::Control::Realtime => {
+                Err(PyValueError::new_err("SIP is disabled"))
+            }
         }
     }
     pub(super) fn configure(&self, auth: bool, filter: bool) -> PyResult<()> {
@@ -37,7 +42,7 @@ impl Inner {
     pub(super) fn start<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let sip = self.sip()?;
         runtime::call(py, "SIP", async move {
-            let addr = sip.start().await.map_err(failure)?;
+            let addr = sip.start().await.map_err(|e| failure(&e))?;
             Ok((addr.ip().to_string(), addr.port()))
         })
     }
@@ -69,7 +74,7 @@ impl Inner {
                     options,
                 )
                 .await
-                .map_err(failure)?;
+                .map_err(|e| failure(&e))?;
             Ok(Call(Kept::new(Leg::new(&backend, session))))
         })
     }
@@ -92,7 +97,7 @@ impl Inner {
                 RegisterOptions { domain, expires },
             )
             .await
-            .map_err(failure)
+            .map_err(|e| failure(&e))
         })
     }
     pub(super) fn transfer<'py>(
@@ -108,7 +113,33 @@ impl Inner {
         runtime::call(py, "SIP", async move {
             sip.blind_transfer(&session, &target, TransferOptions { timeout })
                 .await
-                .map_err(failure)
+                .map_err(|e| failure(&e))
+        })
+    }
+}
+
+// Keep the exceptions used by existing Python dial and registration handlers.
+// A transaction deadline is distinct from a final SIP response such as 486.
+fn failure(error: &roomkit::ChannelError) -> Failure {
+    let kind = error
+        .downcast_ref::<std::io::Error>()
+        .map(std::io::Error::kind);
+    let detail = ProviderError::new(
+        error.to_string(),
+        ProviderErrorOptions {
+            provider: "SIP".into(),
+            ..ProviderErrorOptions::default()
+        },
+    );
+    if kind == Some(std::io::ErrorKind::InvalidInput) {
+        Failure::translated(detail, |_, e| Ok(PyValueError::new_err(e.message.clone())))
+    } else if kind == Some(std::io::ErrorKind::TimedOut) {
+        Failure::translated(detail, |_, e| {
+            Ok(PyTimeoutError::new_err(e.message.clone()))
+        })
+    } else {
+        Failure::translated(detail, |_, e| {
+            Ok(PyRuntimeError::new_err(e.message.clone()))
         })
     }
 }

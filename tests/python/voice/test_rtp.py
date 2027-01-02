@@ -1,179 +1,96 @@
-"""Tests for the RTP voice backend."""
+"""Public RTP contract on native socket pairs, without a signaling layer."""
 
-from __future__ import annotations
-
-import sys
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+import asyncio
+from contextlib import AsyncExitStack
+from copy import copy
+from unittest.mock import AsyncMock
 
 import pytest
-from roomkit.voice.base import VoiceCapability, VoiceSessionState
-from wire_private_module import load_private_copy
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+from call_ports import LOCAL, udp_ports
+from roomkit.voice import AudioChunk, VoiceCapability, VoiceSessionState
+from roomkit_providers.voice import RTPVoiceBackend
 
 
-def _make_mock_aiortp():
-    """Build a fake aiortp module with an RTPSession.create async factory."""
-    rtp_session = MagicMock()
-    rtp_session.close = AsyncMock()
-    rtp_session.on_audio = None
-    rtp_session.on_dtmf = None
+async def test_session_metadata_ownership_and_callbacks():
+    source, a, b = udp_ports(4, 2, 2)
+    desk = RTPVoiceBackend(local_addr=(LOCAL, 0), port_allocator=(source, source + 4))
+    assert desk.name == "RTP"
+    assert desk.capabilities & VoiceCapability.DTMF_SIGNALING
+    assert desk.capabilities & VoiceCapability.INTERRUPTION
+    ready = []
+    desk.on_session_ready(ready.append)
+    with pytest.raises(ValueError, match="remote_addr"):
+        await desk.connect("one", "p", "voice")
+    extra = {"remote_addr": (LOCAL, a), "custom": object()}
+    try:
+        first = await desk.connect("one", "p", "voice", metadata=extra)
+        second = await desk.connect("two", "q", "voice", metadata={"remote_addr": (LOCAL, b)})
+        assert first.id != second.id
+        assert first.metadata["custom"] is extra["custom"]
+        assert extra["remote_addr"] == first.metadata["remote_addr"] == (LOCAL, a)
+        assert ready == [first, second]
+        assert desk.list_sessions("one") == [first]
+        assert desk.get_session(second.id) is second
+        await desk.disconnect(copy(first))
+        assert first.state == VoiceSessionState.ACTIVE
+        await desk.disconnect(first)
+        assert desk.get_session(first.id) is None
+        assert first.state == VoiceSessionState.ENDED
+        await desk.disconnect(first)
+    finally:
+        await desk.close()
+    assert second.state == VoiceSessionState.ENDED
+    assert not desk.list_sessions("two")
+    await desk.close()
 
-    rtp_session_cls = MagicMock()
-    rtp_session_cls.create = AsyncMock(return_value=rtp_session)
 
-    mod = SimpleNamespace(RTPSession=rtp_session_cls)
-    return mod, rtp_session
+@pytest.mark.parametrize("valid", [True, False])
+async def test_application_port_lease_released_exactly_once(valid):
+    port, remote = udp_ports(2, 2)
+    allocator = AsyncMock()
+    allocator.allocate.return_value = (port, port + int(valid))
+    backend = RTPVoiceBackend(
+        local_addr=(LOCAL, 0), remote_addr=(LOCAL, remote), port_allocator=allocator
+    )
+    try:
+        if valid:
+            call = await backend.connect("room", "user", "voice")
+            allocator.release.assert_not_called()
+            await backend.disconnect(call)
+        else:
+            with pytest.raises(ValueError, match="adjacent"):
+                await backend.connect("room", "user", "voice")
+    finally:
+        await backend.close()
+    allocator.release.assert_awaited_once_with(port)
 
 
-def _load_module(mock_mod):
-    """A private copy of the rtp module with aiortp mocked. Caller must keep patch active."""
-    return load_private_copy("roomkit_providers.voice._rtp", {"aiortp": mock_mod})
-
-
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
-
-
-class TestRTPVoiceBackendConstructor:
-    def test_defaults(self):
-        mock_mod, _ = _make_mock_aiortp()
-        with patch.dict(sys.modules, {"aiortp": mock_mod}):
-            rtp_mod = _load_module(mock_mod)
-            backend = rtp_mod.RTPVoiceBackend()
-
-        assert backend.name == "RTP"
-        assert VoiceCapability.DTMF_SIGNALING in backend.capabilities
-        assert VoiceCapability.INTERRUPTION in backend.capabilities
-
-    def test_custom_params(self):
-        mock_mod, _ = _make_mock_aiortp()
-        with patch.dict(sys.modules, {"aiortp": mock_mod}):
-            rtp_mod = _load_module(mock_mod)
-            backend = rtp_mod.RTPVoiceBackend(
-                local_addr=("127.0.0.1", 5000),
-                remote_addr=("10.0.0.1", 6000),
-                payload_type=8,
-                clock_rate=16000,
+@pytest.mark.parametrize(("payload", "rate"), [(0, 8000), (8, 8000), (9, 16000), (11, 16000)])
+async def test_pcm_and_repeated_keys_across_native_endpoints(payload, rate):
+    a, b = udp_ports(2, 2)
+    async with AsyncExitStack() as stack, asyncio.timeout(4):
+        calls = []
+        for src, dst in ((a, b), (b, a)):
+            phone = RTPVoiceBackend(
+                local_addr=(LOCAL, src),
+                remote_addr=(LOCAL, dst),
+                payload_type=payload,
+                clock_rate=8000 if payload == 9 else rate,
             )
-
-        assert backend._payload_type == 8
-        assert backend._clock_rate == 16000
-
-
-class TestRTPVoiceBackendConnect:
-    async def test_connect_creates_session(self):
-        mock_mod, rtp_session = _make_mock_aiortp()
-        with patch.dict(sys.modules, {"aiortp": mock_mod}):
-            rtp_mod = _load_module(mock_mod)
-            backend = rtp_mod.RTPVoiceBackend(remote_addr=("10.0.0.1", 20000))
-            session = await backend.connect("room-1", "user-1", "voice-1")
-
-        assert session.room_id == "room-1"
-        assert session.participant_id == "user-1"
-        assert session.state == VoiceSessionState.ACTIVE
-        assert backend.get_session(session.id) is session
-
-    async def test_connect_requires_remote_addr(self):
-        mock_mod, _ = _make_mock_aiortp()
-        with patch.dict(sys.modules, {"aiortp": mock_mod}):
-            rtp_mod = _load_module(mock_mod)
-            backend = rtp_mod.RTPVoiceBackend()
-            with pytest.raises(ValueError, match="remote_addr"):
-                await backend.connect("room-1", "user-1", "voice-1")
-
-
-class TestRTPVoiceBackendDisconnect:
-    async def test_disconnect_cleans_up(self):
-        mock_mod, rtp_session = _make_mock_aiortp()
-        with patch.dict(sys.modules, {"aiortp": mock_mod}):
-            rtp_mod = _load_module(mock_mod)
-            backend = rtp_mod.RTPVoiceBackend(remote_addr=("10.0.0.1", 20000))
-            session = await backend.connect("room-1", "user-1", "voice-1")
-            await backend.disconnect(session)
-
-        assert session.state == VoiceSessionState.ENDED
-        assert backend.get_session(session.id) is None
-        rtp_session.close.assert_awaited_once()
-
-
-class TestRTPVoiceBackendCallbacks:
-    async def test_on_audio_received(self):
-        mock_mod, rtp_session = _make_mock_aiortp()
-        with patch.dict(sys.modules, {"aiortp": mock_mod}):
-            rtp_mod = _load_module(mock_mod)
-            backend = rtp_mod.RTPVoiceBackend(remote_addr=("10.0.0.1", 20000))
-
-            received = []
-            backend.on_audio_received(lambda sess, frame: received.append((sess, frame)))
-            session = await backend.connect("room-1", "user-1", "voice-1")
-
-        # The RTP session mock's on_audio was set by connect()
-        handler = rtp_session.on_audio
-        assert handler is not None
-        handler(b"\x00" * 320, 0)
-        assert len(received) == 1
-        assert received[0][0] is session
-
-    async def test_on_dtmf_received(self):
-        mock_mod, rtp_session = _make_mock_aiortp()
-        with patch.dict(sys.modules, {"aiortp": mock_mod}):
-            rtp_mod = _load_module(mock_mod)
-            backend = rtp_mod.RTPVoiceBackend(remote_addr=("10.0.0.1", 20000))
-
-            dtmf_events = []
-            backend.on_dtmf_received(lambda sess, evt: dtmf_events.append((sess, evt)))
-            _session = await backend.connect("room-1", "user-1", "voice-1")
-
-        handler = rtp_session.on_dtmf
-        assert handler is not None
-        # duration in RTP timestamp units (8000 Hz -> 1280 = 160ms)
-        handler("5", 1280)
-        assert len(dtmf_events) == 1
-        assert dtmf_events[0][1].digit == "5"
-
-    async def test_on_session_ready(self):
-        mock_mod, _ = _make_mock_aiortp()
-        with patch.dict(sys.modules, {"aiortp": mock_mod}):
-            rtp_mod = _load_module(mock_mod)
-            backend = rtp_mod.RTPVoiceBackend(remote_addr=("10.0.0.1", 20000))
-
-            ready = []
-            backend.on_session_ready(lambda s: ready.append(s))
-            session = await backend.connect("room-1", "user-1", "voice-1")
-
-        assert len(ready) == 1
-        assert ready[0] is session
-
-
-class TestRTPVoiceBackendClose:
-    async def test_close_disconnects_all(self):
-        mock_mod, rtp_session = _make_mock_aiortp()
-        with patch.dict(sys.modules, {"aiortp": mock_mod}):
-            rtp_mod = _load_module(mock_mod)
-            backend = rtp_mod.RTPVoiceBackend(remote_addr=("10.0.0.1", 20000))
-
-            s1 = await backend.connect("room-1", "user-1", "voice-1")
-            s2 = await backend.connect("room-2", "user-2", "voice-2")
-            await backend.close()
-
-        assert s1.state == VoiceSessionState.ENDED
-        assert s2.state == VoiceSessionState.ENDED
-        assert backend.list_sessions("room-1") == []
-
-    async def test_list_sessions(self):
-        mock_mod, _ = _make_mock_aiortp()
-        with patch.dict(sys.modules, {"aiortp": mock_mod}):
-            rtp_mod = _load_module(mock_mod)
-            backend = rtp_mod.RTPVoiceBackend(remote_addr=("10.0.0.1", 20000))
-
-            await backend.connect("room-A", "u1", "v1")
-            await backend.connect("room-A", "u2", "v2")
-            await backend.connect("room-B", "u3", "v3")
-
-        assert len(backend.list_sessions("room-A")) == 2
-        assert len(backend.list_sessions("room-B")) == 1
+            stack.push_async_callback(phone.close)
+            calls.append((phone, await phone.connect("room", "p", "voice")))
+        (sender, call), (receiver, other) = calls
+        pcm, keys = asyncio.Queue(), asyncio.Queue()
+        seen = []
+        receiver.on_audio_received(lambda s, f: pcm.put_nowait((s, f)))
+        receiver.on_dtmf_received(lambda s, event: keys.put_nowait((s, event)))
+        receiver.on_dtmf_received(lambda s, event: seen.append(event.digit))
+        sender.send_audio_sync(call, AudioChunk(data=b"\x00\x10" * (rate // 5), sample_rate=rate))
+        owner, frame = await pcm.get()
+        assert owner is other and frame.sample_rate == rate
+        assert frame.sample_width == 2 and frame.channels == 1 and any(frame.data)
+        for digit in ("1", "1", "#"):
+            sender.send_dtmf(call, digit)
+            owner, event = await keys.get()
+            assert owner is other and event.digit == digit and event.duration_ms == 160
+        assert seen == ["1", "1", "#"]

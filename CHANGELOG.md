@@ -2,21 +2,24 @@
 
 User-visible changes in the Python package and Rust workspace.
 
-## Unreleased
+## 0.34.0 — 2027-01-02
 
 ### SIP and RTP calls
 
-- Python `SIPVideoBackend` and `RTPVideoBackend` use the Rust transport
-  through their existing constructors. The voice-only backends are unchanged.
-  Both call and video observers receive one end notification on local hangup.
-- **Migration** — `SIPVideoBackend` rejects `symmetric_rtp=True`. Media
+- Python `SIPVoiceBackend`, `RTPVoiceBackend`, `SIPVideoBackend` and
+  `RTPVideoBackend` use the Rust transport through their existing constructors.
+  `SIPRealtimeTransport` uses native playback for calls on these SIP backends.
+  Call and video observers each receive one end notification on local hangup.
+- **Migration** — keep the existing imports. The wheel includes the media
+  codecs, including G.722. Install the `sip` extra for Python invite filters
+  or Python Digest credentials. The `rtp` extra remains available.
+  Both SIP backends reject `symmetric_rtp=True`. Media
   addresses must match the signaling peer or an explicit `trusted_media_ips`
   entry. Register known relays before switching. Python invite filters receive
   a detached request for routing with credentials removed. Protocol traces
   report call summaries without raw packets.
 - Rust SIP adds asynchronous authentication and invitation checks, configurable
   playout, jitter, redundancy and comfort noise, and optional BYE reasons.
-
 - Rust `SipVideoBackend` accepts incoming audio and video calls, negotiates
   H.264 by default, and can also negotiate VP8 and VP9. A shared SIP
   dialog controls both tracks.
@@ -40,8 +43,7 @@ User-visible changes in the Python package and Rust workspace.
   RTP clock at 8000 Hz.
 - Rust and Python SIP applications can restrict signaling by IP and UDP port
   with `trusted_peers` and allow separate SDP relays with `trusted_media_ips`.
-  Rust defaults to the peer IP for media. Python keeps its previous routing
-  when both lists are omitted.
+  Both default to the peer IP for media when both lists are omitted.
 - Rust supports `SipVoiceBackendOptions.advertised_ip` for Via, Contact
   and SDP. The setting leaves local bindings and peer checks unchanged.
   Use `..Default::default()` or include the new fields in options literals.
@@ -54,6 +56,8 @@ User-visible changes in the Python package and Rust workspace.
 - SIP audio and video calls now share admission and audio settings. Calls
   without enough RTP ports receive 503. A failed or cancelled media startup
   releases both ports and ends an already answered call.
+- Rust and Python expose `packets_lost` and `concealed_frames` in voice
+  session metadata. Use these counters in place of periodic Python logs.
 - Each DTMF key press now has its own timestamp per call. An RTP peer can
   receive a sequence such as `11#` even before the first audio packet.
 

@@ -144,7 +144,11 @@ impl Binding {
             return Ok(());
         };
         if now >= pending.retry.deadline {
-            return Err("SIP REGISTER timed out".into());
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "SIP REGISTER timed out",
+            )
+            .into());
         }
         if pending.retry.due(now) {
             endpoint.send(self.peer, &pending.request)?;
@@ -180,7 +184,7 @@ impl Binding {
                 self.send(endpoint, None, true, deadline)
             }
             Decision::Success => self.accept(msg),
-            Decision::Fail => Err(format!("SIP REGISTER rejected ({status})").into()),
+            Decision::Fail => Err(format!("REGISTER failed: {status}").into()),
         }
     }
 

@@ -24,8 +24,34 @@ pub(super) fn playout(format: Format) -> Option<Playout> {
     )
 }
 
+// Keep cumulative counters across SSRC changes. The jitter buffer confirms
+// sequence gaps while the playout clock decides whether to synthesize audio.
+#[derive(Default)]
+pub(super) struct Loss {
+    packets_lost: usize,
+    concealed_frames: usize,
+}
+
+impl Loss {
+    fn publish(&self, call: &VoiceSession) {
+        let mut metadata = crate::lock(&call.metadata);
+        metadata.insert("packets_lost".into(), self.packets_lost.into());
+        metadata.insert("concealed_frames".into(), self.concealed_frames.into());
+    }
+}
+
 impl Receiver {
-    fn tick(&mut self) -> Option<Vec<u8>> {
+    pub(crate) fn init_loss(&self, call: &VoiceSession) {
+        self.loss.publish(call);
+    }
+
+    fn conceal(&mut self, call: &VoiceSession, samples: usize) -> Vec<u8> {
+        self.loss.concealed_frames = self.loss.concealed_frames.saturating_add(1);
+        self.loss.publish(call);
+        self.concealer.conceal(samples)
+    }
+
+    fn tick(&mut self, call: &VoiceSession) -> Option<Vec<u8>> {
         let now = self.origin.elapsed().as_secs_f64();
         let history = self.concealer.frame_samples() > 0 && self.transport.format.options.plc;
         let (_, output) = self.playout.as_mut()?.tick(now, history)?;
@@ -36,7 +62,7 @@ impl Receiver {
                 self.concealer.update(&pcm);
                 Some(pcm)
             }
-            Output::Conceal => Some(self.concealer.conceal(samples)),
+            Output::Conceal => Some(self.conceal(call, samples)),
             Output::Noise(level) => {
                 if self.noise.as_ref().is_none_or(|(last, _)| *last != level) {
                     self.noise = Some((
@@ -64,7 +90,7 @@ impl Receiver {
             tokio::select! {
                 _=clock.tick(), if timed=>{
                     if self.transport.format.options.cn { self.transport.silence_tick(); }
-                    if let Some(pcm)=self.tick(){ deliver(&events,&call,pcm).await; }
+                    if let Some(pcm)=self.tick(&call){ deliver(&events,&call,pcm).await; }
                 }
                 result=self.media.recv(&mut buffer)=>{
                     if let Ok(n)=result && let Some(data)=buffer.get(..n){
@@ -146,6 +172,10 @@ impl Receiver {
         call: &Arc<VoiceSession>,
         events: &Events,
     ) {
+        if frame.lost > 0 {
+            self.loss.packets_lost = self.loss.packets_lost.saturating_add(frame.lost);
+            self.loss.publish(call);
+        }
         if let Some(playout) = self.playout.as_mut() {
             playout.put(
                 frame.timestamp,
@@ -159,12 +189,15 @@ impl Receiver {
         };
         // Never allocate unbounded silence for an arbitrary sequence jump.
         if self.transport.format.options.plc && frame.lost > 0 {
-            let count = frame
-                .lost
-                .saturating_mul(self.concealer.frame_samples())
-                .min(self.transport.format.sample_rate() as usize);
-            if count > 0 {
-                deliver(events, call, self.concealer.conceal(count)).await;
+            let samples = self.concealer.frame_samples();
+            let rate = self.transport.format.sample_rate() as usize;
+            if let Some(limit) = rate.checked_div(samples) {
+                for _ in 0..frame.lost.min(limit) {
+                    if call.state() == VoiceSessionState::Ended {
+                        return;
+                    }
+                    deliver(events, call, self.conceal(call, samples)).await;
+                }
             }
         }
         self.concealer.update(&pcm);

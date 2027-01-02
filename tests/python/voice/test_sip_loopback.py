@@ -192,8 +192,6 @@ async def test_authenticated_call_audio_digits_and_remote_hangup() -> None:
 
 
 async def test_g722_rtp_without_sip_uses_a_half_rate_media_clock() -> None:
-    pytest.importorskip("aiortp")
-    pytest.importorskip("G722")
     tx, rx = udp_ports(2, 2)
     phone = RTPVoiceBackend(local_addr=(LOCAL, tx), remote_addr=(LOCAL, rx), payload_type=PT_G722)
     audio: asyncio.Queue[tuple[int, bytes]] = asyncio.Queue()
@@ -235,7 +233,6 @@ async def test_g722_rtp_without_sip_uses_a_half_rate_media_clock() -> None:
 
 
 async def test_rtp_digits_without_sip() -> None:
-    pytest.importorskip("aiortp")
     tx, rx = udp_ports(2, 2)
     sender = RTPVoiceBackend(local_addr=(LOCAL, tx), remote_addr=(LOCAL, rx))
     peer = RTPVoiceBackend(local_addr=(LOCAL, rx), remote_addr=(LOCAL, tx))
@@ -310,8 +307,6 @@ async def test_inbound_video_shares_the_sip_call() -> None:
 async def test_rust_phone(backend, codec: int, incoming: bool, authenticated: bool) -> None:
     from aiosipua import SipDigestAuth
 
-    if backend is SIPVoiceBackend and codec == PT_G722:
-        pytest.importorskip("G722")
     expected_rate = 16000 if codec == PT_G722 else 8000
     password = secrets.token_hex(16) if authenticated else None
     env = os.environ.copy()

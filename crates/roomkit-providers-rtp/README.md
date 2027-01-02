@@ -384,14 +384,17 @@ the emitted PCM, the number of unpadded bytes in `played_bytes` and a final
 estimated duration. An interruption discards queued samples. The phone's
 actual speaker timing is unknown.
 
+The voice session metadata includes `packets_lost` for confirmed gaps
+and `concealed_frames` for synthesized replacements. The counters start at
+zero, are cumulative per call and remain available at disconnect. A sender
+pause alone does not imply a missing RTP sequence number.
+
 ### Interoperability tests
 
 To exercise the Rust and Python backends together, use an interpreter with
 this checkout's Python package, the SIP extra, pytest and pytest-asyncio.
-Follow the [Python setup for PCMA](../../guide/python.md#check-python-calls-against-rust)
-to get the A-law fix missing from the published `aiortp` 0.8.0 wheel.
-Install Python's optional `G722` package for wideband voice-only calls.
-The combined backend includes G.722. The test exchanges audio and keypad
+Install `aiortp` for the independent Python video peer. Both Python
+backends include G.722. The test exchanges audio and keypad
 events with both Python backends in both directions without a PBX. It
 also sends a fragmented H.264 picture from Python to Rust and back over
 standalone RTP and a SIP call.

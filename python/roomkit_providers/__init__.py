@@ -14,6 +14,6 @@ and each module holds the provider's class and its configuration:
     roomkit_providers.whatsapp   linked devices, text, voice and video
 """
 
-__version__ = "0.33.0"
+__version__ = "0.34.0"
 
 __all__ = ["__version__"]

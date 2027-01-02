@@ -1,21 +1,6 @@
-"""Unit tests for SIP helper functions introduced for v0.7.0a17.
+"""SIP hangup reason parsing and formatting."""
 
-Covers three small but release-relevant helpers that are otherwise
-exercised only indirectly through the BYE / disconnect paths:
-
-* ``parse_bye_reason`` — RFC 3326 ``Reason`` header parser.
-* ``_format_q850_reason`` — outbound Reason header builder.
-* ``SIPAudioMixin._resolve_in_dialog_destination`` — Contact-vs-source
-  destination picker for in-dialog requests on inbound calls.
-"""
-
-from __future__ import annotations
-
-import sys
-from unittest.mock import MagicMock
-
-import pytest
-from roomkit_providers.voice._sip_audio import SIPAudioMixin, _format_q850_reason
+from roomkit_providers.voice._sip_audio import _format_q850_reason
 from roomkit_providers.voice._sip_types import parse_bye_reason
 
 # ---------------------------------------------------------------------------
@@ -113,55 +98,3 @@ class TestFormatQ850Reason:
     def test_empty_text_drops_text_field(self) -> None:
         # Empty string is falsy → no ``text=""`` appended.
         assert _format_q850_reason(16, "") == "Q.850 ;cause=16"
-
-
-# ---------------------------------------------------------------------------
-# _resolve_in_dialog_destination
-# ---------------------------------------------------------------------------
-
-
-class _Mixin(SIPAudioMixin):
-    """Concrete subclass so we can call the mixin method without the full SIP backend wiring."""
-
-
-class TestResolveInDialogDestination:
-    """Picks Contact URI over L3 source — central to the BYE-routing fix."""
-
-    @pytest.fixture
-    def parse_uri(self, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-        module = MagicMock()
-        monkeypatch.setitem(sys.modules, "aiosipua", module)
-        return module.parse_uri
-
-    @pytest.mark.parametrize(
-        ("target", "host", "port", "expected"),
-        [
-            ("<sip:carrier@203.0.113.5:5061>", "203.0.113.5", 5061, ("203.0.113.5", 5061)),
-            ("<sip:carrier@203.0.113.5>", "203.0.113.5", None, ("203.0.113.5", 5060)),
-            ("", "", None, ("10.0.0.1", 5060)),
-            ("<sip:>", "", 5060, ("10.0.0.1", 5060)),
-        ],
-        ids=["contact", "default-port", "no-target", "no-host"],
-    )
-    def test_contact_or_source(
-        self,
-        parse_uri: MagicMock,
-        target: str,
-        host: str,
-        port: int | None,
-        expected: tuple[str, int],
-    ) -> None:
-        parse_uri.return_value = MagicMock(host=host, port=port)
-        call = MagicMock(source_addr=("10.0.0.1", 5060))
-        call.dialog.remote_target = target
-        assert _Mixin()._resolve_in_dialog_destination(call) == expected
-        if target:
-            parse_uri.assert_called_once_with(target)
-        else:
-            parse_uri.assert_not_called()
-
-    def test_falls_back_to_source_when_parse_fails(self, parse_uri: MagicMock) -> None:
-        parse_uri.side_effect = ValueError("bad uri")
-        call = MagicMock(source_addr=("10.0.0.1", 5060))
-        call.dialog.remote_target = "<not a uri>"
-        assert _Mixin()._resolve_in_dialog_destination(call) == call.source_addr

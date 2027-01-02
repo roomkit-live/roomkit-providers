@@ -120,9 +120,11 @@ impl Worker {
                     .send(peer, &signaling::rejection_ack(&out.call, msg)?)?;
                 let out = self.calling.remove(id).ok_or("missing outbound call")?;
                 drop(
-                    out.dial
-                        .result
-                        .send(Err(format!("SIP INVITE rejected ({status})").into())),
+                    out.dial.result.send(Err(format!(
+                        "Call rejected: {status} {}",
+                        aiosipua::dialog::default_reason(status)
+                    )
+                    .into())),
                 );
             }
             InviteAction::Trying | InviteAction::Ringing => out.retry.provisional(),

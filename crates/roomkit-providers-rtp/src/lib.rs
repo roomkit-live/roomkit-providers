@@ -115,7 +115,12 @@ impl RtpVoiceBackend {
             .cloned()
     }
 
-    async fn open(
+    /// Open the call with application-owned port leases. Use None for the
+    /// configured allocator. A voice-only call has no video lease.
+    ///
+    /// # Errors
+    /// Returns an error for invalid leases, socket failures or missing peers.
+    pub async fn connect_with_ports(
         &self,
         room_id: &RoomId,
         participant_id: &ParticipantId,
@@ -125,6 +130,7 @@ impl RtpVoiceBackend {
     ) -> Result<Arc<VoiceSession>, ChannelError> {
         let video = match self.video.get() {
             Some(support) => Some(support.direct(&mut metadata, ports.1).await?),
+            None if ports.1.is_some() => return Err("unexpected video port".into()),
             None => None,
         };
         let (transport, receiver) = self.options.open(&mut metadata, ports.0).await?;
@@ -150,6 +156,7 @@ impl RtpVoiceBackend {
         pending: Option<video::Pending>,
         on_call: Vec<Ready>,
     ) -> Result<Arc<VoiceSession>, ChannelError> {
+        receiver.init_loss(&session);
         let video = pending
             .map(|pending| {
                 self.video
@@ -214,7 +221,7 @@ impl VoiceBackend for RtpVoiceBackend {
         channel_id: &'a ChannelId,
         metadata: Option<Metadata>,
     ) -> VoiceFuture<'a, Arc<VoiceSession>> {
-        Box::pin(self.open(
+        Box::pin(self.connect_with_ports(
             room_id,
             participant_id,
             channel_id,

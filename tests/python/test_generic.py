@@ -66,6 +66,7 @@ SHARED_MODULES = {
     "bindings/python/src/av/config.rs",
     "bindings/python/src/av/events.rs",
     "bindings/python/src/av/mod.rs",
+    "bindings/python/src/av/realtime.rs",
     "bindings/python/src/av/sip.rs",
     "python/roomkit_providers/tts/_library.py",
     "python/roomkit_providers/local_models/_registry.py",
