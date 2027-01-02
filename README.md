@@ -88,7 +88,7 @@ channels and agents.
 | **[Calls and video][transports]** | Browsers, SIP, LiveKit, Twilio, WebTransport, microphones, webcams, recording, overlays |
 | **[Audio processing][pipeline]** | Echo cancellation, gain, noise reduction, voice activity, end of turn, speaker labels, wake phrases |
 | **[Decisions][classifiers]** | Gemini, Jev, llama.cpp, MLX, OpenAI, System One |
-| **[Storage and operations][storage]** | SQLite, PostgreSQL, Redis, OpenTelemetry, Pyroscope |
+| **[Storage and operations][storage]** | SQLite, PostgreSQL, Redis, OpenTelemetry, Pyroscope, [live audio monitoring](#see-what-happens-in-a-call) |
 
 The [provider catalogue][providers] gives the Python import and the Rust crate
 of each one. Something missing? [Propose a provider][issues].
@@ -140,6 +140,43 @@ git clone https://github.com/roomkit-live/roomkit-examples
 The [example index][examples] sorts them by topic. For voice agents, start with
 the [voice and video examples][voice-examples].
 
+### See what happens in a call
+
+`AudioTelemetry` sends a copy of the call audio to a monitor while the call
+runs. [Audio Telemetry Engine][engine] is an open source one: its **Monitor**
+tab shows levels, clipping, pauses and overlapping speech for each side of the
+call. [Start it on your machine][engine-start], open <http://127.0.0.1:8000>
+and select **Monitor**. Then send a mono 16-bit WAV file at playback speed:
+
+```python
+import asyncio
+import wave
+
+from roomkit_providers.audio_telemetry import AudioTelemetry
+
+
+async def main() -> None:
+    with wave.open("call.wav") as wav:
+        rate = wav.getframerate()
+        track = AudioTelemetry("http://127.0.0.1:8000/v1/ingest", "demo", "caller", rate)
+        try:
+            while pcm := wav.readframes(rate // 50):
+                if not track.push_pcm(pcm, rate):
+                    break
+                await asyncio.sleep(0.02)
+        finally:
+            await track.close()
+
+
+asyncio.run(main())
+```
+
+For a live call, [connect one track to each side of a voice channel][monitoring].
+The [console example][monitoring-example] sends two voices without a microphone
+or an API key, and can also monitor a Gemini Live conversation. Any receiver
+that accepts `audio/L16` over HTTP works. It gets the raw audio, so only use one
+you trust.
+
 ## Documentation
 
 | Guide | What it covers |
@@ -180,6 +217,8 @@ and services have their own terms.
 [classifiers]: https://github.com/roomkit-live/roomkit-providers/blob/main/guide/classifiers.md
 [conduct]: https://github.com/roomkit-live/roomkit-providers/blob/main/CODE_OF_CONDUCT.md
 [contributing]: https://github.com/roomkit-live/roomkit-providers/blob/main/CONTRIBUTING.md
+[engine]: https://github.com/karmishhh/audio-telemetry-engine
+[engine-start]: https://github.com/karmishhh/audio-telemetry-engine#quickstart
 [examples]: https://github.com/roomkit-live/roomkit-providers/blob/main/examples/README.md
 [images]: https://github.com/roomkit-live/roomkit-providers/blob/main/guide/providers.md#images-and-vision
 [install]: https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md#installation
@@ -187,6 +226,8 @@ and services have their own terms.
 [license]: https://github.com/roomkit-live/roomkit-providers/blob/main/LICENSE
 [llm]: https://github.com/roomkit-live/roomkit-providers/blob/main/guide/providers.md#language-models
 [messaging]: https://github.com/roomkit-live/roomkit-providers/blob/main/guide/providers.md#messaging
+[monitoring]: https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md#audio-telemetry
+[monitoring-example]: https://github.com/roomkit-live/roomkit-examples/blob/main/python/realtime/README.md#monitor-both-sides-of-a-call
 [notices]: https://github.com/roomkit-live/roomkit-providers/blob/main/python/roomkit_providers/licenses/native_dependencies.txt
 [pipeline]: https://github.com/roomkit-live/roomkit-providers/blob/main/guide/providers.md#audio-pipeline
 [providers]: https://github.com/roomkit-live/roomkit-providers/blob/main/guide/providers.md

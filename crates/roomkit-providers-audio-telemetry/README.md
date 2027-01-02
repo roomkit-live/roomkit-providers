@@ -3,7 +3,7 @@
 `AudioTelemetry` copies one continuous PCM track to a streaming HTTP POST.
 The receiver needs to accept [mono audio/L16](https://www.rfc-editor.org/rfc/rfc4856#section-2.1.15)
 and the `source`, `track` and `offset_ms` query parameters. One receiver is the
-[external stream monitor for Audio Telemetry Engine](https://github.com/karmishhh/audio-telemetry-engine/pull/1).
+**Monitor** tab of [Audio Telemetry Engine](https://github.com/karmishhh/audio-telemetry-engine/blob/main/docs/api.md#monitor-external-audio-over-http).
 See the [Python guide](../../guide/python.md#audio-telemetry) for channel taps.
 
 ## Rust

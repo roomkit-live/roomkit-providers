@@ -468,7 +468,9 @@ Use `tag(**labels)` for custom labels. If the installed sampler lacks
 
 ## Audio telemetry
 
-`AudioTelemetry` accepts decoded frames from any backend.
+`AudioTelemetry` accepts decoded frames from any backend and sends them to an
+HTTP receiver, such as the **Monitor** tab of
+[Audio Telemetry Engine](https://github.com/karmishhh/audio-telemetry-engine/blob/main/docs/api.md#monitor-external-audio-over-http).
 To observe both sides of a voice channel,
 register taps once on the channel, then enable individual sessions explicitly.
 
