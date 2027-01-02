@@ -5,7 +5,13 @@ use roomkit::voice::{SpeakerSegment, TranscriptionResult};
 use serde_json::Value;
 
 /// The sentence a stream reports, or nothing for a sign of life.
-pub(super) fn sentence(payload: &Value, diarize: bool) -> Option<TranscriptionResult> {
+///
+/// `labelled` tells whether the service can name the languages of the call.
+pub(super) fn sentence(
+    payload: &Value,
+    diarize: bool,
+    labelled: bool,
+) -> Option<TranscriptionResult> {
     let sentence = payload.pointer("/output/sentence")?;
     let set = |name: &str| sentence.get(name).and_then(Value::as_bool) == Some(true);
     if set("heartbeat") {
@@ -23,7 +29,7 @@ pub(super) fn sentence(payload: &Value, diarize: bool) -> Option<TranscriptionRe
         result.language = sentence
             .get("language")
             .and_then(Value::as_str)
-            .filter(|code| !matches!(*code, "" | "unknown"))
+            .filter(|code| labelled && !matches!(*code, "" | "unknown"))
             .map(str::to_owned);
         if diarize {
             result.segments = segment(sentence).into_iter().collect();
@@ -47,13 +53,13 @@ pub(super) fn recording(answer: &Value, diarize: bool) -> Result<TranscriptionRe
             .filter_map(segment)
             .collect();
     }
-    // `sentence` is the latest one, so its words are those of the recording
-    // only when it is also the first.
-    if let Some(only) = answer
+    // The service numbers `sentence` after the latest one and fills it with the
+    // whole recording. Words that cover a part of the text only would mislead.
+    if let Some(whole) = answer
         .get("sentence")
-        .filter(|s| s.get("sentence_id").and_then(Value::as_u64) == Some(1))
+        .filter(|sentence| self::text(sentence) == result.text)
     {
-        result.words = words(only);
+        result.words = words(whole);
     }
     Ok(result)
 }

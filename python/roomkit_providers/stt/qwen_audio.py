@@ -16,7 +16,9 @@ class QwenAudioSTTConfig(Config, vendor="qwen_audio", extra="forbid"):
     ``model`` transcribes recordings of up to five minutes and
     ``streaming_model`` follows a microphone. The service sends no partial
     text for some languages, French among them: a stream then only returns
-    each sentence once it is final. ``diarize`` labels the speakers of a
+    each sentence once it is final. A stream names its language only when each
+    of ``language_hints``, or the language of the call, is ``en``, ``es``,
+    ``ja``, ``ko``, ``pt`` or ``zh``. ``diarize`` labels the speakers of a
     recording; in a stream the service has to enable it for the account.
     """
 

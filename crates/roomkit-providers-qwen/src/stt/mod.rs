@@ -95,6 +95,7 @@ impl SttProvider for QwenAudioSTTProvider {
             Session {
                 provider: self,
                 language,
+                labelled: self.config.labelled(language),
                 task: Task::new(NAME),
             },
         )
@@ -112,6 +113,7 @@ fn mono(chunk: AudioChunk) -> Result<bytes::Bytes> {
 struct Session<'a> {
     provider: &'a QwenAudioSTTProvider,
     language: Option<&'a str>,
+    labelled: bool,
     task: Task,
 }
 
@@ -143,7 +145,7 @@ impl Wire for Session<'_> {
     fn receive(&mut self, event: &Value) -> Result<(Option<TranscriptionResult>, bool)> {
         Ok(match self.task.read(event)? {
             Event::Result(payload) => (
-                transcript::sentence(payload, self.provider.config.diarize),
+                transcript::sentence(payload, self.provider.config.diarize, self.labelled),
                 false,
             ),
             Event::Finished => (None, true),

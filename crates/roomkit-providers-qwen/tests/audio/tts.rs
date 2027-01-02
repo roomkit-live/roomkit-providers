@@ -176,7 +176,7 @@ async fn a_dead_kept_socket_is_replaced() {
 async fn blank_text_says_nothing() {
     let peer = Peer::new().await;
     let tts = provider(&peer.url(), |_| {});
-    for text in ["", " \n", "…"] {
+    for text in ["", " \n", "…", " \u{1f60a}\n"] {
         let service = async {
             let mut call = peer.accept().await;
             while call.next().await.is_some() {}
@@ -187,6 +187,36 @@ async fn blank_text_says_nothing() {
             () = service => panic!("the client gave up before its answer"),
         }
     }
+}
+
+#[tokio::test]
+async fn a_silent_end_stays_out_of_the_text() {
+    let peer = Peer::new().await;
+    let tts = provider(&peer.url(), |_| {});
+    let service = async {
+        let mut call = peer.accept().await;
+        let first = task(&mut call, &[1, 0]).await;
+        assert_eq!(first, ["Ready.", " \u{1f60a} Come", " in."]);
+        // The end of a reply stays out of the next one.
+        assert_eq!(task(&mut call, &[2, 0]).await, ["5 €"]);
+        call
+    };
+    let client = async {
+        for reply in [
+            &[
+                "Ready. ",
+                "\u{1f60a} ",
+                "Come ",
+                "in. ",
+                "\u{2764}\u{fe0f}\n",
+            ][..],
+            &["5 € "],
+        ] {
+            let chunks = tts.synthesize_stream_input(pieces(reply), None, None);
+            chunks.try_collect::<Vec<_>>().await.unwrap();
+        }
+    };
+    let (_call, ()) = tokio::join!(service, client);
 }
 
 #[tokio::test]

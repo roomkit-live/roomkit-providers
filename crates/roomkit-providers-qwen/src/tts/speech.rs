@@ -28,6 +28,8 @@ struct Turn {
     fed: Instant,
     /// When the wait for more audio ends, once the text of the task is complete.
     deadline: Option<Instant>,
+    /// Text without a sound that no word has followed yet.
+    held: String,
 }
 
 struct Speech<'a> {
@@ -84,15 +86,15 @@ impl Speech<'_> {
             Ok::<_, roomkit::ChannelError>((task, socket, Instant::now()))
         };
         tokio::pin!(start);
-        while started.is_none() || !(ended || has_speech(&words)) {
+        while started.is_none() || !(ended || speakable(&words)) {
             tokio::select! {
                 ready = &mut start, if started.is_none() => started = Some(ready?),
-                piece = text.try_next(), if !(ended || has_speech(&words)) => match piece? {
+                piece = text.try_next(), if !(ended || speakable(&words)) => match piece? {
                     Some(piece) => words.push_str(&piece),
                     None => ended = true,
                 },
             }
-            if ended && !has_speech(&words) {
+            if ended && !speakable(&words) {
                 self.text = None;
                 return Ok(false);
             }
@@ -112,6 +114,7 @@ impl Speech<'_> {
             socket,
             fed,
             deadline: None,
+            held: String::new(),
         };
         turn.say(&words).await?;
         if ended {
@@ -200,9 +203,24 @@ impl Speech<'_> {
     }
 }
 
+/// Whether the service has something to say before the silent end of a text.
+fn speakable(text: &str) -> bool {
+    has_speech(text.trim_end_matches(is_silent))
+}
+
+/// Spaces, and the emojis the service skips.
+fn is_silent(c: char) -> bool {
+    c.is_whitespace()
+        || matches!(c, '\u{200d}' | '\u{2600}'..='\u{27bf}' | '\u{2b50}' | '\u{fe0f}' | '\u{1f000}'..='\u{1faff}')
+}
+
 impl Turn {
+    /// The voice makes up a syllable for a space or an emoji that ends the
+    /// text, so they wait for the next words and are dropped without any.
     async fn say(&mut self, text: &str) -> Result<()> {
-        let mut rest = text;
+        let mut text = std::mem::take(&mut self.held) + text;
+        self.held = text.split_off(text.trim_end_matches(is_silent).len());
+        let mut rest = &*text;
         while !rest.is_empty() {
             let end = rest.char_indices().nth(TEXT_LIMIT).map(|(at, _)| at);
             let (part, after) = rest.split_at(end.unwrap_or(rest.len()));

@@ -58,7 +58,7 @@ async fn heard(call: &mut Call, id: &str, sentence: Value) {
 async fn a_microphone_yields_sentence_after_sentence() {
     let peer = Peer::new().await;
     let stt = provider(&peer.url(), |config| {
-        config.language_hints = vec!["en-US".into(), "fr-CA".into(), "en-GB".into()];
+        config.language_hints = vec!["en-US".into(), "es-MX".into(), "en-GB".into()];
         config.vocabulary = [("RoomKit".into(), 5)].into();
         config.context = Some("A call about RoomKit.".into());
         config.near_field = true;
@@ -77,7 +77,7 @@ async fn a_microphone_yields_sentence_after_sentence() {
             json!({
                 "format": "pcm",
                 "sample_rate": 16000,
-                "language_hints": ["en", "fr"],
+                "language_hints": ["en", "es"],
                 "vocabulary": {"RoomKit": 5},
                 "vad_model": "near_meeting_16k",
                 "max_sentence_silence": 500,
@@ -150,6 +150,36 @@ async fn a_microphone_yields_sentence_after_sentence() {
     assert_eq!(results[3].language, None);
     // Labels nobody asked for stay out.
     assert_eq!(results[2].segments, []);
+}
+
+#[tokio::test]
+async fn a_stream_keeps_the_labels_it_can_trust() {
+    let peer = Peer::new().await;
+    let stt = provider(&peer.url(), |config| {
+        config.language_hints = vec!["fr".into()];
+    });
+    let undeclared = provider(&peer.url(), |_| {});
+    for (stt, language, expected) in [
+        (&stt, None, None),
+        (&stt, Some("en-GB"), Some("en")),
+        (&undeclared, None, None),
+    ] {
+        let service = async {
+            let mut call = peer.accept().await;
+            let (id, _) = call.start().await;
+            audio(&mut call).await;
+            let sentence = json!({"sentence_id": 1, "sentence_end": true,
+                "text": "Bonjour.", "language": "en"});
+            heard(&mut call, &id, sentence).await;
+            call.event(&id, "task-finished", json!({"output": {}}))
+                .await;
+        };
+        let results = stt.transcribe_stream(microphone(vec![pcm(3200)]), language);
+        let ((), results) = tokio::join!(service, results.try_collect::<Vec<_>>());
+        let results = results.unwrap();
+        assert_eq!(results[0].text, "Bonjour.");
+        assert_eq!(results[0].language.as_deref(), expected);
+    }
 }
 
 #[tokio::test]
@@ -325,9 +355,27 @@ async fn a_recording_names_its_speakers() {
 }
 
 #[tokio::test]
+async fn words_cover_the_whole_recording_or_are_left_out() {
+    let words = json!([{"text": "Hello", "begin_time": 0}, {"text": " Bye", "begin_time": 900}]);
+    let reply = |text: &str| {
+        json!({"text": "Hello. Bye. ",
+            "sentence": {"sentence_id": 2, "text": text, "words": words}})
+    };
+    let replies = vec![(200, reply("Hello. Bye. ")), (200, reply("Bye. "))];
+    let (url, _) = https(FILES, replies).await;
+    let stt = provider(&url, |_| {});
+    let whole = transcribed(&stt, SttAudio::Chunk(pcm(3200)), None).await;
+    assert_eq!(whole.words.len(), 2);
+    assert_eq!(whole.words[1]["begin_time"], 900);
+    let part = transcribed(&stt, SttAudio::Chunk(pcm(3200)), None).await;
+    assert_eq!((&*part.text, part.words.len()), ("Hello. Bye.", 0));
+}
+
+#[tokio::test]
 async fn a_recording_can_stay_at_its_address() {
     let words = json!([{"text": "Hi", "begin_time": 0, "end_time": 300}]);
-    let reply = json!({"text": "Hi", "sentence": {"sentence_id": 1, "words": words}});
+    let reply =
+        json!({"text": "Hi", "sentence": {"sentence_id": 1, "text": "Hi ", "words": words}});
     let (url, requests) = https(FILES, vec![(200, reply); 5]).await;
     let stt = provider(&url, |config| config.near_field = true);
     let mut sources = Vec::new();

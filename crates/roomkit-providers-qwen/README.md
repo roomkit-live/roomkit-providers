@@ -33,6 +33,12 @@ service can read.
 - The service sends interim text in Chinese, English, Japanese, Korean,
   Portuguese, Spanish and Indonesian. **In any other language, French
   included, a stream only returns complete sentences.**
+- A result names its `language` only when `language_hints`, or the language of
+  the call, are all among English, Spanish, Japanese, Korean, Portuguese and
+  Chinese. The service labels French as English or Spanish.
+- In a quiet room, background noise can start sentences that end without text.
+  Set `near_field`, or `speech_noise_threshold` to 0.3, when speech starts
+  drive your application.
 - `diarize` names the speakers in `segments`. The service offers it for
   recordings, and by invitation for streams.
 - `context` and `vocabulary` help with names and terms. `near_field` suits a

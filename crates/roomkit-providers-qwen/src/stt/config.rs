@@ -4,6 +4,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
+/// The languages a stream names correctly.
+const LABELLED: [&str; 6] = ["en", "es", "ja", "ko", "pt", "zh"];
+
 /// Settings shared by live streams and recordings.
 #[derive(Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -26,7 +29,8 @@ pub struct QwenAudioSTTConfig {
     /// Languages to expect. Empty for automatic detection. A stream returns
     /// interim text in Chinese, English, Japanese, Korean, Portuguese,
     /// Spanish and Indonesian. With any other language, French included, only
-    /// complete sentences arrive.
+    /// complete sentences arrive. Results name their language only when each
+    /// hint is one of the first six of these.
     pub language_hints: Vec<String>,
     /// Words to favor, each with a weight from 1 to 5, or 50 for the most
     /// important ones.
@@ -156,6 +160,14 @@ impl QwenAudioSTTConfig {
             }
         }
         Ok(codes)
+    }
+
+    /// Whether a stream's language label can be believed. The service calls
+    /// French English or Spanish, whatever the hints, and Italian Spanish.
+    pub(super) fn labelled(&self, language: Option<&str>) -> bool {
+        self.languages(language).is_ok_and(|declared| {
+            !declared.is_empty() && declared.iter().all(|code| LABELLED.contains(&&**code))
+        })
     }
 
     fn shared(&self, language: Option<&str>) -> Result<Map<String, Value>> {
