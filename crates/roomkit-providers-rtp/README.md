@@ -202,6 +202,58 @@ The default timeout is 30 seconds. If the dialog ends or the deadline
 elapses before a final NOTIFY, the result is `None`. This includes a peer refusing REFER without sending a
 notification. Avoid automatically repeating the request on another leg.
 
+### Realtime voice
+
+Enable `sip` and add `roomkit-realtime` at the same revision as `roomkit`.
+Wrap a shared phone in `SipRealtimeTransport`. For each call, give the
+channel the original session from `on_call` or `dial`. The channel uses
+the negotiated PCM rate (8 kHz for G.711 and 16 kHz for G.722) to convert
+between the phone and the rates your model needs.
+
+```rust
+# #[cfg(feature = "sip")]
+# async fn attach(
+#     phone: std::sync::Arc<roomkit_providers_rtp::sip::SipVoiceBackend>,
+#     call: std::sync::Arc<roomkit::voice::VoiceSession>,
+#     provider: std::sync::Arc<dyn roomkit_realtime::RealtimeVoiceProvider>,
+# ) -> Result<(), roomkit::ChannelError> {
+use roomkit::voice::VoiceBackend;
+use roomkit_providers_rtp::sip::SipRealtimeTransport;
+use roomkit_realtime::{RealtimeVoiceChannel, RealtimeVoiceChannelOptions};
+use std::sync::Arc;
+
+let transport = Arc::new(SipRealtimeTransport::new(Arc::clone(&phone)));
+let channel = RealtimeVoiceChannel::new(
+    "realtime".try_into()?, provider, transport,
+    RealtimeVoiceChannelOptions {
+        input_sample_rate: 16000,
+        output_sample_rate: 24000,
+        ..Default::default()
+    },
+)?;
+let session = channel.start_session(
+    "room".try_into()?, "caller".try_into()?, Arc::clone(&call), Default::default(),
+).await?;
+
+// Keep the channel alive for the conversation. At local teardown:
+channel.end_session(&session).await;
+phone.disconnect(&call).await?;
+# channel.close().await;
+# Ok(())
+# }
+```
+
+A remote hangup ends the bound realtime session. Closing the adapter
+detaches its sessions and subscriptions and leaves the phone running.
+To end the call locally, disconnect the original SIP session as shown above.
+
+The adapter combines model chunks into 20 ms packets. At the end of a
+response it pads a short final packet with silence. Playback observers see
+the emitted PCM, the number of unpadded bytes in `played_bytes` and a final
+`playback_ended` marker. `wait_playback` waits through the last packet's
+estimated duration. An interruption discards queued samples. The phone's
+actual speaker timing is unknown.
+
 ### Interoperability tests
 
 To exercise the Rust and Python backends together, use an interpreter with
@@ -218,7 +270,8 @@ ROOMKIT_PYTHON=/path/to/python cargo test -p roomkit-providers-rtp --features si
 The optional PBX tests use Asterisk with PJSIP on Ubuntu x86-64. The fixture
 starts its own instance on loopback in a temporary directory, generates
 one-time credentials and removes the configuration on exit. It checks
-authenticated echo for all three codecs, a call to a registered extension,
+authenticated echo for all three codecs, a realtime channel with a simulated
+model at 16 kHz input and 24 kHz output, a call to a registered extension,
 a blind transfer to a third extension, two-way audio after the original
 caller leaves, hangup and contact removal. It runs with a single PBX address
 and with separate signaling and media addresses. The Rust test also checks

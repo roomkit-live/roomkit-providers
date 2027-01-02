@@ -8422,6 +8422,7 @@ dependencies = [
  "md-5",
  "nanoaudio-g722",
  "roomkit",
+ "roomkit-realtime",
  "serde_json",
  "sha2 0.11.3",
  "subtle",

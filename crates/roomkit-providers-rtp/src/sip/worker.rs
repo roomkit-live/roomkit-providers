@@ -97,7 +97,9 @@ impl Worker {
                     Some(Command::Dial(dial)) => self.dial(*dial),
                     Some(Command::Transfer(request)) => self.transfer(request),
                     Some(Command::Hangup(session, result)) => {
-                        drop(result.send(self.hangup(&session).await));
+                        let outcome = self.hangup(&session).await;
+                        self.events.realtime.release(&session);
+                        drop(result.send(outcome));
                     }
                     Some(Command::Close) | None => break,
                 },
@@ -117,7 +119,7 @@ impl Worker {
                 },
             }
         }
-        for (_, mut call) in self.active.drain() {
+        for call in self.active.values_mut() {
             drop(self.endpoint.hangup(call.peer, &mut call.dialog));
         }
         for (_, out) in self.calling.drain() {
@@ -127,6 +129,9 @@ impl Worker {
             drop(self.endpoint.hangup(inc.peer, &mut inc.call.dialog));
         }
         drop(self.rtp.close().await);
+        for call in self.active.values() {
+            self.events.realtime.release(&call.session);
+        }
         self.registrar.close(&self.endpoint, &socket).await;
     }
 

@@ -6,6 +6,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ### SIP and RTP calls
 
+- Rust `SipRealtimeTransport` connects established calls to a realtime voice
+  channel, reports the negotiated PCM rate and tracks interrupted playback.
 - Rust applications can use `RtpVoiceBackend` for standalone RTP audio with
   PCMU, PCMA, G.722 or L16, keypad events, RTCP reports and playback interruption.
 - The optional Rust `sip` feature adds `SipVoiceBackend` for direct calls

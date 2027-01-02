@@ -4,6 +4,8 @@ pub use auth::{AuthResolver, SipDigestAuth};
 mod media;
 mod options;
 pub use options::{DialOptions, SipVoiceBackendOptions};
+mod realtime;
+pub use realtime::SipRealtimeTransport;
 mod registration;
 mod route;
 pub use registration::RegisterOptions;
@@ -57,6 +59,7 @@ struct Events {
     resolver: Mutex<Option<AuthResolver>>,
     calls: Arc<Subscribers<Ready>>,
     disconnected: Arc<Subscribers<Ready>>,
+    realtime: realtime::Adapters,
 }
 
 /// RoomKit voice transport for direct calls. A single signaling task owns
@@ -221,13 +224,25 @@ impl VoiceBackend for SipVoiceBackend {
         self.rtp.send_audio(session, audio)
     }
     fn is_playing(&self, session: &VoiceSession) -> bool {
-        self.rtp.is_playing(session)
+        self.rtp.is_playing(session) || self.events.realtime.active(session)
     }
     fn interrupt(&self, session: &VoiceSession) {
+        self.events.realtime.interrupt(session);
         self.rtp.interrupt(session);
     }
     fn cancel_audio<'a>(&'a self, session: &'a VoiceSession) -> VoiceFuture<'a, bool> {
-        self.rtp.cancel_audio(session)
+        Box::pin(async move {
+            let active = self.events.realtime.interrupt(session);
+            Ok(self.rtp.cancel_audio(session).await? || active)
+        })
+    }
+    fn end_of_response(&self, session: &VoiceSession) {
+        self.events.realtime.end(session);
+    }
+    fn wait_playback<'a>(&'a self, session: &'a VoiceSession) -> VoiceFuture<'a, bool> {
+        Box::pin(async move {
+            Ok(self.events.realtime.wait(session).await && self.rtp.wait_playback(session).await?)
+        })
     }
     fn disconnect<'a>(&'a self, session: &'a VoiceSession) -> VoiceFuture<'a> {
         Box::pin(async move {

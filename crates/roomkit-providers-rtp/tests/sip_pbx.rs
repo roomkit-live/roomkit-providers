@@ -259,3 +259,89 @@ async fn transfer_the_registered_desk_to_another_extension() -> Result {
     other.close().await?;
     caller.close().await
 }
+
+#[tokio::test]
+#[ignore = "requires the local Asterisk test fixture"]
+async fn realtime_model_audio_round_trips_through_the_pbx() -> Result {
+    use roomkit::model::{ChannelId, ParticipantId, RoomId};
+    use roomkit_providers_rtp::sip::SipRealtimeTransport;
+    use roomkit_realtime::{
+        MockRealtimeProvider, RealtimeVoiceChannel, RealtimeVoiceChannelOptions,
+    };
+
+    let phone = Arc::new(phone());
+    phone.start().await?;
+    let model = Arc::new(MockRealtimeProvider::default());
+    let transport = Arc::new(SipRealtimeTransport::new(Arc::clone(&phone)));
+    let channel = RealtimeVoiceChannel::new(
+        ChannelId::new("realtime")?,
+        Arc::<MockRealtimeProvider>::clone(&model),
+        Arc::<SipRealtimeTransport>::clone(&transport),
+        RealtimeVoiceChannelOptions {
+            input_sample_rate: 16000,
+            output_sample_rate: 24000,
+            ..Default::default()
+        },
+    )?;
+    let (tx, mut audio) = mpsc::unbounded_channel();
+    let off = transport
+        .on_audio_received(Arc::new(move |session, _| {
+            drop(tx.send(session));
+            Box::pin(async { Ok(()) })
+        }))
+        .ok_or("no realtime audio")?;
+    for codec in [0, 8, 9] {
+        let call = phone
+            .dial(
+                &format!("sip:600@{}", pbx()),
+                "sip:caller@127.0.0.1",
+                pbx(),
+                options(codec)?,
+            )
+            .await?;
+        let rt = channel
+            .start_session(
+                RoomId::new("room")?,
+                ParticipantId::new("caller")?,
+                Arc::clone(&call),
+                roomkit_realtime::StartSessionOptions::default(),
+            )
+            .await?;
+        let rate = if codec == 9 { 16000 } else { 8000 };
+        assert_eq!(rt.metadata.lock().unwrap()["transport_sample_rate"], rate);
+        model.simulate_response_start(&rt).await?;
+        model
+            .simulate_audio(&rt, 1000_i16.to_le_bytes().repeat(4800).into())
+            .await?;
+        model.simulate_response_end(&rt).await?;
+        timeout(WAIT, async {
+            while let Some(session) = audio.recv().await {
+                if Arc::ptr_eq(&session, &rt)
+                    && model.sent_audio().iter().any(|(id, frame)| {
+                        *id == rt.id
+                            && frame
+                                .as_chunks::<2>()
+                                .0
+                                .iter()
+                                .any(|s| i16::from_le_bytes(*s).abs_diff(1000) < 100)
+                    })
+                {
+                    return Ok(());
+                }
+            }
+            Result::Err("no audio returned to model".into())
+        })
+        .await??;
+        channel
+            .wait_idle(&rt.room_id, &roomkit_realtime::WaitIdleOptions::default())
+            .await?;
+        assert!(timeout(WAIT, transport.wait_playback(&rt)).await??);
+        channel.end_session(&rt).await;
+        assert!(phone.get_session(&call.id).is_some());
+        phone.disconnect(&call).await?;
+    }
+    off();
+    channel.close().await;
+    phone.close().await?;
+    Ok(())
+}
