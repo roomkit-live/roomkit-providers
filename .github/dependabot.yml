@@ -22,6 +22,11 @@ updates:
       # roomkit-rs first, then here (RMK-2287).
       - dependency-name: jiff
         update-types: ["version-update:semver-major"]
+      # The Nostr types of Block's Buzz crates, which are written on 0.44:
+      # a later version here would be a second, incompatible set of types.
+      # Remove once the pinned buzz-core and buzz-sdk have moved.
+      - dependency-name: nostr
+        versions: [">=0.45"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
